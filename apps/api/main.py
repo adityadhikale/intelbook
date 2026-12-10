@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.routing import APIRoute
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api.route_guard import check_routes
@@ -22,6 +23,12 @@ from app.router import API_PREFIX, api_router
 from app.services.auth import AuthServices
 from app.services.email import ConsoleEmailSender
 from app.storage.file_store import LocalFileStore
+
+
+def _operation_id(route: APIRoute) -> str:
+    """Short, stable OpenAPI operation IDs ("auth_me", "admin_list_users"): the web app's
+    generated client names its functions after them."""
+    return f"{route.tags[0]}_{route.name}" if route.tags else route.name
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -49,6 +56,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         docs_url=docs_url,
         redoc_url=None,
         lifespan=lifespan,
+        generate_unique_id_function=_operation_id,
     )
     app.state.settings = settings
     app.state.engine = None

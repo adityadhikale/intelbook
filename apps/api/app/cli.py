@@ -16,6 +16,7 @@ import argparse
 import asyncio
 import json
 import sys
+from pathlib import Path
 
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -140,6 +141,17 @@ def _create_admin_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def _export_openapi_command(args: argparse.Namespace) -> int:
+    # Imported here: building the app is only needed for this command.
+    from main import create_app
+
+    schema = create_app(get_settings()).openapi()
+    out = Path(args.out)
+    out.write_text(json.dumps(schema, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(f"OpenAPI schema written to {out}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -159,6 +171,10 @@ def main(argv: list[str] | None = None) -> int:
     admin = sub.add_parser(
         "create-admin", help="Invite the first Admin (until an Admin with MFA exists)"
     )
+    export = sub.add_parser(
+        "export-openapi", help="Write the OpenAPI schema (for the web app's generated client)"
+    )
+    export.add_argument("--out", required=True, help="Output JSON file")
     admin.add_argument("--email", required=True)
     admin.add_argument("--name", required=True)
     args = parser.parse_args(argv)
@@ -166,6 +182,7 @@ def main(argv: list[str] | None = None) -> int:
         "bootstrap-db": _bootstrap_db,
         "verify-audit": _verify_audit_command,
         "create-admin": _create_admin_command,
+        "export-openapi": _export_openapi_command,
     }
     try:
         return commands[args.command](args)

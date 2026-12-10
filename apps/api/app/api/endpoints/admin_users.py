@@ -11,7 +11,7 @@ from pydantic import Field
 
 from app.api.deps import AuthContext, DbSession, Role, get_auth_services, request_info, require_role
 from app.api.endpoints.auth import Email
-from app.api.schemas import ApiModel
+from app.api.schemas import OUT, AdminUserOut, ApiModel, Envelope, RevokedOut
 from app.core.envelope import ok
 from app.models.user import User
 from app.services import auth as service
@@ -50,12 +50,12 @@ def admin_user_view(user: User) -> dict[str, Any]:
     }
 
 
-@router.get("")
+@router.get("", response_model=Envelope[list[AdminUserOut]], **OUT)
 async def list_users(auth: Admin, db: DbSession) -> Any:
     return ok([admin_user_view(u) for u in await service.list_users(db)])
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, response_model=Envelope[AdminUserOut], **OUT)
 async def invite(body: InviteBody, auth: Admin, request: Request, db: DbSession) -> Any:
     if body.role == Role.ADMIN:
         service.require_recent_mfa(auth)  # inviting an Admin grants Admin, like a role change
@@ -66,7 +66,7 @@ async def invite(body: InviteBody, auth: Admin, request: Request, db: DbSession)
     return ok(admin_user_view(user), "Invitation sent.")
 
 
-@router.put("/{user_id}")
+@router.put("/{user_id}", response_model=Envelope[AdminUserOut], **OUT)
 async def update(
     user_id: uuid.UUID, body: UpdateBody, auth: Admin, request: Request, db: DbSession
 ) -> Any:
@@ -78,27 +78,27 @@ async def update(
     return ok(admin_user_view(user), "User updated.")
 
 
-@router.post("/{user_id}/resend-invite")
+@router.post("/{user_id}/resend-invite", response_model=Envelope[None], **OUT)
 async def resend_invite(user_id: uuid.UUID, auth: Admin, request: Request, db: DbSession) -> Any:
     await service.resend_invite(db, get_auth_services(request), request_info(request), auth,
                                 user_id)  # fmt: skip
     return ok(None, "Invitation sent again.")
 
 
-@router.post("/{user_id}/reset-link")
+@router.post("/{user_id}/reset-link", response_model=Envelope[None], **OUT)
 async def reset_link(user_id: uuid.UUID, auth: Admin, request: Request, db: DbSession) -> Any:
     await service.send_reset_link(db, get_auth_services(request), request_info(request), auth,
                                   user_id)  # fmt: skip
     return ok(None, "Reset link sent.")
 
 
-@router.post("/{user_id}/mfa-reset")
+@router.post("/{user_id}/mfa-reset", response_model=Envelope[None], **OUT)
 async def mfa_reset(user_id: uuid.UUID, auth: Admin, request: Request, db: DbSession) -> Any:
     await service.reset_mfa(db, get_auth_services(request), request_info(request), auth, user_id)
     return ok(None, "MFA reset. The user sets it up again at next sign-in (Admins by email link).")
 
 
-@router.post("/{user_id}/revoke-sessions")
+@router.post("/{user_id}/revoke-sessions", response_model=Envelope[RevokedOut], **OUT)
 async def revoke_sessions(user_id: uuid.UUID, auth: Admin, request: Request, db: DbSession) -> Any:
     count = await service.revoke_user_sessions(db, request_info(request), auth, user_id)
     return ok({"sessionsRevoked": count}, "Sessions ended.")

@@ -7,6 +7,7 @@ from typing import Any
 from fastapi import APIRouter, Request
 
 from app.api.deps import public
+from app.api.schemas import OUT, Envelope, Status
 from app.core.envelope import ok
 from app.core.errors import AppError
 from app.db.session import database_ready
@@ -14,12 +15,12 @@ from app.db.session import database_ready
 router = APIRouter(tags=["health"], dependencies=[public()])
 
 
-@router.get("/health")
+@router.get("/health", response_model=Envelope[Status], **OUT)
 async def health() -> dict[str, Any]:
     return ok({"status": "ok"})
 
 
-@router.get("/health/ready")
+@router.get("/health/ready", response_model=Envelope[Status], **OUT)
 async def ready(request: Request) -> dict[str, Any]:
     if not await database_ready(request.app.state.engine):
         raise AppError(503, "Not ready.")

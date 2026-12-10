@@ -161,3 +161,13 @@ def test_cors_allows_only_the_web_origin(client: TestClient) -> None:
 def test_unknown_host_is_rejected(client: TestClient) -> None:
     response = client.get(f"{BASE}/health", headers={"Host": "evil.example"})
     assert response.status_code == 400
+
+
+def test_openapi_documents_typed_envelopes(tmp_path: Path) -> None:
+    from main import create_app
+
+    schema = create_app(make_settings(tmp_path)).openapi()
+    names = schema["components"]["schemas"]
+    assert {"Envelope_MeOut_", "Envelope_SignInOut_", "AdminUserOut"} <= set(names)
+    me = names["MeOut"]["properties"]
+    assert {"fullName", "mfaEnabled", "permissions", "sessionId"} <= set(me)

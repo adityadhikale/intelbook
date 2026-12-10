@@ -21,7 +21,17 @@ from app.api.deps import (
     request_info,
     require_role,
 )
-from app.api.schemas import ApiModel
+from app.api.schemas import (
+    OUT,
+    ApiModel,
+    EnrollmentConfirmedOut,
+    EnrollmentOut,
+    Envelope,
+    MeOut,
+    OwnSessionOut,
+    SessionOut,
+    SignInOut,
+)
 from app.core.envelope import error_response, ok
 from app.core.errors import AppError
 from app.core.ratelimit import RateLimiter
@@ -32,6 +42,10 @@ from app.services import auth as service
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 REFRESH_COOKIE = "ib_refresh"
+# A hint for the web app's page middleware that a session may exist (the refresh cookie is
+# only sent to the auth path). It holds no secret and grants nothing; the API is the gate.
+# Lax, so a link to IntelBook from an email still sees it.
+SESSION_HINT_COOKIE = "ib_session"
 
 
 def _limiter(request: Request, name: str) -> RateLimiter:
@@ -100,15 +114,24 @@ def _set_refresh_cookie(request: Request, response: Response, token: str) -> Non
         secure=request.app.state.settings.cookie_secure,
         samesite="strict",
     )
+    response.set_cookie(
+        SESSION_HINT_COOKIE,
+        "1",
+        max_age=int(service.REFRESH_TTL.total_seconds()),
+        path="/",
+        httponly=True,
+        secure=request.app.state.settings.cookie_secure,
+        samesite="lax",
+    )
 
 
 def _clear_refresh_cookie(request: Request, response: Response) -> None:
+    secure = request.app.state.settings.cookie_secure
     response.delete_cookie(
-        REFRESH_COOKIE,
-        path=AUTH_PATH,
-        httponly=True,
-        secure=request.app.state.settings.cookie_secure,
-        samesite="strict",
+        REFRESH_COOKIE, path=AUTH_PATH, httponly=True, secure=secure, samesite="strict"
+    )
+    response.delete_cookie(
+        SESSION_HINT_COOKIE, path="/", httponly=True, secure=secure, samesite="lax"
     )
 
 
@@ -131,7 +154,7 @@ def _sign_in_body(request: Request, response: Response, result: service.SignInRe
     return {"mfaEnrollmentRequired": True, "enrollmentTicket": result.ticket, "expiresAt": expires}
 
 
-@router.post("/token", dependencies=[public()])
+@router.post("/token", dependencies=[public()], response_model=Envelope[SignInOut], **OUT)
 async def token(body: LoginBody, request: Request, response: Response, db: DbSession) -> Any:
     _limiter(request, "login").check(_ip_key(request), f"email:{body.email.lower()}")
     result = await service.login(
@@ -140,7 +163,7 @@ async def token(body: LoginBody, request: Request, response: Response, db: DbSes
     return ok(_sign_in_body(request, response, result))
 
 
-@router.post("/mfa/verify", dependencies=[public()])
+@router.post("/mfa/verify", dependencies=[public()], response_model=Envelope[SessionOut], **OUT)
 async def mfa_verify(
     body: MfaVerifyBody, request: Request, response: Response, db: DbSession
 ) -> Any:
@@ -151,7 +174,7 @@ async def mfa_verify(
     return ok(_session_body(request, response, issued))
 
 
-@router.post("/refresh", dependencies=[public()])
+@router.post("/refresh", dependencies=[public()], response_model=Envelope[SessionOut], **OUT)
 async def refresh(
     request: Request,
     response: Response,
@@ -170,14 +193,14 @@ async def refresh(
     return ok(_session_body(request, response, issued))
 
 
-@router.post("/logout")
+@router.post("/logout", response_model=Envelope[None], **OUT)
 async def logout(auth: Signed, request: Request, response: Response, db: DbSession) -> Any:
     await service.logout(db, request_info(request), auth)
     _clear_refresh_cookie(request, response)
     return ok(None, "Signed out.")
 
 
-@router.get("/me")
+@router.get("/me", response_model=Envelope[MeOut], **OUT)
 async def me(auth: Signed) -> Any:
     return ok(
         {
@@ -188,7 +211,7 @@ async def me(auth: Signed) -> Any:
     )
 
 
-@router.post("/invite/accept", dependencies=[public()])
+@router.post("/invite/accept", dependencies=[public()], response_model=Envelope[SignInOut], **OUT)
 async def accept_invite(
     body: TokenPasswordBody, request: Request, response: Response, db: DbSession
 ) -> Any:
@@ -199,7 +222,9 @@ async def accept_invite(
     return ok(_sign_in_body(request, response, result))
 
 
-@router.post("/password/reset", dependencies=[public()])
+@router.post(
+    "/password/reset", dependencies=[public()], response_model=Envelope[SignInOut | None], **OUT
+)
 async def password_reset(
     body: TokenPasswordBody, request: Request, response: Response, db: DbSession
 ) -> Any:
@@ -212,7 +237,7 @@ async def password_reset(
     return ok(None, "Password set. Sign in with your new password.")
 
 
-@router.post("/password/change")
+@router.post("/password/change", response_model=Envelope[None], **OUT)
 async def password_change(
     body: ChangePasswordBody, auth: Signed, request: Request, db: DbSession
 ) -> Any:
@@ -232,7 +257,7 @@ async def _optional_auth(request: Request, db: DbSession) -> AuthContext | None:
     )
 
 
-@router.post("/mfa/enroll", dependencies=[public()])
+@router.post("/mfa/enroll", dependencies=[public()], response_model=Envelope[EnrollmentOut], **OUT)
 async def mfa_enroll(body: EnrollBody, request: Request, db: DbSession) -> Any:
     svc = get_auth_services(request)
     auth = await _optional_auth(request, db)
@@ -241,7 +266,9 @@ async def mfa_enroll(body: EnrollBody, request: Request, db: DbSession) -> Any:
     return ok({"secret": enrollment.secret, "otpauthUri": enrollment.otpauth_uri})
 
 
-@router.post("/mfa/confirm", dependencies=[public()])
+@router.post(
+    "/mfa/confirm", dependencies=[public()], response_model=Envelope[EnrollmentConfirmedOut], **OUT
+)
 async def mfa_confirm(
     body: ConfirmBody, request: Request, response: Response, db: DbSession
 ) -> Any:
@@ -258,7 +285,7 @@ async def mfa_confirm(
     return ok(data, "MFA is set up. Keep the recovery codes somewhere safe.")
 
 
-@router.get("/sessions")
+@router.get("/sessions", response_model=Envelope[list[OwnSessionOut]], **OUT)
 async def sessions(auth: Signed, db: DbSession) -> Any:
     rows = await service.list_sessions(db, auth)
     return ok(
@@ -276,7 +303,7 @@ async def sessions(auth: Signed, db: DbSession) -> Any:
     )
 
 
-@router.delete("/sessions/{session_id}")
+@router.delete("/sessions/{session_id}", response_model=Envelope[None], **OUT)
 async def revoke_session(
     session_id: uuid.UUID, auth: Signed, request: Request, db: DbSession
 ) -> Any:

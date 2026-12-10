@@ -158,11 +158,13 @@ def test_viewer_and_analyst_cannot_use_admin_routes(client: TestClient) -> None:
 def test_login_sets_a_strict_http_only_refresh_cookie(client: TestClient) -> None:
     user = seed("analyst")
     r = client.post(f"{BASE}/auth/token", json={"email": user.email, "password": PASSWORD})
-    cookie = r.headers["set-cookie"]
-    for part in ("ib_refresh=", "HttpOnly", "Secure", "SameSite=strict",
-                 f"Path={BASE}/auth"):  # fmt: skip
-        assert part.lower() in cookie.lower()
+    cookies = {c.split("=", 1)[0]: c.lower() for c in r.headers.get_list("set-cookie")}
+    for part in ("HttpOnly", "Secure", "SameSite=strict", f"Path={BASE}/auth"):
+        assert part.lower() in cookies["ib_refresh"]
     assert "refresh" not in r.text.lower().replace("ib_refresh", "")
+    # The page hint: no secret, sent on every page path, Lax so email links still see it.
+    for part in ("ib_session=1", "HttpOnly", "Secure", "SameSite=lax", "Path=/;"):
+        assert part.lower() in cookies["ib_session"] + ";"
 
 
 def test_wrong_password_and_unknown_email_look_the_same(client: TestClient) -> None:
@@ -458,7 +460,8 @@ def test_logout_ends_the_session(client: TestClient) -> None:
     old_refresh = client.cookies.get("ib_refresh")
     r = client.post(f"{BASE}/auth/logout", headers=bearer(access))
     assert r.status_code == 200
-    assert "ib_refresh=" in r.headers["set-cookie"] and "Max-Age=0" in r.headers["set-cookie"]
+    cleared = {c.split("=", 1)[0]: c for c in r.headers.get_list("set-cookie")}
+    assert "Max-Age=0" in cleared["ib_refresh"] and "Max-Age=0" in cleared["ib_session"]
     assert client.get(f"{BASE}/auth/me", headers=bearer(access)).status_code == 401
     assert old_refresh
     client.cookies.set("ib_refresh", old_refresh)  # even if the browser kept it
