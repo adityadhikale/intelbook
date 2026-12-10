@@ -1,10 +1,13 @@
 from fastapi.testclient import TestClient
 
-from main import create_app
 
-
-def test_health_returns_ok() -> None:
-    client = TestClient(create_app())
+def test_health_returns_ok_envelope(client: TestClient) -> None:
     response = client.get("/api/v1/intelbook/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+    assert response.json() == {"isSuccess": True, "message": "OK", "data": {"status": "ok"}}
+
+
+def test_ready_returns_ok_envelope(client: TestClient) -> None:
+    response = client.get("/api/v1/intelbook/health/ready")
+    assert response.status_code == 200
+    assert response.json()["isSuccess"] is True
