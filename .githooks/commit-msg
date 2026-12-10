@@ -1,0 +1,11 @@
+#!/bin/sh
+# Blocks commit messages that carry AI attribution (PLAN.md §22.9).
+# Enable once per clone: git config core.hooksPath .githooks
+root="$(git rev-parse --show-toplevel)"
+if command -v uv >/dev/null 2>&1; then
+  exec uv run --no-project --python 3.12 python "$root/tools/no_ai_check/check.py" message "$1"
+elif command -v python3 >/dev/null 2>&1; then
+  exec python3 "$root/tools/no_ai_check/check.py" message "$1"
+else
+  exec python "$root/tools/no_ai_check/check.py" message "$1"
+fi

@@ -1,0 +1,22 @@
+# Lint, type and test settings for repository tools. Tools use the standard library only and
+# run with the API's dev environment: uv run --project apps/api <command> tools
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "RUF", "N", "SIM", "PTH"]
+
+[tool.ruff.lint.per-file-ignores]
+"*/tests/**" = ["S101"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "no_ai_check"
+explicit_package_bases = true
+
+[tool.pytest.ini_options]
+testpaths = ["no_ai_check/tests"]
+asyncio_default_fixture_loop_scope = "function"

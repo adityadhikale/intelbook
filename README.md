@@ -25,7 +25,18 @@ cd apps/api; uv sync
 API: `uv run uvicorn main:app --reload` (from `apps/api`).
 Web: `pnpm web dev` (from the repo root). The web app forwards `/api/*` to the API.
 
+Once per clone, enable the commit-message check:
+
+```powershell
+git config core.hooksPath .githooks
+```
+
 ## Checks
+
+No AI attribution (PLAN.md §22.9), from the repo root:
+`python tools/no_ai_check/check.py files`. CI also checks commit messages and pull-request text.
+Scanner tests (from `tools`): `uv run --project ../apps/api pytest`.
+
 
 API (from `apps/api`): `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy`,
 `uv run pytest`.

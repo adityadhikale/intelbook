@@ -1,0 +1,17 @@
+{
+  "description": "Base64-encoded, case-insensitive regular expressions. Decode with tools/no_ai_check/check.py.",
+  "patterns": [
+    "XGJjbGF1ZGVcYg==",
+    "XGJhbnRocm9waWNcYg==",
+    "XGJvcGVuYWlcYg==",
+    "XGJjaGF0LT9ncHRcYg==",
+    "XGJncHQtP1szNDVdKFwuXGQrKT9vP1xi",
+    "XGJjb3BpbG90XGI=",
+    "XGJnZW1pbmlcYg==",
+    "XGJhaVstIF1nZW5lcmF0ZWRcYg==",
+    "XGJsbG1bLSBdZ2VuZXJhdGVkXGI=",
+    "XGJhaVstIF0oYXNzaXN0ZWR8YXV0aG9yZWR8d3JpdHRlbilcYg==",
+    "XGIoZ2VuZXJhdGVkfHdyaXR0ZW58Y3JlYXRlZCkgKGJ5fHdpdGh8dXNpbmcpIChhbj8gKT8oYWl8bGxtKVxi",
+    "8J+klg=="
+  ]
+}

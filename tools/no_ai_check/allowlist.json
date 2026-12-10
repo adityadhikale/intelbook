@@ -1,0 +1,30 @@
+{
+  "description": "Exact lines allowed to match, identified by SHA-256 of the stripped line. Changing a line makes it fail again.",
+  "entries": [
+    {
+      "path": "docs/PLAN.md",
+      "line_sha256": "a349c08cabdad7a5d055e9c8e6c5083f8fd87b82386ac9a736fa1bebbb2c0cfa",
+      "reason": "PLAN.md line 50: statement of the no-attribution rule"
+    },
+    {
+      "path": "docs/PLAN.md",
+      "line_sha256": "1f967920fc2f8bcc16938ca8130eab5fec19899eabacc990aea2ff90ab9e0131",
+      "reason": "PLAN.md line 149: statement of the no-attribution rule"
+    },
+    {
+      "path": "docs/PLAN.md",
+      "line_sha256": "c4123bfaceeabc2c960c6f3a852d958189ef79370bbccb6c4ac510831de27b81",
+      "reason": "PLAN.md line 412: statement of the no-attribution rule"
+    },
+    {
+      "path": "docs/PLAN.md",
+      "line_sha256": "9357e963e5dbdf2f1cb286937e2ef41c0d471b68689217dd9df3be35c93fcef3",
+      "reason": "PLAN.md line 1827: statement of the no-attribution rule"
+    },
+    {
+      "path": "docs/PLAN.md",
+      "line_sha256": "fe796c3d077792d56d11511221d90e5c7cced620efbecdbf87ecaac4916d2fa6",
+      "reason": "PLAN.md line 2134: statement of the no-attribution rule"
+    }
+  ]
+}

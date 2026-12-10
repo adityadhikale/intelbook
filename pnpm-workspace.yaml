@@ -1,3 +1,8 @@
 packages:
   - "apps/web"
   - "packages/*"
+
+overrides:
+  # Next.js 15 pins postcss 8.4.31, which has known advisories (GHSA-r28c-9q8g-f849 and others).
+  # Same major version, patched line.
+  "next>postcss": "^8.5.34"
