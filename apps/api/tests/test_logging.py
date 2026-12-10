@@ -73,3 +73,42 @@ def test_request_log_has_path_but_no_query(
     assert record.path == "/api/v1/intelbook/health"  # type: ignore[attr-defined]
     assert record.status == 200  # type: ignore[attr-defined]
     assert "abc123secret" not in JsonFormatter().format(record)
+
+
+def test_logging_redacts_any_mapping_and_more_key_names() -> None:
+    from types import MappingProxyType
+
+    data = {"m": MappingProxyType({"holderPan": "ABCPE1234F", "otp": "123456"}), "panel": "x"}
+    assert redact(data) == {"m": {"holderPan": REDACTED, "otp": REDACTED}, "panel": "x"}
+
+
+@pytest.mark.parametrize(
+    "key",
+    ["PANNumber", "OTPCode", "holderPan", "pin_code", "db_dsn", "accessKey", "aadhaar",
+     "recovery_codes", "refreshToken", "Password", "user-passwd"],
+)  # fmt: skip
+def test_sensitive_key_variants_are_redacted(key: str) -> None:
+    assert redact({key: "value"}) == {key: REDACTED}
+
+
+@pytest.mark.parametrize(
+    "key",
+    ["passed", "tests_passed", "bypass_cache", "passenger_count", "compass",
+     "recovery_rate", "cost_recovery", "panel", "spinner", "pincode", "pinned", "company",
+     "path", "method", "status", "latency_ms", "request_id", "user_id", "options"],
+)  # fmt: skip
+def test_ordinary_key_names_are_not_redacted(key: str) -> None:
+    assert redact({key: "value"}) == {key: "value"}
+
+
+def test_passwords_in_connection_strings_are_redacted() -> None:
+    text = "connect failed: postgresql+asyncpg://ib_app:S3cretPw@db.host:5432/postgres"
+    out = redact_text(text)
+    assert "S3cretPw" not in out
+    assert "postgresql+asyncpg://ib_app:[REDACTED]@db.host:5432/postgres" in out
+
+
+def test_pan_rule_skips_words_that_cannot_be_pans() -> None:
+    assert redact_text("file sales2024q.xlsx") == "file sales2024q.xlsx"
+    assert redact_text("req abcde1234f done") == "req abcde1234f done"
+    assert redact_text("pan abcpe1234f") == f"pan {REDACTED}"

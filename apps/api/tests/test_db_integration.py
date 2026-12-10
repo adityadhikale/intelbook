@@ -7,7 +7,6 @@ Skipped when they are not set. The schema is rebuilt from scratch for each run.
 
 from __future__ import annotations
 
-import os
 import uuid
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
@@ -15,44 +14,21 @@ from pathlib import Path
 import asyncpg
 import pytest
 from alembic import command
-from alembic.config import Config
-from dotenv import dotenv_values
 from fastapi.testclient import TestClient
 
 from app.db.bootstrap import connect, params_from_url
 from main import create_app
 from tests.conftest import make_settings
+from tests.db_support import APP_URL, OWNER_URL, alembic_config, rebuild_schema, requires_db
 
-API_ROOT = Path(__file__).resolve().parent.parent
-_file_env = dotenv_values(API_ROOT / ".env") if (API_ROOT / ".env").exists() else {}
-
-
-def _env(name: str) -> str | None:
-    return os.environ.get(name) or _file_env.get(name)
-
-
-APP_URL = _env("IB_TEST_DATABASE_URL")
-OWNER_URL = _env("IB_TEST_DATABASE_MIGRATION_URL")
-
-pytestmark = pytest.mark.skipif(
-    not (APP_URL and OWNER_URL),
-    reason="IB_TEST_DATABASE_URL / IB_TEST_DATABASE_MIGRATION_URL not set",
-)
+pytestmark = requires_db
 
 IB_TABLES = ("ib_users", "ib_sessions", "ib_audit_log", "ib_settings", "ib_alembic_version")
 
 
-def _alembic() -> Config:
-    cfg = Config(str(API_ROOT / "alembic.ini"))
-    cfg.attributes["url"] = OWNER_URL
-    return cfg
-
-
 @pytest.fixture(scope="module", autouse=True)
 def fresh_schema() -> Iterator[None]:
-    cfg = _alembic()
-    command.downgrade(cfg, "base")
-    command.upgrade(cfg, "head")
+    rebuild_schema()
     yield
 
 
@@ -179,7 +155,7 @@ async def test_audit_trigger_function_has_a_fixed_search_path(
 
 
 def test_models_match_the_migrations() -> None:
-    command.check(_alembic())
+    command.check(alembic_config())
 
 
 def test_readiness_is_ok_with_a_database(tmp_path: Path) -> None:
@@ -190,6 +166,6 @@ def test_readiness_is_ok_with_a_database(tmp_path: Path) -> None:
 
 
 def test_baseline_downgrades_and_upgrades_cleanly() -> None:
-    cfg = _alembic()
+    cfg = alembic_config()
     command.downgrade(cfg, "base")
     command.upgrade(cfg, "head")

@@ -20,6 +20,8 @@ class Settings(BaseSettings):
         env_file=API_ROOT / ".env",
         env_file_encoding="utf-8",
         extra="ignore",
+        # Validation errors must never echo settings values (passwords, URLs).
+        hide_input_in_errors=True,
     )
 
     environment: Environment = "dev"
@@ -38,6 +40,8 @@ class Settings(BaseSettings):
     database_admin_url: str | None = None
     owner_password: str | None = None
     app_password: str | None = None
+    # PLAN.md §20: pool size 10, overflow 10 per process. Lower them where the pooler allows
+    # fewer clients (the Supabase dev project allows 15 in session mode).
     db_pool_size: int = 10
     db_max_overflow: int = 10
 

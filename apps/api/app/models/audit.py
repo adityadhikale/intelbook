@@ -23,8 +23,9 @@ class AuditLog(Base):
     entity_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     client_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     batch_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
-    before_state: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
-    after_state: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # none_as_null: a missing state is SQL NULL, not the JSON value null.
+    before_state: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    after_state: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     reason: Mapped[str | None] = mapped_column(Text)
     ip_address: Mapped[str | None] = mapped_column(INET)
     user_agent: Mapped[str | None] = mapped_column(Text)

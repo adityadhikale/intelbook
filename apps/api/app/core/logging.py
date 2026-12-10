@@ -10,6 +10,7 @@ import json
 import logging
 import re
 import sys
+from collections.abc import Mapping
 from contextvars import ContextVar
 from datetime import UTC, datetime
 from typing import Any
@@ -18,18 +19,34 @@ request_id_var: ContextVar[str | None] = ContextVar("request_id", default=None)
 
 REDACTED = "[REDACTED]"
 
+# Matched against the key in snake_case (camelCase keys are converted first).
+# Whole-word names are matched per snake_case segment, so "passed" or "token_count" stay.
 SENSITIVE_KEY = re.compile(
-    r"pass(word)?|secret|token|authorization|cookie|api[_-]?key|private[_-]?key|"
-    r"signature|^sig$|^pan$|pan_|totp|mfa_code|recovery",
+    r"secret|credential|signature|authorization|cookie|"
+    r"(^|_)(pass|passwd|password|passphrase|pwd)(_|$)|"
+    r"(^|_)(tokens?|access_token|refresh_token|id_token)(_|$)|"
+    r"(^|_)(api|private|encryption|signing|access)_?keys?(_|$)|"
+    r"(^|_)(sig|totp|mfa_code|dsn|pan|otp|pin|aadhaar)(_|$)|"
+    r"(^|_)recovery_(code|key|token|hash)e?s?(_|$)",
     re.IGNORECASE,
 )
+# camelCase and acronyms to snake_case: holderPan -> holder_pan, PANNumber -> pan_number.
+_CAMEL_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
+
+
+def is_sensitive_key(key: str) -> bool:
+    snake = _CAMEL_BOUNDARY.sub("_", key).replace("-", "_").lower()
+    return SENSITIVE_KEY.search(snake) is not None
+
 
 TEXT_RULES: list[tuple[re.Pattern[str], str]] = [
     # Bearer and JWT-shaped tokens.
     (re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/=-]+"), f"Bearer {REDACTED}"),
     (re.compile(r"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+"), REDACTED),
-    # Indian PAN (AAAAA9999A).
-    (re.compile(r"\b[A-Z]{5}[0-9]{4}[A-Z]\b"), REDACTED),
+    # Passwords inside connection strings: scheme://user:password@host
+    (re.compile(r"(?i)(\b[a-z][a-z0-9+.-]*://[^:/\s@]+:)[^@\s/]+@"), rf"\1{REDACTED}@"),
+    # Indian PAN (AAAAA9999A) in any letter case; the 4th letter is the holder type.
+    (re.compile(r"(?i)\b[A-Z]{3}[ABCFGHJLPT][A-Z][0-9]{4}[A-Z]\b"), REDACTED),
     # Secrets in query strings, e.g. signed URLs.
     (
         re.compile(r"(?i)([?&](?:sig|signature|token|key|sv|se|sp|expires)=)[^&\s\"']+"),
@@ -50,11 +67,11 @@ def redact_text(text: str) -> str:
 
 
 def redact(value: Any, key: str | None = None) -> Any:
-    if key is not None and SENSITIVE_KEY.search(key):
+    if key is not None and is_sensitive_key(key):
         return REDACTED
     if isinstance(value, str):
         return redact_text(value)
-    if isinstance(value, dict):
+    if isinstance(value, Mapping):
         return {k: redact(v, str(k)) for k, v in value.items()}
     if isinstance(value, list | tuple):
         return [redact(v) for v in value]
