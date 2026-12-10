@@ -6,6 +6,8 @@ Commands:
   verify-audit   Verify the audit log hash chain as ib_app (IB_DATABASE_URL). Prints a JSON
                  summary. Exit 0: intact; 1: chain broken; 2: settings missing or invalid;
                  3: could not run (e.g. database down). --record appends AUDIT_CHAIN_VERIFIED.
+  create-admin   Invite the first Admin (--email, --name). Refused once an Admin with MFA
+                 exists; after that, invite users from Admin -> Users.
 """
 
 from __future__ import annotations
@@ -19,9 +21,13 @@ from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.core.config import get_settings
+from app.core.security.crypto import FieldCipher
+from app.core.security.tokens import TokenService
 from app.db.bootstrap import BootstrapError, bootstrap
 from app.db.session import session_factory
 from app.services.audit import ChainReport, record_verification, verify_chain
+from app.services.auth import AuthServices, bootstrap_admin
+from app.services.email import ConsoleEmailSender
 
 
 def _bootstrap_db(args: argparse.Namespace) -> int:
@@ -92,6 +98,48 @@ def _verify_audit_command(args: argparse.Namespace) -> int:
     return 0 if report.ok else EXIT_CHAIN_BROKEN
 
 
+async def _create_admin(email: str, full_name: str) -> str:
+    settings = get_settings()
+    if not settings.database_url:
+        raise SystemExit("Missing settings: IB_DATABASE_URL")
+    engine = create_async_engine(settings.database_url, pool_size=1, max_overflow=0)
+    services = AuthServices(
+        tokens=TokenService(settings.jwt_secret, settings.jwt_kid, settings.jwt_old_secrets),
+        cipher=FieldCipher(
+            settings.field_encryption_key, settings.field_key_version, settings.field_old_keys
+        ),
+        email=ConsoleEmailSender(settings.email_from),
+        web_origin=settings.web_origin,
+    )
+    try:
+        async with session_factory(engine)() as db:
+            return await bootstrap_admin(db, services, email, full_name)
+    finally:
+        await engine.dispose()
+
+
+def _create_admin_command(args: argparse.Namespace) -> int:
+    outcome = asyncio.run(_create_admin(args.email.strip(), args.name.strip()))
+    if outcome == "exists":
+        print("An active Admin already exists. Invite users from Admin -> Users.", file=sys.stderr)
+        return 1
+    if outcome == "taken":
+        print("That email belongs to another user. Use a different email.", file=sys.stderr)
+        return 1
+    if outcome == "inactive":
+        print("That Admin is deactivated. Use a different email.", file=sys.stderr)
+        return 1
+    if outcome == "reset_sent":
+        print(
+            f"{args.email.strip()} set a password but never finished MFA. A reset link was sent "
+            "(valid for 1 hour) to set the password and MFA again."
+        )
+    else:
+        print(f"Invitation sent to {args.email.strip()} (valid for 72 hours).")
+    print("With the console email sender (development) the email and its link are printed above.")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -108,8 +156,17 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Append an AUDIT_CHAIN_VERIFIED event with the result (nightly job)",
     )
+    admin = sub.add_parser(
+        "create-admin", help="Invite the first Admin (until an Admin with MFA exists)"
+    )
+    admin.add_argument("--email", required=True)
+    admin.add_argument("--name", required=True)
     args = parser.parse_args(argv)
-    commands = {"bootstrap-db": _bootstrap_db, "verify-audit": _verify_audit_command}
+    commands = {
+        "bootstrap-db": _bootstrap_db,
+        "verify-audit": _verify_audit_command,
+        "create-admin": _create_admin_command,
+    }
     try:
         return commands[args.command](args)
     except ValidationError as exc:

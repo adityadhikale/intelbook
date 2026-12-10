@@ -12,6 +12,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 Environment = Literal["dev", "test", "staging", "prod"]
 
 API_ROOT = Path(__file__).resolve().parents[2]
+# base64 of "dev-only-field-key-change-me-000": a fixed development key, refused in prod.
+DEV_FIELD_KEY = "ZGV2LW9ubHktZmllbGQta2V5LWNoYW5nZS1tZS0wMDA="
 
 
 class Settings(BaseSettings):
@@ -52,6 +54,20 @@ class Settings(BaseSettings):
     local_file_root: Path = API_ROOT / "var" / "files"
     signed_url_secret: str = "dev-only-signed-url-secret-change-me"  # noqa: S105
 
+    # Auth (PLAN.md M1, §22.1, §22.4). JWTs are HS256 with a `kid` header for rotation:
+    # IB_JWT_SECRET signs new tokens under IB_JWT_KID; IB_JWT_OLD_SECRETS ({"kid": "secret"})
+    # still verifies tokens signed before a rotation.
+    jwt_secret: str = "dev-only-jwt-secret-change-me-0000000000000000"  # noqa: S105
+    jwt_kid: str = "1"
+    jwt_old_secrets: dict[str, str] = Field(default_factory=dict)
+    # AES-256-GCM key for MFA secrets and PAN: base64 of 32 bytes. IB_FIELD_KEY_VERSION is
+    # written with every value; IB_FIELD_OLD_KEYS ({"version": "base64 key"}) still decrypts.
+    field_encryption_key: str = DEV_FIELD_KEY
+    field_key_version: int = 1
+    field_old_keys: dict[int, str] = Field(default_factory=dict)
+    # The refresh cookie is Secure everywhere; browsers accept Secure cookies on localhost.
+    cookie_secure: bool = True
+
     @property
     def is_production_like(self) -> bool:
         return self.environment in ("staging", "prod")
@@ -70,6 +86,12 @@ class Settings(BaseSettings):
                 raise ValueError("IB_ALLOWED_HOSTS must list real hosts in staging and prod")
             if self.signed_url_secret.startswith("dev-only"):
                 raise ValueError("IB_SIGNED_URL_SECRET must be set in staging and prod")
+            if self.jwt_secret.startswith("dev-only") or len(self.jwt_secret) < 32:
+                raise ValueError("IB_JWT_SECRET must be set (32+ characters) in staging and prod")
+            if self.field_encryption_key == DEV_FIELD_KEY:
+                raise ValueError("IB_FIELD_ENCRYPTION_KEY must be set in staging and prod")
+            if not self.cookie_secure:
+                raise ValueError("IB_COOKIE_SECURE must stay on in staging and prod")
             if self.email_sender == "console":
                 raise ValueError("The console email sender is for development only")
         return self

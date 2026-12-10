@@ -14,8 +14,12 @@ from app.core.config import Settings, get_settings
 from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
+from app.core.ratelimit import RateLimiter
+from app.core.security.crypto import FieldCipher
+from app.core.security.tokens import TokenService
 from app.db.session import create_engine, session_factory
 from app.router import API_PREFIX, api_router
+from app.services.auth import AuthServices
 from app.services.email import ConsoleEmailSender
 from app.storage.file_store import LocalFileStore
 
@@ -51,6 +55,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.session_factory = None
     app.state.email_sender = ConsoleEmailSender(settings.email_from)
     app.state.file_store = LocalFileStore(settings.local_file_root, settings.signed_url_secret)
+    app.state.auth = AuthServices(
+        tokens=TokenService(settings.jwt_secret, settings.jwt_kid, settings.jwt_old_secrets),
+        cipher=FieldCipher(
+            settings.field_encryption_key, settings.field_key_version, settings.field_old_keys
+        ),
+        email=app.state.email_sender,
+        web_origin=settings.web_origin,
+    )
+    # PLAN.md §22.8: login 10/min per IP and per email; one-time links and MFA codes likewise.
+    app.state.rate_limits = {
+        "login": RateLimiter(limit=10, window_seconds=60),
+        "token": RateLimiter(limit=10, window_seconds=60),
+    }
 
     register_error_handlers(app)
     app.include_router(api_router)
@@ -58,8 +75,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # Starlette runs the last-added middleware first. Effective order, outermost first:
     # request context (ID, logging, security headers, last-resort errors) -> trusted host -> CORS.
-    # Proxy headers are handled by the server (uvicorn --proxy-headers); rate limits arrive
-    # with login (step 5).
+    # Proxy headers are handled by the server (uvicorn --proxy-headers).
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[settings.web_origin],
