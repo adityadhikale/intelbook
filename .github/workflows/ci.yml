@@ -69,7 +69,12 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      IB_TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/ib_test
+      # Throwaway credentials for the CI container only; nothing real uses them.
+      IB_DATABASE_ADMIN_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/postgres
+      IB_OWNER_PASSWORD: CiOwnerPasswordOnlyForTheContainer01
+      IB_APP_PASSWORD: CiAppPasswordOnlyForTheContainer0002
+      IB_TEST_DATABASE_URL: postgresql+asyncpg://ib_app:CiAppPasswordOnlyForTheContainer0002@localhost:5432/ib_test
+      IB_TEST_DATABASE_MIGRATION_URL: postgresql+asyncpg://ib_owner:CiOwnerPasswordOnlyForTheContainer01@localhost:5432/ib_test
     defaults:
       run:
         working-directory: apps/api
@@ -87,9 +92,16 @@ jobs:
           uv run ruff format --check .
       - name: Mypy
         run: uv run mypy
-      - name: Pytest
+      - name: Database roles (bootstrap-db)
+        run: uv run python -m app.cli bootstrap-db --database ib_test
+      - name: Pytest (unit and database)
         run: uv run pytest
-      # Alembic check is added with the baseline migration (Phase 0 step 3).
+      - name: Alembic check (models match migrations)
+        env:
+          IB_DATABASE_MIGRATION_URL: ${{ env.IB_TEST_DATABASE_MIGRATION_URL }}
+        run: |
+          uv run alembic upgrade head
+          uv run alembic check
       - name: Tools (scanner lint, types, tests)
         working-directory: tools
         run: |

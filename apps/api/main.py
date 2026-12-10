@@ -14,6 +14,7 @@ from app.core.config import Settings, get_settings
 from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
+from app.db.session import create_engine, session_factory
 from app.router import API_PREFIX, api_router
 from app.services.email import ConsoleEmailSender
 from app.storage.file_store import LocalFileStore
@@ -25,8 +26,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        # Database engine and pool are added in step 3.
-        yield
+        engine = create_engine(settings)
+        app.state.engine = engine
+        app.state.session_factory = session_factory(engine) if engine else None
+        try:
+            yield
+        finally:
+            if engine is not None:
+                await engine.dispose()
 
     docs = settings.docs_enabled
     openapi_url = f"{API_PREFIX}/openapi.json" if docs else None
@@ -40,6 +47,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = settings
+    app.state.engine = None
+    app.state.session_factory = None
     app.state.email_sender = ConsoleEmailSender(settings.email_from)
     app.state.file_store = LocalFileStore(settings.local_file_root, settings.signed_url_secret)
 

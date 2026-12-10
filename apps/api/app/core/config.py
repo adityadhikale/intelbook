@@ -29,8 +29,17 @@ class Settings(BaseSettings):
     allowed_hosts: list[str] = Field(default=["localhost", "127.0.0.1", "testserver"])
     web_origin: str = "http://127.0.0.1:3000"
 
-    # Database URLs are added with the Alembic baseline (step 3).
+    # Database (PLAN.md §18.1, §21.0). SQLAlchemy URLs, e.g. postgresql+asyncpg://...?ssl=require
+    # The app connects as ib_app; migrations run as ib_owner. The admin URL (postgres) is used
+    # only by `python -m app.cli bootstrap-db`, which creates the two roles and sets their
+    # passwords from IB_OWNER_PASSWORD and IB_APP_PASSWORD.
     database_url: str | None = None
+    database_migration_url: str | None = None
+    database_admin_url: str | None = None
+    owner_password: str | None = None
+    app_password: str | None = None
+    db_pool_size: int = 10
+    db_max_overflow: int = 10
 
     # Integrations behind interfaces (PLAN.md §20.4, §21.0 rule 4).
     email_sender: Literal["console"] = "console"
@@ -51,6 +60,8 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def _check_production(self) -> Settings:
         if self.is_production_like:
+            if not self.database_url:
+                raise ValueError("IB_DATABASE_URL must be set in staging and prod")
             if "*" in self.allowed_hosts:
                 raise ValueError("IB_ALLOWED_HOSTS must list real hosts in staging and prod")
             if self.signed_url_secret.startswith("dev-only"):

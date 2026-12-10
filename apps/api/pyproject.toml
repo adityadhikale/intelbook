@@ -38,20 +38,30 @@ package = false
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-extend-exclude = ["alembic/versions"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "S", "ASYNC", "RUF", "N", "SIM", "PTH", "TID"]
 ignore = []
 
+[tool.ruff.lint.isort]
+# The local alembic/ folder holds migrations; the import is the Alembic package.
+known-third-party = ["alembic"]
+
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106"]
+# Migrations build DDL from fixed constants in the file, never from input.
+"alembic/versions/**" = ["S608"]
 
 [tool.mypy]
 python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]
 files = ["app", "main.py"]
+
+[[tool.mypy.overrides]]
+# asyncpg ships no type information; it is used only in app/db/bootstrap.py.
+module = ["asyncpg", "asyncpg.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

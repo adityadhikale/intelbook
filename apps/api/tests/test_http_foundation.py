@@ -116,12 +116,15 @@ def test_hsts_is_sent_when_enabled() -> None:
 
 
 def test_prod_settings_refuse_development_defaults(tmp_path: Path) -> None:
-    with pytest.raises(ValidationError, match="IB_SIGNED_URL_SECRET"):
+    db = {"database_url": "postgresql+asyncpg://ib_app:x@db.example/postgres"}
+    with pytest.raises(ValidationError, match="IB_DATABASE_URL"):
         make_settings(tmp_path, environment="prod")
+    with pytest.raises(ValidationError, match="IB_SIGNED_URL_SECRET"):
+        make_settings(tmp_path, environment="prod", **db)
     with pytest.raises(ValidationError, match="console email"):
-        make_settings(tmp_path, environment="staging", signed_url_secret="x" * 40)
+        make_settings(tmp_path, environment="staging", signed_url_secret="x" * 40, **db)
     with pytest.raises(ValidationError, match="real hosts"):
-        make_settings(tmp_path, environment="prod", allowed_hosts=["*"])
+        make_settings(tmp_path, environment="prod", allowed_hosts=["*"], **db)
 
 
 def test_docs_are_off_in_prod(tmp_path: Path) -> None:
