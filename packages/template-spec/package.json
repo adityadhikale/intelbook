@@ -1,0 +1,8 @@
+{
+  "name": "@intelbook/template-spec",
+  "version": "0.1.0",
+  "private": true,
+  "author": "Crest",
+  "description": "IntelBook Excel template specification (IB-T1.0). Single source for the writer, reader and docs.",
+  "files": ["spec"]
+}

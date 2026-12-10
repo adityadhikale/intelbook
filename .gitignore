@@ -1,0 +1,49 @@
+# Local editor settings (never committed). Other per-machine tool folders go in .git/info/exclude.
+.vscode/
+.idea/
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Client data must never enter the repository (plan §0, §22.3)
+*.xlsx
+*.xlsm
+*.xls
+*.csv
+*.pdf
+!apps/api/tests/fixtures/synthetic/**
+
+# Local file store and generated output
+apps/api/var/
+var/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+.turbo/
+*.tsbuildinfo
+next-env.d.ts
+coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# OS
+.DS_Store
+Thumbs.db

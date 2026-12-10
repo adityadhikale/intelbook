@@ -1,0 +1,1 @@
+"""IntelBook backend application package."""
