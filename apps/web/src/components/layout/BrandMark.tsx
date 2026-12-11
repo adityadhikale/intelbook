@@ -1,13 +1,22 @@
-export function BrandMark({ compact = false }: { compact?: boolean }) {
+import { crestFont } from "@/lib/fonts";
+import { cn } from "@/lib/utils";
+
+const SIZES = {
+  // name, "by", CREST
+  sm: ["text-[28px]", "text-[13px]", "text-[17px]"],
+  lg: ["text-5xl", "text-[22px]", "text-[29px]"],
+} as const;
+
+/** The wordmark: "IntelBook" with "by CREST" under its right edge, all in Maharlika. */
+export function BrandMark({ size = "sm" }: { size?: keyof typeof SIZES }) {
+  const [name, by, crest] = SIZES[size];
   return (
-    <div className="flex items-center gap-2">
-      <span
-        aria-hidden
-        className="flex size-8 items-center justify-center rounded-md bg-primary text-sm font-semibold text-primary-foreground"
-      >
-        IB
+    <span className={cn(crestFont.className, "inline-flex flex-col leading-none")}>
+      <span className={name}>IntelBook</span>{" "}
+      <span className="mt-1 flex items-baseline gap-2 self-end">
+        <span className={cn(by, "text-muted-foreground")}>by</span>{" "}
+        <span className={crest}>CREST</span>
       </span>
-      {compact ? null : <span className="text-lg font-semibold tracking-tight">IntelBook</span>}
-    </div>
+    </span>
   );
 }

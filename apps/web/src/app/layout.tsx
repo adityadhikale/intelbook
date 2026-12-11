@@ -10,7 +10,7 @@ import "./globals.css";
 const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
 
 export const metadata: Metadata = {
-  title: "IntelBook",
+  title: "IntelBook by Crest",
   description: "Crest internal portfolio data platform",
   robots: { index: false, follow: false },
 };

@@ -6,7 +6,7 @@ test("signed-out visitors are sent to sign in", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
-  await expect(page).toHaveTitle("Sign in · IntelBook");
+  await expect(page).toHaveTitle("Sign in · IntelBook by Crest");
 });
 
 test("a deep link is kept for after sign-in", async ({ page }) => {

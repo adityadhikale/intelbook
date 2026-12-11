@@ -1,7 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 
 import { cleanup } from "@testing-library/react";
-import { afterEach } from "vitest";
+import { afterEach, vi } from "vitest";
 
 // Vitest globals are off, so Testing Library cannot register its own cleanup.
 afterEach(() => cleanup());
@@ -14,3 +14,8 @@ if (!window.HTMLElement.prototype.hasPointerCapture) {
 if (!window.HTMLElement.prototype.scrollIntoView) {
   window.HTMLElement.prototype.scrollIntoView = () => undefined;
 }
+
+// next/font needs the Next.js compiler; tests only need a class name.
+vi.mock("next/font/local", () => ({
+  default: () => ({ className: "font-crest", variable: "--font-crest", style: {} }),
+}));
