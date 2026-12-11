@@ -6,6 +6,7 @@ Written as plain ASGI middleware so it wraps every response, including unhandled
 
 from __future__ import annotations
 
+import hmac
 import logging
 import re
 import time
@@ -88,6 +89,35 @@ class RequestContextMiddleware:
                 },
             )
             request_id_var.reset(token)
+
+
+PROXY_SECRET_HEADER = b"x-ib-proxy-secret"
+
+
+class ProxySecretMiddleware:
+    """Refuses requests that did not come through the web app (PLAN.md §21.0, Stage 1).
+
+    The web app forwards /api/* to the API and adds the shared secret; a request made straight
+    to the API host gets 403. Health checks stay open for the host's own probes. Client IPs
+    come from X-Forwarded-For (uvicorn --proxy-headers), which can be trusted only because
+    every other request has passed through the web app's host.
+    """
+
+    def __init__(self, app: ASGIApp, *, secret: str, open_paths: frozenset[str]) -> None:
+        self.app = app
+        self.secret = secret.encode("utf-8")
+        self.open_paths = open_paths
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope.get("path", "") in self.open_paths:
+            await self.app(scope, receive, send)
+            return
+        given = (_header(scope, PROXY_SECRET_HEADER) or "").encode("latin-1")
+        if not hmac.compare_digest(given, self.secret):
+            response = error_response(403, "Requests must come through IntelBook.")
+            await response(scope, receive, send)
+            return
+        await self.app(scope, receive, send)
 
 
 def _header(scope: Scope, name: bytes) -> str | None:

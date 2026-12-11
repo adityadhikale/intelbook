@@ -50,7 +50,8 @@ run beside your dev servers. The API rebuilds the test database named by
 `IB_TEST_DATABASE_URL` / `IB_TEST_DATABASE_MIGRATION_URL` in `apps/api/.env` (it refuses any
 database whose name does not end in `_test`) and seeds synthetic users. Emails go to
 `apps/web/e2e/.state/outbox/`, where the tests pick up invite links. A full run takes about
-five minutes, mostly waiting for fresh MFA codes. Its dev server builds into `.next-e2e` and
-points the ignored `next-env.d.ts` there; your next `pnpm web dev` points it back.
+five minutes, mostly waiting for fresh MFA codes. It tests a production build in `.next-e2e`
+(never your `.next`) and points the ignored `next-env.d.ts` there; your next `pnpm web dev`
+points it back.
 
 Client data never goes in this repository. Use synthetic or anonymised data only.

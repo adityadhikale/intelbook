@@ -1771,7 +1771,7 @@ intelbook/apps/web/
 │   ├── types/
 │   └── middleware.ts                       # route protection + security headers + CSP nonce
 ├── e2e/                                    # Playwright
-├── next.config.ts, tailwind.config.ts, Dockerfile
+├── next.config.ts, tailwind.config.ts, vercel.json, Dockerfile
 ```
 
 ### 19.3 API service layer (`src/services/api.ts`)
@@ -1894,7 +1894,7 @@ intelbook/
 │   │   └── tests/ unit/ integration/ golden/ fixtures/ (anonymised templates)
 │   └── web/                            # Next.js frontend (§19)
 ├── packages/template-spec/             # IB-T1.0 spec JSON (single source; read by api and docs)
-├── infra/                              # Stage 1: render.yaml, vercel.json, Supabase setup notes; Stage 2: Bicep
+├── infra/                              # Stage 1: render.yaml, Supabase setup notes (vercel.json is in apps/web, where Vercel reads it); Stage 2: Bicep
 ├── docs/                               # PLAN.md, template-spec.md, data-dictionary.md, adr/
 ├── .github/workflows/                  # ci.yml, deploy-staging.yml, deploy-prod.yml
 └── pnpm-workspace.yaml

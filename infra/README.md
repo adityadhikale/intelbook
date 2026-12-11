@@ -1,7 +1,118 @@
 # Infrastructure
 
-Stage 1 (PLAN.md §21.0): Supabase (PostgreSQL + private Storage), Vercel (web), Render (api,
-worker, cron). Setup notes, `render.yaml` and `vercel.json` are added in Phase 0 step 9.
-Nothing here creates cloud resources by itself.
+Stage 1 (PLAN.md §21.0): Supabase (PostgreSQL + private Storage) in Mumbai, the web app on
+Vercel (`bom1`), the API on Render (Singapore). Stage 2 (PLAN.md §21.1–§21.5): Azure, with
+Bicep templates added before the move.
 
-Stage 2 (PLAN.md §21.1–§21.5): Azure, with Bicep templates added before the move.
+Nothing in this repository creates cloud resources by itself. Every account, project and paid
+plan below needs approval first (budget: PLAN.md §21.4 and §31 item 7). Before the first real
+client's data, compliance must accept that the API processes data in Singapore (§21.0).
+
+| File | Purpose |
+|---|---|
+| `infra/render.yaml` | Render Blueprint: `ib-api-staging` and `ib-api-prod` (Docker, Starter). Worker and cron jobs come later. |
+| `apps/api/Dockerfile` | API image, built from the repository root (it also copies the template spec). |
+| `apps/web/vercel.json` | Vercel project settings (function region `bom1`). Vercel reads it from the project root, `apps/web`. |
+
+## How a request flows
+
+Browser → `intelbook.<crest-domain>` (Vercel) → the Next.js middleware forwards `/api/*` to
+`IB_API_ORIGIN` (Render) and adds the `X-IB-Proxy-Secret` header on the way.
+In staging and prod the API refuses any request without it (403). Only the health checks are
+exempt, for Render's probes. So the API cannot be called around the web app, and the client IP
+the API sees comes from Vercel. Vercel sets `X-Forwarded-For` to the visitor's IP, and gunicorn
+trusts it. Cookies and the CSP stay same-origin.
+
+## Secrets
+
+Generate each one on a trusted machine and paste it straight into the Render or Vercel
+dashboard. Never put a secret in chat, a ticket or this repository.
+
+```powershell
+uv run python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+Use this for `IB_JWT_SECRET`, `IB_SIGNED_URL_SECRET` and `IB_PROXY_SECRET`.
+
+```powershell
+uv run python -c "import base64, os; print(base64.b64encode(os.urandom(32)).decode())"
+```
+Use this for `IB_FIELD_ENCRYPTION_KEY`.
+
+- Use different values for staging and prod.
+- Keep an offline sealed copy of each environment's `IB_FIELD_ENCRYPTION_KEY`, held by two
+  Admins. Without it, MFA secrets and PANs cannot be read.
+- The same JWT and field keys must move to Azure in Stage 2 (§21.5).
+
+## Order of first setup (per environment: staging first, then prod)
+
+0. **Names first.** Decide the web address (for example `intelbook-staging.<crest-domain>`).
+   Render needs it as `IB_WEB_ORIGIN` before the Vercel project exists.
+1. **Supabase**
+   - Create a Pro project in Mumbai (`intelbook-staging` / `intelbook-prod`).
+   - In project settings, turn the Data API off.
+   - Do not create any tables or roles in the dashboard: Alembic owns the schema (§21.0 rules).
+   - Create the roles once, from a trusted machine, with the admin URL:
+     `uv run python -m app.cli bootstrap-db`. It needs `IB_DATABASE_ADMIN_URL`,
+     `IB_OWNER_PASSWORD` and `IB_APP_PASSWORD` in the environment, never in a file you commit.
+   - Connection strings use the **session pooler** (port 5432) with `?ssl=require`. The user
+     name carries the project ref, for example
+     `postgresql+asyncpg://ib_app.<ref>:<password>@<pooler-host>:5432/postgres?ssl=require`.
+     Migrations use `ib_owner.<ref>` the same way.
+2. **Resend**
+   - Add Crest's sender domain and publish its SPF, DKIM and DMARC records (IT).
+   - Create one API key per environment, with sending access only.
+3. **Render**
+   - Create a Blueprint from this repository with the Blueprint path `infra/render.yaml`.
+   - Fill in each `sync: false` value.
+   - `IB_WEB_ORIGIN` is the Vercel URL users open, with `https://` and no trailing slash.
+   - If Render gives a service a different host name, update `IB_ALLOWED_HOSTS`. It must also
+     keep `localhost`: Render's health check sends `Host: localhost:<port>`.
+   - Each deploy runs `alembic upgrade head` before starting. Staging deploys from `main` once
+     CI passes. Prod deploys only when someone starts it.
+4. **First Admin.** In the Render shell for the service, run
+   `python -m app.cli create-admin --email <email> --name "<name>"`. The invite link is printed
+   in the shell, not emailed. Open it and set the password and MFA.
+5. **Vercel**: one project per environment (`intelbook-staging`, `intelbook-prod`), because a
+   project's variables point at one API.
+   - Create the project from this repository with Root Directory `apps/web` and framework
+     Next.js. `apps/web/vercel.json` sets the region.
+   - Set these variables for the **Production** environment only. Preview builds of other
+     branches must never reach a real API with the proxy secret.
+     - `IB_API_ORIGIN`: the Render URL, e.g. `https://ib-api-staging.onrender.com`.
+     - `IB_PROXY_SECRET`: the same value as on Render. It is server-only: never give it a
+       `NEXT_PUBLIC_` name.
+     - The middleware reads both when it runs; redeploy after changing them.
+   - Staging project: Production branch `main`.
+   - Prod project:
+     - Turn off preview deployments, and turn on Deployment Protection for any that remain.
+     - Stop automatic production deploys (Settings → Git → Ignored Build Step: `exit 0`), so
+       the web app is released together with the prod API, by hand.
+   - Add the custom domain.
+
+## After each deploy
+
+- `https://<render-host>/api/v1/intelbook/health/ready` answers 200.
+- A direct call to any other API path on the Render host answers 403.
+- Through the Vercel domain, `/api/v1/intelbook/auth/me` answers 401, not 403. A 403 means the
+  proxy secret is missing or different on one side.
+- Sign-in, MFA and an invite work through the Vercel domain, and the invite email arrives.
+- After signing in, the newest sign-in row in `ib_audit_log` (column `ip_address`) shows your
+  own public IP, not a Vercel or Render address. If not, the per-IP sign-in limits would treat everyone as
+  one visitor: fix this before inviting users.
+- The response headers include the CSP, HSTS and `X-Frame-Options: DENY`.
+
+## Known limits (Stage 1)
+
+- **Files:** only the local file store exists yet, and Render's disk is wiped on every deploy.
+  Phase 0 stores no files. Supabase Storage (`SupabaseStorageFileStore`) must be in place
+  before uploads or reports are used in staging or prod.
+- **Rate limits** (sign-in and links) are kept in memory per gunicorn worker. With
+  `WEB_CONCURRENCY=2` they are effectively twice as loose. Move them to a shared store
+  before running more than one instance.
+- **Changing `IB_PROXY_SECRET`:** set the new value on Render and Vercel together and redeploy
+  both. API calls fail in between.
+- **Database connections:** each instance opens up to `WEB_CONCURRENCY × (IB_DB_POOL_SIZE +
+  IB_DB_MAX_OVERFLOW)` = 10. Keep this within the Supabase pooler's client limit for the
+  compute size.
+- **Production releases:** the plan's "tag `v*` → production after approval" is a manual
+  deploy in the Render and Vercel dashboards for now. A deploy workflow can automate it later.

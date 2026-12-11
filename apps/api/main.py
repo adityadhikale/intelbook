@@ -14,14 +14,14 @@ from app.api.route_guard import check_routes
 from app.core.config import Settings, get_settings
 from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging
-from app.core.middleware import RequestContextMiddleware
+from app.core.middleware import ProxySecretMiddleware, RequestContextMiddleware
 from app.core.ratelimit import RateLimiter
 from app.core.security.crypto import FieldCipher
 from app.core.security.tokens import TokenService
 from app.db.session import create_engine, session_factory
 from app.router import API_PREFIX, api_router
 from app.services.auth import AuthServices
-from app.services.email import ConsoleEmailSender
+from app.services.email import ConsoleEmailSender, EmailSender, ResendEmailSender
 from app.storage.file_store import LocalFileStore
 
 
@@ -61,7 +61,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.engine = None
     app.state.session_factory = None
-    app.state.email_sender = ConsoleEmailSender(settings.email_from)
+    app.state.email_sender = _email_sender(settings)
     app.state.file_store = LocalFileStore(settings.local_file_root, settings.signed_url_secret)
     app.state.auth = AuthServices(
         tokens=TokenService(settings.jwt_secret, settings.jwt_kid, settings.jwt_old_secrets),
@@ -82,7 +82,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     check_routes(app)
 
     # Starlette runs the last-added middleware first. Effective order, outermost first:
-    # request context (ID, logging, security headers, last-resort errors) -> trusted host -> CORS.
+    # request context (ID, logging, security headers, last-resort errors) -> trusted host ->
+    # proxy secret (when set) -> CORS.
     # Proxy headers are handled by the server (uvicorn --proxy-headers).
     app.add_middleware(
         CORSMiddleware,
@@ -92,6 +93,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_headers=["Authorization", "Content-Type", "X-Request-ID", "If-Match"],
         expose_headers=["X-Request-ID"],
     )
+    if settings.proxy_secret:
+        app.add_middleware(
+            ProxySecretMiddleware,
+            secret=settings.proxy_secret,
+            open_paths=frozenset({f"{API_PREFIX}/health", f"{API_PREFIX}/health/ready"}),
+        )
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)
     app.add_middleware(
         RequestContextMiddleware,
@@ -99,6 +106,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         docs_paths=frozenset(p for p in (openapi_url, docs_url) if p),
     )
     return app
+
+
+def _email_sender(settings: Settings) -> EmailSender:
+    if settings.email_sender == "resend" and settings.resend_api_key:  # key checked by Settings
+        return ResendEmailSender(settings.email_from, settings.resend_api_key)
+    return ConsoleEmailSender(settings.email_from)
 
 
 app = create_app()

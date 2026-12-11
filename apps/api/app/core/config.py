@@ -32,6 +32,10 @@ class Settings(BaseSettings):
     # Hosts the API answers for (TrustedHostMiddleware) and the web origin allowed by CORS.
     allowed_hosts: list[str] = Field(default=["localhost", "127.0.0.1", "testserver"])
     web_origin: str = "http://127.0.0.1:3000"
+    # Stage 1: the web app forwards /api/* to the API and adds this secret in the
+    # X-IB-Proxy-Secret header; when it is set, the API refuses requests without it, so the API
+    # cannot be called around the web app (PLAN.md §21.0). Required in staging and prod.
+    proxy_secret: str | None = None
 
     # Database (PLAN.md §18.1, §21.0). SQLAlchemy URLs, e.g. postgresql+asyncpg://...?ssl=require
     # The app connects as ib_app; migrations run as ib_owner. The admin URL (postgres) is used
@@ -48,8 +52,9 @@ class Settings(BaseSettings):
     db_max_overflow: int = 10
 
     # Integrations behind interfaces (PLAN.md §20.4, §21.0 rule 4).
-    email_sender: Literal["console"] = "console"
+    email_sender: Literal["console", "resend"] = "console"
     email_from: str = "IntelBook <no-reply@localhost>"
+    resend_api_key: str | None = None
     file_store: Literal["local"] = "local"
     local_file_root: Path = API_ROOT / "var" / "files"
     # The Excel template spec JSON (PLAN.md §9.7): one file per version, e.g. IB-T1.0.json.
@@ -81,6 +86,10 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _check_production(self) -> Settings:
+        if self.email_sender == "resend" and not self.resend_api_key:
+            raise ValueError("IB_RESEND_API_KEY must be set to send email with Resend")
+        if self.proxy_secret is not None and len(self.proxy_secret) < 32:
+            raise ValueError("IB_PROXY_SECRET must be 32+ characters")
         if self.is_production_like:
             if not self.database_url:
                 raise ValueError("IB_DATABASE_URL must be set in staging and prod")
@@ -96,6 +105,10 @@ class Settings(BaseSettings):
                 raise ValueError("IB_COOKIE_SECURE must stay on in staging and prod")
             if self.email_sender == "console":
                 raise ValueError("The console email sender is for development only")
+            if self.email_from.rstrip(">").endswith("@localhost"):
+                raise ValueError("IB_EMAIL_FROM must be a Crest sender address in staging and prod")
+            if not self.proxy_secret:
+                raise ValueError("IB_PROXY_SECRET must be set in staging and prod")
         return self
 
 

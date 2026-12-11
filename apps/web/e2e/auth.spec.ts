@@ -126,6 +126,18 @@ test("a deactivated user can no longer sign in", async ({ page }) => {
   await expect(formError(page)).toHaveText("Email or password is incorrect.");
 });
 
+test("the API refuses calls that skip the web server", async ({ page }) => {
+  const apiPort = process.env.IB_E2E_API_PORT ?? "8100";
+  const direct = await page.request.get(`http://127.0.0.1:${apiPort}/api/v1/intelbook/auth/me`);
+  expect(direct.status()).toBe(403);
+  const forged = await page.request.get(`http://127.0.0.1:${apiPort}/api/v1/intelbook/auth/me`, {
+    headers: { "X-IB-Proxy-Secret": "guessed-".repeat(8) },
+  });
+  expect(forged.status()).toBe(403);
+  const health = await page.request.get(`http://127.0.0.1:${apiPort}/api/v1/intelbook/health`);
+  expect(health.status()).toBe(200);
+});
+
 test("there is no sign-up route in the API", async ({ page }) => {
   for (const route of ["/auth/signup", "/auth/register", "/users"]) {
     const response = await page.request.post(`/api/v1/intelbook${route}`, { data: {} });

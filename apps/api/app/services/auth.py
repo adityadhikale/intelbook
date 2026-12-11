@@ -44,7 +44,7 @@ from app.core.security.totp import (
 from app.models.setting import Setting
 from app.models.user import User, UserSession
 from app.services.audit import AuditEvent, write_audit
-from app.services.email import EmailMessage, EmailSender
+from app.services.email import EmailMessage, EmailSender, EmailSendError
 
 MAX_FAILED_LOGINS = 5
 LOCK_DURATION = timedelta(minutes=15)
@@ -732,7 +732,15 @@ def user_summary(user: User) -> dict[str, Any]:
 
 
 async def _send(svc: AuthServices, to: str, subject: str, body: str) -> None:
-    await svc.email.send(EmailMessage(to=to, subject=subject, text=body))
+    # Called after the commit: the change stands even when the email fails.
+    try:
+        await svc.email.send(EmailMessage(to=to, subject=subject, text=body))
+    except EmailSendError as exc:
+        raise AppError(
+            502,
+            "The change was saved, but the email could not be sent. Send it again from "
+            "Admin -> Users (Resend invitation or Send password reset link).",
+        ) from exc
 
 
 async def _send_invite(svc: AuthServices, user: User, token: str) -> None:

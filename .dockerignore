@@ -1,0 +1,17 @@
+# Docker builds use the repository root as context (apps/api/Dockerfile). Send only what the
+# images need; never secrets, local data or caches.
+*
+!apps/api/
+!packages/template-spec/spec/
+
+**/.env
+**/.env.*
+**/__pycache__/
+**/*.pyc
+apps/api/.venv/
+apps/api/var/
+apps/api/tests/
+apps/api/.mypy_cache/
+apps/api/.pytest_cache/
+apps/api/.ruff_cache/
+apps/api/.hypothesis/

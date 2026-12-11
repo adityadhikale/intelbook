@@ -1,0 +1,112 @@
+# Render Blueprint for IntelBook Stage 1 (PLAN.md §21.0). Set the Blueprint path to
+# infra/render.yaml when connecting the repository. Applying it creates paid services
+# (Starter instances: the pre-deploy migration needs a paid plan); see infra/README.md first.
+#
+# Only the API for now. The worker (ib-worker) and cron jobs (ib-marketdata, ib-nightly) are
+# added when they are built (Phase 1 and 2).
+#
+# Values marked sync: false are secrets: Render asks for them when the Blueprint is applied
+# and they never live in this file.
+
+services:
+  - type: web
+    name: ib-api-staging
+    runtime: docker
+    region: singapore # Render has no India region; data at rest stays in Supabase Mumbai
+    plan: starter
+    branch: main
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    # Staging follows main once CI has passed (PLAN.md §21.0 CI/CD).
+    autoDeployTrigger: checksPass
+    buildFilter:
+      paths:
+        - apps/api/**
+        - packages/template-spec/**
+        - .dockerignore
+    preDeployCommand: alembic upgrade head
+    # Liveness only: a database blip should not restart the API (/health/ready checks the DB).
+    healthCheckPath: /api/v1/intelbook/health
+    envVars:
+      - key: IB_ENVIRONMENT
+        value: staging
+      - key: IB_LOG_LEVEL
+        value: INFO
+      # The Render host name (Vercel's rewrite sends it) and localhost (Render's health check).
+      - key: IB_ALLOWED_HOSTS
+        value: '["ib-api-staging.onrender.com", "localhost"]'
+      - key: IB_WEB_ORIGIN
+        sync: false # e.g. https://intelbook-staging.<crest-domain>
+      - key: IB_DATABASE_URL
+        sync: false # ib_app via the Supabase session pooler (port 5432), ?ssl=require
+      - key: IB_DATABASE_MIGRATION_URL
+        sync: false # ib_owner, same pooler
+      # 2 workers x (3 + 2) = 10 connections, within the Supabase session pooler's client limit.
+      - key: IB_DB_POOL_SIZE
+        value: "3"
+      - key: IB_DB_MAX_OVERFLOW
+        value: "2"
+      - key: IB_JWT_SECRET
+        sync: false
+      - key: IB_FIELD_ENCRYPTION_KEY
+        sync: false
+      - key: IB_SIGNED_URL_SECRET
+        sync: false
+      - key: IB_PROXY_SECRET
+        sync: false # the same value as IB_PROXY_SECRET on the Vercel project
+      - key: IB_EMAIL_SENDER
+        value: resend
+      - key: IB_RESEND_API_KEY
+        sync: false
+      - key: IB_EMAIL_FROM
+        sync: false # e.g. IntelBook <no-reply@<crest-domain>>
+      - key: WEB_CONCURRENCY
+        value: "2"
+
+  - type: web
+    name: ib-api-prod
+    runtime: docker
+    region: singapore
+    plan: starter
+    branch: main
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    # Production is deployed by hand after approval (PLAN.md §21.0: tag v* -> production).
+    autoDeployTrigger: "off"
+    preDeployCommand: alembic upgrade head
+    # Liveness only: a database blip should not restart the API (/health/ready checks the DB).
+    healthCheckPath: /api/v1/intelbook/health
+    envVars:
+      - key: IB_ENVIRONMENT
+        value: prod
+      - key: IB_LOG_LEVEL
+        value: INFO
+      - key: IB_ALLOWED_HOSTS
+        value: '["ib-api-prod.onrender.com", "localhost"]'
+      - key: IB_WEB_ORIGIN
+        sync: false # https://intelbook.<crest-domain>
+      - key: IB_DATABASE_URL
+        sync: false
+      - key: IB_DATABASE_MIGRATION_URL
+        sync: false
+      # 2 workers x (3 + 2) = 10 connections, within the Supabase session pooler's client limit.
+      - key: IB_DB_POOL_SIZE
+        value: "3"
+      - key: IB_DB_MAX_OVERFLOW
+        value: "2"
+      - key: IB_JWT_SECRET
+        sync: false
+      - key: IB_FIELD_ENCRYPTION_KEY
+        sync: false
+      - key: IB_SIGNED_URL_SECRET
+        sync: false
+      - key: IB_PROXY_SECRET
+        sync: false
+      - key: IB_EMAIL_SENDER
+        value: resend
+      - key: IB_RESEND_API_KEY
+        sync: false
+      - key: IB_EMAIL_FROM
+        sync: false
+      - key: WEB_CONCURRENCY
+        value: "2"
