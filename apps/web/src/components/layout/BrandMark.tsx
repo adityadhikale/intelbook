@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 
 const SIZES = {
   // name, "by", CREST
-  sm: ["text-[28px]", "text-[13px]", "text-[17px]"],
+  sm: ["text-[22px]", "text-[11px]", "text-[13px]"],
   lg: ["text-5xl", "text-[22px]", "text-[29px]"],
 } as const;
 
@@ -13,7 +13,7 @@ export function BrandMark({ size = "sm" }: { size?: keyof typeof SIZES }) {
   return (
     <span className={cn(crestFont.className, "inline-flex flex-col leading-none")}>
       <span className={name}>IntelBook</span>{" "}
-      <span className="mt-1 flex items-baseline gap-2 self-end">
+      <span className="mt-1 flex items-baseline gap-1.5 self-end">
         <span className={cn(by, "text-muted-foreground")}>by</span>{" "}
         <span className={crest}>CREST</span>
       </span>

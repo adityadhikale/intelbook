@@ -84,11 +84,11 @@ export function Sidebar() {
           href={item.href}
           aria-current={active ? "page" : undefined}
           className={cn(
-            "flex items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-muted",
-            active && "bg-muted font-medium",
+            "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm text-sidebar-foreground/75 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-foreground/70",
+            active && "bg-sidebar-accent font-medium text-sidebar-foreground",
           )}
         >
-          <Icon className="size-4" />
+          <Icon className="size-4 shrink-0" />
           {item.label}
         </Link>
       </li>
@@ -96,19 +96,25 @@ export function Sidebar() {
   };
 
   return (
-    <nav aria-label="Main" className="hidden w-56 shrink-0 border-r bg-background p-4 md:block">
-      <div className="mb-6 px-1">
+    <nav
+      aria-label="Main"
+      className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex"
+    >
+      {/* The height of the top bar; the logo lines up with the link text below. */}
+      <div className="flex h-14 shrink-0 items-center px-6">
         <BrandMark />
       </div>
-      <ul className="grid gap-1">{main.map(link)}</ul>
-      {admin.length > 0 ? (
-        <>
-          <p className="mt-6 mb-2 px-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            Admin
-          </p>
-          <ul className="grid gap-1">{admin.map(link)}</ul>
-        </>
-      ) : null}
+      <div className="flex-1 overflow-y-auto px-3 pt-3 pb-4">
+        <ul className="grid gap-1">{main.map(link)}</ul>
+        {admin.length > 0 ? (
+          <>
+            <p className="mt-6 mb-1.5 px-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              Admin
+            </p>
+            <ul className="grid gap-1">{admin.map(link)}</ul>
+          </>
+        ) : null}
+      </div>
     </nav>
   );
 }

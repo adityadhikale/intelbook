@@ -3,6 +3,7 @@
 import { ChevronDown, LogOut, UserRound } from "lucide-react";
 import Link from "next/link";
 
+import { BrandMark } from "@/components/layout/BrandMark";
 import { MobileNav } from "@/components/layout/Sidebar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,15 +27,22 @@ export function TopBar({ onSignOut }: { onSignOut: () => void }) {
   const me = useAuthStore((s) => s.me);
   if (!me) return null;
   return (
-    <header className="flex h-14 items-center gap-3 border-b px-6">
+    <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-3 border-b bg-background px-4 md:px-6">
       <MobileNav />
+      {/* The sidebar, which holds the logo, is hidden on narrow screens. */}
+      <div className="shrink-0 md:hidden">
+        <BrandMark />
+      </div>
       <div className="flex-1" />
-      <Badge variant="secondary">{ROLE_LABEL[me.role] ?? me.role}</Badge>
+      <Badge variant="secondary" className="hidden sm:inline-flex">
+        {ROLE_LABEL[me.role] ?? me.role}
+      </Badge>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className="gap-2">
+          <Button variant="ghost" className="gap-2" aria-label={`Account: ${me.fullName}`}>
             <UserRound className="size-4" />
-            {me.fullName}
+            {/* Icon only on phones, so the bar never runs wider than the screen. */}
+            <span className="hidden max-w-48 truncate sm:inline">{me.fullName}</span>
             <ChevronDown className="size-4" />
           </Button>
         </DropdownMenuTrigger>
