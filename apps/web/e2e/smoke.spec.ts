@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-// Without the API running: the route guard and the public sign-in page.
+// Signed out, without calling the API: the route guard and the public sign-in page.
 
 test("signed-out visitors are sent to sign in", async ({ page }) => {
   await page.goto("/");

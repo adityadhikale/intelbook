@@ -124,8 +124,39 @@ jobs:
   web:
     name: Web (eslint, tsc, Vitest, build, Playwright, audit)
     runs-on: ubuntu-latest
+    # Playwright runs against the real API on its own test database (PLAN.md §26.4).
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ib_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Throwaway credentials for the CI container only; nothing real uses them.
+      IB_DATABASE_ADMIN_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/postgres
+      IB_OWNER_PASSWORD: CiOwnerPasswordOnlyForTheContainer01
+      IB_APP_PASSWORD: CiAppPasswordOnlyForTheContainer0002
+      IB_TEST_DATABASE_URL: postgresql+asyncpg://ib_app:CiAppPasswordOnlyForTheContainer0002@localhost:5432/ib_test
+      IB_TEST_DATABASE_MIGRATION_URL: postgresql+asyncpg://ib_owner:CiOwnerPasswordOnlyForTheContainer01@localhost:5432/ib_test
     steps:
       - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+      - name: API for Playwright (dependencies, database roles)
+        working-directory: apps/api
+        run: |
+          uv sync --locked
+          uv run python -m app.cli bootstrap-db --database ib_test
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
