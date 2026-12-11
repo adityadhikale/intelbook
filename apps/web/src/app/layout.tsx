@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist } from "next/font/google";
+import { IBM_Plex_Sans } from "next/font/google";
 import { headers } from "next/headers";
 
 import { Providers } from "@/app/providers";
@@ -7,7 +7,14 @@ import { cn } from "@/lib/utils";
 
 import "./globals.css";
 
-const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
+// The face of the whole app; the wordmark alone uses Maharlika (BrandMark). Downloaded at
+// build time and served from IntelBook, so browsers never call Google.
+const plexSans = IBM_Plex_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-sans",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "IntelBook by Crest",
@@ -24,7 +31,7 @@ export default async function RootLayout({
   // middleware's CSP nonce on its scripts (PLAN.md §19.8).
   await headers();
   return (
-    <html lang="en-IN" className={cn("font-sans", geist.variable)}>
+    <html lang="en-IN" className={cn("font-sans", plexSans.variable)}>
       <body className="antialiased">
         <Providers>{children}</Providers>
       </body>
