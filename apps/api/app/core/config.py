@@ -52,6 +52,8 @@ class Settings(BaseSettings):
     email_from: str = "IntelBook <no-reply@localhost>"
     file_store: Literal["local"] = "local"
     local_file_root: Path = API_ROOT / "var" / "files"
+    # The Excel template spec JSON (PLAN.md §9.7): one file per version, e.g. IB-T1.0.json.
+    template_spec_dir: Path = API_ROOT.parent.parent / "packages" / "template-spec" / "spec"
     signed_url_secret: str = "dev-only-signed-url-secret-change-me"  # noqa: S105
 
     # Auth (PLAN.md M1, §22.1, §22.4). JWTs are HS256 with a `kid` header for rotation:

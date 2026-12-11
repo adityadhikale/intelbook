@@ -8,6 +8,9 @@ Commands:
                  3: could not run (e.g. database down). --record appends AUDIT_CHAIN_VERIFIED.
   create-admin   Invite the first Admin (--email, --name). Refused once an Admin with MFA
                  exists; after that, invite users from Admin -> Users.
+  export-openapi Write the OpenAPI schema for the web app's generated client.
+  template-blank Write a blank Excel template (--out FILE or folder, optional --client-code).
+  template-docs  Write docs/template-spec.md from the template spec JSON.
 """
 
 from __future__ import annotations
@@ -29,6 +32,7 @@ from app.db.session import session_factory
 from app.services.audit import ChainReport, record_verification, verify_chain
 from app.services.auth import AuthServices, bootstrap_admin
 from app.services.email import ConsoleEmailSender
+from app.template.spec import TemplateSpecError
 
 
 def _bootstrap_db(args: argparse.Namespace) -> int:
@@ -152,6 +156,47 @@ def _export_openapi_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def _template_blank_command(args: argparse.Namespace) -> int:
+    from datetime import UTC, datetime
+
+    from app.template.spec import load_spec
+    from app.template.writer import IST, TemplateRequest, template_filename, write_template
+
+    settings = get_settings()
+    now = datetime.now(UTC)
+    try:
+        loaded = load_spec(settings.template_spec_dir, args.version)
+        request = TemplateRequest(
+            mode="blank", client_code=args.client_code, exported_by="cli", now=now
+        )
+        content = write_template(loaded, request)
+    except ValueError as exc:
+        # A wrong --version or --client-code: the message names the input, nothing secret.
+        print(str(exc), file=sys.stderr)
+        return EXIT_SETTINGS
+    out = Path(args.out)
+    # A path without .xlsx is a folder, created if needed.
+    if out.suffix.lower() != ".xlsx":
+        out.mkdir(parents=True, exist_ok=True)
+        out = out / template_filename(args.client_code, "blank", now.astimezone(IST).date())
+    else:
+        out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(content)
+    print(f"Blank {loaded.spec.version} template written to {out}")
+    return 0
+
+
+def _template_docs_command(args: argparse.Namespace) -> int:
+    from app.template.docs import render_markdown
+    from app.template.spec import load_spec
+
+    loaded = load_spec(get_settings().template_spec_dir, args.version)
+    out = Path(args.out)
+    out.write_text(render_markdown(loaded), encoding="utf-8", newline="\n")
+    print(f"Template docs written to {out}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -177,15 +222,28 @@ def main(argv: list[str] | None = None) -> int:
     export.add_argument("--out", required=True, help="Output JSON file")
     admin.add_argument("--email", required=True)
     admin.add_argument("--name", required=True)
+    blank = sub.add_parser("template-blank", help="Write a blank Excel template")
+    blank.add_argument("--out", required=True, help="Output .xlsx file, or a folder")
+    blank.add_argument("--client-code", default=None, help="Client ID to pre-fill, e.g. CR-0001")
+    blank.add_argument("--version", default="IB-T1.0", help="Template version")
+    docs = sub.add_parser("template-docs", help="Write the template spec as Markdown")
+    docs.add_argument("--out", required=True, help="Output .md file")
+    docs.add_argument("--version", default="IB-T1.0", help="Template version")
     args = parser.parse_args(argv)
     commands = {
         "bootstrap-db": _bootstrap_db,
         "verify-audit": _verify_audit_command,
         "create-admin": _create_admin_command,
         "export-openapi": _export_openapi_command,
+        "template-blank": _template_blank_command,
+        "template-docs": _template_docs_command,
     }
     try:
         return commands[args.command](args)
+    except TemplateSpecError as exc:
+        # The spec is a file in the repository: its problems are safe to print.
+        print(str(exc), file=sys.stderr)
+        return EXIT_SETTINGS
     except ValidationError as exc:
         # Names only: settings values (passwords, URLs) are never printed.
         fields = ", ".join(

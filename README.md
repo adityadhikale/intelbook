@@ -25,6 +25,9 @@ cd apps/api; uv sync
 API: `uv run uvicorn main:app --reload` (from `apps/api`).
 Web: `pnpm web dev` (from the repo root). The web app forwards `/api/*` to the API.
 
+Excel template (from `apps/api`): `uv run python -m app.cli template-blank --out var/templates`
+writes a blank IB-T1.0 workbook; the spec is in `packages/template-spec`.
+
 Once per clone, enable the commit-message check:
 
 ```powershell

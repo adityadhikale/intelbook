@@ -1,0 +1,806 @@
+{
+  "version": "IB-T1.0",
+  "title": "IntelBook Excel Template",
+  "author": "Crest",
+  "max_data_rows": 20000,
+  "lists": {
+    "client_types": {
+      "source": "enum",
+      "strict": true,
+      "values": [
+        { "label": "Family", "value": "family" },
+        { "label": "Individual", "value": "individual" },
+        { "label": "Corporate", "value": "corporate" },
+        { "label": "Trust", "value": "trust" }
+      ]
+    },
+    "client_statuses": {
+      "source": "enum",
+      "strict": true,
+      "values": [
+        { "label": "Prospect", "value": "prospect" },
+        { "label": "Active", "value": "active" },
+        { "label": "Paused", "value": "paused" },
+        { "label": "Closed", "value": "closed" }
+      ]
+    },
+    "risk_profiles": {
+      "source": "enum",
+      "strict": true,
+      "values": [
+        { "label": "Conservative", "value": "conservative" },
+        { "label": "Moderate", "value": "moderate" },
+        { "label": "Balanced", "value": "balanced" },
+        { "label": "Growth", "value": "growth" },
+        { "label": "Aggressive", "value": "aggressive" }
+      ]
+    },
+    "users": {
+      "source": "database",
+      "strict": false,
+      "description": "Active IntelBook users (full name)"
+    },
+    "benchmarks": {
+      "source": "database",
+      "strict": false,
+      "description": "Benchmark list"
+    },
+    "products": {
+      "source": "database",
+      "strict": false,
+      "description": "Crest product list"
+    },
+    "asset_classes": {
+      "source": "enum",
+      "strict": true,
+      "values": [
+        { "label": "Equity", "value": "equity" },
+        { "label": "Unlisted Equity", "value": "unlisted_equity" },
+        { "label": "Mutual Fund", "value": "mutual_fund" },
+        { "label": "ETF", "value": "etf" },
+        { "label": "REIT", "value": "reit" },
+        { "label": "InvIT", "value": "invit" },
+        { "label": "US Equity", "value": "us_equity" },
+        { "label": "Offshore Fund", "value": "offshore_fund" },
+        { "label": "AIF", "value": "aif" },
+        { "label": "Bond", "value": "bond" },
+        { "label": "FD", "value": "fd" },
+        { "label": "NPS", "value": "nps" },
+        { "label": "Cash", "value": "cash" },
+        { "label": "Payable", "value": "payable" },
+        { "label": "Structured", "value": "structured" },
+        { "label": "Other", "value": "other" }
+      ]
+    },
+    "plan_targets": {
+      "source": "combined",
+      "strict": false,
+      "description": "Products, then asset classes",
+      "parts": ["products", "asset_classes"]
+    },
+    "sleeves": {
+      "source": "database",
+      "strict": false,
+      "description": "Sleeve list (editable by Admin)",
+      "defaults": [
+        "Core Equity",
+        "PMS",
+        "Mutual Funds",
+        "ETFs & Commodities",
+        "REITs & InvITs",
+        "Global",
+        "Debt & Cash",
+        "Alternatives",
+        "Unlisted"
+      ]
+    },
+    "holder_codes": {
+      "source": "sheet",
+      "strict": false,
+      "sheet": "Holders",
+      "column": "holder_code",
+      "description": "Holder Codes in the Holders sheet"
+    },
+    "account_codes": {
+      "source": "sheet",
+      "strict": false,
+      "sheet": "Accounts",
+      "column": "account_code",
+      "description": "Account Codes in the Accounts sheet"
+    },
+    "holder_types": {
+      "source": "enum",
+      "strict": true,
+      "values": [
+        { "label": "Individual", "value": "individual" },
+        { "label": "HUF", "value": "huf" },
+        { "label": "Company", "value": "company" },
+        { "label": "Trust", "value": "trust" },
+        { "label": "LLP", "value": "llp" },
+        { "label": "Partnership", "value": "partnership" }
+      ]
+    },
+    "tax_statuses": {
+      "source": "enum",
+      "strict": true,
+      "values": [
+        { "label": "Resident", "value": "resident" },
+        { "label": "NRI", "value": "nri" },
+        { "label": "HUF", "value": "huf" },
+        { "label": "Company", "value": "company" },
+        { "label": "Trust", "value": "trust" },
+        { "label": "Other", "value": "other" }
+      ]
+    },
+    "account_types": {
+      "source": "enum",
+      "strict": true,
+      "values": [
+        { "label": "Demat", "value": "demat" },
+        { "label": "PMS", "value": "pms" },
+        { "label": "MF Platform", "value": "mf_platform" },
+        { "label": "MF Folio", "value": "mf_folio" },
+        { "label": "ETF Demat", "value": "etf_demat" },
+        { "label": "Offshore Fund", "value": "offshore_fund" },
+        { "label": "US Broker", "value": "us_broker" },
+        { "label": "AIF", "value": "aif" },
+        { "label": "Bank", "value": "bank" },
+        { "label": "NPS", "value": "nps" },
+        { "label": "Bonds", "value": "bond" },
+        { "label": "FD", "value": "fd" },
+        { "label": "Other", "value": "other" }
+      ]
+    },
+    "depositories": {
+      "source": "enum",
+      "strict": true,
+      "values": [
+        { "label": "NSDL", "value": "nsdl" },
+        { "label": "CDSL", "value": "cdsl" }
+      ]
+    },
+    "currencies": {
+      "source": "enum",
+      "strict": false,
+      "description": "Common ISO 4217 codes; any other 3-letter ISO code is accepted",
+      "values": [
+        { "label": "INR", "value": "INR" },
+        { "label": "USD", "value": "USD" },
+        { "label": "EUR", "value": "EUR" },
+        { "label": "GBP", "value": "GBP" },
+        { "label": "SGD", "value": "SGD" },
+        { "label": "AED", "value": "AED" },
+        { "label": "HKD", "value": "HKD" },
+        { "label": "JPY", "value": "JPY" },
+        { "label": "CHF", "value": "CHF" },
+        { "label": "AUD", "value": "AUD" },
+        { "label": "CAD", "value": "CAD" }
+      ]
+    },
+    "yes_no": {
+      "source": "enum",
+      "strict": true,
+      "values": [
+        { "label": "Y", "value": "Y" },
+        { "label": "N", "value": "N" }
+      ]
+    },
+    "account_statuses": {
+      "source": "enum",
+      "strict": true,
+      "values": [
+        { "label": "Active", "value": "active" },
+        { "label": "Closed", "value": "closed" }
+      ]
+    },
+    "views": {
+      "source": "enum",
+      "strict": true,
+      "values": [
+        { "label": "Buy", "value": "buy" },
+        { "label": "Accumulate", "value": "accumulate" },
+        { "label": "Hold", "value": "hold" },
+        { "label": "Reduce", "value": "reduce" },
+        { "label": "Sell", "value": "sell" },
+        { "label": "Watch", "value": "watch" },
+        { "label": "Avoid", "value": "avoid" }
+      ]
+    },
+    "mf_plans": {
+      "source": "enum",
+      "strict": true,
+      "values": [
+        { "label": "Direct", "value": "direct" },
+        { "label": "Regular", "value": "regular" }
+      ]
+    },
+    "mf_options": {
+      "source": "enum",
+      "strict": true,
+      "values": [
+        { "label": "Growth", "value": "growth" },
+        { "label": "IDCW", "value": "idcw" }
+      ]
+    },
+    "mf_categories": {
+      "source": "enum",
+      "strict": true,
+      "values": [
+        { "label": "Large", "value": "large" },
+        { "label": "Large & Mid", "value": "large_mid" },
+        { "label": "Mid", "value": "mid" },
+        { "label": "Small", "value": "small" },
+        { "label": "Flexi", "value": "flexi" },
+        { "label": "Multi", "value": "multi" },
+        { "label": "Focused", "value": "focused" },
+        { "label": "ELSS", "value": "elss" },
+        { "label": "Value", "value": "value" },
+        { "label": "Index", "value": "index" },
+        { "label": "Sectoral", "value": "sectoral" },
+        { "label": "Hybrid", "value": "hybrid" },
+        { "label": "Debt", "value": "debt" },
+        { "label": "Liquid", "value": "liquid" },
+        { "label": "FoF", "value": "fof" },
+        { "label": "Other", "value": "other" }
+      ]
+    },
+    "etf_types": {
+      "source": "enum",
+      "strict": true,
+      "values": [
+        { "label": "Equity", "value": "equity" },
+        { "label": "Gold", "value": "gold" },
+        { "label": "Silver", "value": "silver" },
+        { "label": "International", "value": "international" },
+        { "label": "Debt", "value": "debt" },
+        { "label": "Other", "value": "other" }
+      ]
+    },
+    "reit_types": {
+      "source": "enum",
+      "strict": true,
+      "values": [
+        { "label": "REIT", "value": "reit" },
+        { "label": "InvIT", "value": "invit" }
+      ]
+    },
+    "global_types": {
+      "source": "enum",
+      "strict": true,
+      "values": [
+        { "label": "US Stock", "value": "us_equity" },
+        { "label": "Offshore Fund", "value": "offshore_fund" },
+        { "label": "International ETF", "value": "etf" },
+        { "label": "Other", "value": "other" }
+      ]
+    },
+    "cash_types": {
+      "source": "enum",
+      "strict": true,
+      "values": [
+        { "label": "Bank Balance", "value": "cash" },
+        { "label": "Payable", "value": "payable" },
+        { "label": "FD", "value": "fd" },
+        { "label": "Bond", "value": "bond" },
+        { "label": "NPS", "value": "nps" },
+        { "label": "Other", "value": "other" }
+      ]
+    },
+    "cash_flow_types": {
+      "source": "enum",
+      "strict": true,
+      "values": [
+        { "label": "Deposit", "value": "deposit" },
+        { "label": "Withdrawal", "value": "withdrawal" },
+        { "label": "Fee", "value": "fee" },
+        { "label": "Dividend", "value": "dividend" },
+        { "label": "Distribution", "value": "distribution" },
+        { "label": "Interest", "value": "interest" },
+        { "label": "Tax", "value": "tax" }
+      ]
+    },
+    "allocation_types": {
+      "source": "enum",
+      "strict": true,
+      "values": [
+        { "label": "New money", "value": "new_money" },
+        { "label": "Switch", "value": "switch" },
+        { "label": "Rebalance", "value": "rebalance" },
+        { "label": "Hold", "value": "hold" }
+      ]
+    },
+    "allocation_statuses": {
+      "source": "enum",
+      "strict": true,
+      "values": [
+        { "label": "Planned", "value": "planned" },
+        { "label": "In progress", "value": "in_progress" },
+        { "label": "Deployed", "value": "deployed" },
+        { "label": "Dropped", "value": "dropped" }
+      ]
+    },
+    "priorities": {
+      "source": "enum",
+      "strict": true,
+      "values": [
+        { "label": "High", "value": "high" },
+        { "label": "Medium", "value": "medium" },
+        { "label": "Low", "value": "low" }
+      ]
+    },
+    "review_statuses": {
+      "source": "enum",
+      "strict": true,
+      "values": [
+        { "label": "Open", "value": "open" },
+        { "label": "Discussed", "value": "discussed" },
+        { "label": "Actioned", "value": "actioned" },
+        { "label": "Closed", "value": "closed" }
+      ]
+    },
+    "action_statuses": {
+      "source": "enum",
+      "strict": true,
+      "values": [
+        { "label": "Not started", "value": "not_started" },
+        { "label": "In progress", "value": "in_progress" },
+        { "label": "Done", "value": "done" },
+        { "label": "Dropped", "value": "dropped" }
+      ]
+    },
+    "request_statuses": {
+      "source": "enum",
+      "strict": true,
+      "values": [
+        { "label": "Open", "value": "open" },
+        { "label": "Pending client", "value": "pending_client" },
+        { "label": "Received", "value": "received" },
+        { "label": "Closed", "value": "closed" }
+      ]
+    },
+    "discrepancy_types": {
+      "source": "enum",
+      "strict": true,
+      "values": [
+        { "label": "Missing data", "value": "missing_data" },
+        { "label": "Value mismatch", "value": "value_mismatch" },
+        { "label": "Double count", "value": "double_count" },
+        { "label": "Identity", "value": "identity" },
+        { "label": "Other", "value": "other" }
+      ]
+    },
+    "data_sheets": {
+      "source": "enum",
+      "strict": false,
+      "values": [
+        { "label": "Client", "value": "client" },
+        { "label": "Holders", "value": "holders" },
+        { "label": "Accounts", "value": "accounts" },
+        { "label": "Equity", "value": "equity" },
+        { "label": "Mutual Funds", "value": "mutual_funds" },
+        { "label": "ETFs", "value": "etfs" },
+        { "label": "REITs & InvITs", "value": "reits_invits" },
+        { "label": "Global & Offshore", "value": "global_offshore" },
+        { "label": "Cash & Others", "value": "cash_others" },
+        { "label": "PMS Summary", "value": "pms_summary" },
+        { "label": "Cash Flows", "value": "cash_flows" },
+        { "label": "Products & Fees", "value": "products_fees" },
+        { "label": "Allocation Plan", "value": "allocation_plan" }
+      ]
+    }
+  },
+  "sheet_asset_classes": {
+    "Equity": ["equity", "unlisted_equity"],
+    "Mutual Funds": ["mutual_fund"],
+    "ETFs": ["etf"],
+    "REITs & InvITs": ["reit", "invit"],
+    "Global & Offshore": ["us_equity", "offshore_fund", "etf", "other"],
+    "Cash & Others": ["cash", "payable", "fd", "bond", "nps", "other"]
+  },
+  "meta_fields": [
+    { "key": "template_version", "description": "Template version, e.g. IB-T1.0" },
+    { "key": "client_code", "description": "Client ID the file was made for (blank for a new client)" },
+    { "key": "data_version", "description": "The client's data version when the file was made (stale check)" },
+    { "key": "mode", "description": "blank, current or next" },
+    { "key": "exported_at", "description": "When the file was made (UTC, ISO 8601)" },
+    { "key": "exported_by", "description": "User ID that made the file" },
+    { "key": "spec_checksum", "description": "SHA-256 of the canonical spec JSON" },
+    { "key": "file_nonce", "description": "Random value unique to this file" }
+  ],
+  "sheets": [
+    {
+      "index": 0,
+      "name": "Instructions",
+      "role": "instructions",
+      "purpose": "Read-only help: how to fill, colour legend, allowed values",
+      "apply": "ignored"
+    },
+    {
+      "index": 1,
+      "name": "Client",
+      "role": "key_value",
+      "purpose": "Client master (one record, field in column A, value in column B)",
+      "apply": "upsert_client",
+      "columns": [
+        { "header": "Client ID", "key": "client_code", "type": "code", "required": true, "pattern": "^CR-[0-9]{4}$", "rule": "CR-0000 format; must match the file's Client ID for pre-filled files", "maps_to": "ib_clients.client_code" },
+        { "header": "Client Name", "key": "name", "type": "text", "required": true, "max_length": 200, "rule": "Up to 200 characters", "maps_to": "ib_clients.name" },
+        { "header": "Client Type", "key": "client_type", "type": "code", "required": true, "list": "client_types", "maps_to": "ib_clients.client_type" },
+        { "header": "Relationship Manager", "key": "relationship_manager", "type": "code", "list": "users", "rule": "Active IntelBook user", "maps_to": "ib_clients.relationship_manager_id" },
+        { "header": "Risk Profile", "key": "risk_profile", "type": "code", "list": "risk_profiles", "maps_to": "ib_clients.risk_profile" },
+        { "header": "Default Benchmark", "key": "default_benchmark", "type": "code", "list": "benchmarks", "maps_to": "ib_clients.default_benchmark_id" },
+        { "header": "Onboarding Date", "key": "onboarding_date", "type": "date", "rule": "Not in the future", "maps_to": "ib_clients.onboarding_date" },
+        { "header": "Status", "key": "status", "type": "code", "required": true, "list": "client_statuses", "maps_to": "ib_clients.status" },
+        { "header": "Notes", "key": "notes", "type": "text", "max_length": 2000, "rule": "Up to 2,000 characters", "maps_to": "ib_clients.notes" }
+      ]
+    },
+    {
+      "index": 2,
+      "name": "Holders",
+      "role": "table",
+      "purpose": "Legal holders",
+      "apply": "upsert_by_key",
+      "key": ["holder_code"],
+      "columns": [
+        { "header": "Holder Code", "key": "holder_code", "type": "code", "required": true, "pattern": "^[A-Z0-9-]{2,12}$", "rule": "2-12 characters, A-Z 0-9 and -, uppercase; unique in the sheet", "maps_to": "ib_holders.holder_code" },
+        { "header": "Holder Name", "key": "name", "type": "text", "required": true, "maps_to": "ib_holders.name" },
+        { "header": "Holder Type", "key": "holder_type", "type": "code", "required": true, "list": "holder_types", "maps_to": "ib_holders.holder_type" },
+        { "header": "Relation", "key": "relation", "type": "text", "rule": "e.g. Self, Spouse, Son, HUF", "maps_to": "ib_holders.relation" },
+        { "header": "PAN", "key": "pan", "type": "text", "pattern": "^([A-Z]{5}[0-9]{4}[A-Z]|X{6}[0-9]{4})$", "rule": "AAAAA9999A; 4th character must match Holder Type (P individual, H HUF, C company, T trust, F LLP/partnership). Pre-filled files show XXXXXX1234: leave it unchanged to keep the stored PAN", "maps_to": "ib_holders.pan_encrypted, ib_holders.pan_last_four" },
+        { "header": "Date of Birth", "key": "date_of_birth", "type": "date", "maps_to": "ib_holders.date_of_birth" },
+        { "header": "Tax Status", "key": "tax_status", "type": "code", "list": "tax_statuses", "maps_to": "ib_holders.tax_status" },
+        { "header": "Notes", "key": "notes", "type": "text", "maps_to": "ib_holders.notes" }
+      ]
+    },
+    {
+      "index": 3,
+      "name": "Accounts",
+      "role": "table",
+      "purpose": "Accounts per holder",
+      "apply": "upsert_by_key",
+      "key": ["account_code"],
+      "columns": [
+        { "header": "Account Code", "key": "account_code", "type": "code", "required": true, "pattern": "^[A-Z0-9-]{2,20}$", "rule": "2-20 characters, A-Z 0-9 and -, uppercase; unique in the sheet", "maps_to": "ib_accounts.account_code" },
+        { "header": "Holder Code", "key": "holder_code", "type": "code", "required": true, "list": "holder_codes", "rule": "Must exist in the Holders sheet or in IntelBook (E-207)", "maps_to": "ib_accounts.holder_id" },
+        { "header": "Account Label", "key": "label", "type": "text", "rule": "e.g. Rishi - Zerodha demat", "maps_to": "ib_accounts.label" },
+        { "header": "Account Type", "key": "account_type", "type": "code", "required": true, "list": "account_types", "maps_to": "ib_accounts.account_type" },
+        { "header": "Provider", "key": "provider", "type": "text", "required": true, "rule": "e.g. Zerodha, ICICI Direct, Kotak PMS, IndMoney, CAMS", "maps_to": "ib_accounts.provider" },
+        { "header": "External Ref", "key": "external_ref", "type": "text", "rule": "DP ID + client ID / PMS client code / folio / broker account number. Shown masked (last 4) to Viewers", "maps_to": "ib_accounts.external_ref" },
+        { "header": "Depository", "key": "depository", "type": "code", "list": "depositories", "maps_to": "ib_accounts.depository" },
+        { "header": "Currency", "key": "currency", "type": "code", "required": true, "list": "currencies", "pattern": "^[A-Z]{3}$", "rule": "INR, USD or another 3-letter ISO code", "maps_to": "ib_accounts.currency" },
+        { "header": "Advised (Y/N)", "key": "is_advised", "type": "yn", "required": true, "list": "yes_no", "maps_to": "ib_accounts.is_advised" },
+        { "header": "Product", "key": "product", "type": "code", "list": "products", "rule": "Required when Account Type is PMS, or Offshore Fund linked to a Crest product", "maps_to": "ib_accounts.product_id" },
+        { "header": "Sleeve", "key": "sleeve", "type": "code", "list": "sleeves", "maps_to": "ib_accounts.sleeve" },
+        { "header": "Status", "key": "status", "type": "code", "required": true, "list": "account_statuses", "maps_to": "ib_accounts.status" },
+        { "header": "Opened On", "key": "opened_on", "type": "date", "maps_to": "ib_accounts.opened_on" },
+        { "header": "Closed On", "key": "closed_on", "type": "date", "rule": "Required if Status is Closed", "maps_to": "ib_accounts.closed_on" },
+        { "header": "Notes", "key": "notes", "type": "text", "maps_to": "ib_accounts.notes" }
+      ]
+    },
+    {
+      "index": 4,
+      "name": "Equity",
+      "role": "table",
+      "purpose": "Listed and unlisted stocks, including stocks inside PMS accounts",
+      "apply": "holdings_snapshot",
+      "columns": [
+        { "header": "Account Code", "key": "account_code", "type": "code", "required": true, "list": "account_codes", "maps_to": "ib_snapshots.account_id" },
+        { "header": "As-of Date", "key": "as_of_date", "type": "date", "required": true, "rule": "Not in the future (E-210)", "maps_to": "ib_snapshots.as_of_date" },
+        { "header": "Instrument Name", "key": "instrument_name", "type": "text", "required": true, "maps_to": "ib_holding_lines.raw_name" },
+        { "header": "ISIN", "key": "isin", "type": "text", "pattern": "^[A-Z]{2}[A-Z0-9]{9}[0-9]$", "rule": "12 characters with a valid check digit (E-220); leave blank if unknown", "maps_to": "matching input" },
+        { "header": "NSE Symbol / BSE Code", "key": "exchange_symbol", "type": "text", "maps_to": "matching input" },
+        { "header": "Listed (Y/N)", "key": "is_listed", "type": "yn", "required": true, "list": "yes_no", "rule": "N means unlisted equity", "maps_to": "ib_instruments.asset_class" },
+        { "header": "Quantity", "key": "quantity", "type": "num", "required": true, "min": 0, "rule": "0 means closed", "maps_to": "ib_holding_lines.quantity" },
+        { "header": "Avg Cost (₹)", "key": "avg_cost", "type": "num", "min": 0, "unit": "INR", "maps_to": "ib_holding_lines.avg_cost" },
+        { "header": "Invested (₹)", "key": "invested", "type": "num", "required": true, "min": 0, "unit": "INR", "rule": "If blank and Avg Cost is given, Quantity x Avg Cost is used (I-401)", "maps_to": "ib_holding_lines.invested_native, ib_holding_lines.invested_inr" },
+        { "header": "Current Price (₹)", "key": "price", "type": "num", "unit": "INR", "maps_to": "ib_holding_lines.price_native" },
+        { "header": "Current Value (₹)", "key": "market_value", "type": "num", "required": true, "min": 0, "unit": "INR", "rule": "Unlisted may be 0", "maps_to": "ib_holding_lines.market_value_native, ib_holding_lines.market_value_inr" },
+        { "header": "Sector", "key": "sector", "type": "text", "rule": "Stored on the instrument if it has none", "maps_to": "ib_instruments.sector" },
+        { "header": "Crest View", "key": "crest_view", "type": "code", "list": "views", "maps_to": "ib_client_views.view" },
+        { "header": "1Y Return % (reported)", "key": "return_1y_reported", "type": "pct", "maps_to": "ib_holding_lines.extra.return_1y_reported" },
+        { "header": "P/E (reported)", "key": "pe_reported", "type": "num", "maps_to": "ib_holding_lines.extra.pe_reported" },
+        { "header": "Advised (Y/N)", "key": "is_advised", "type": "yn", "list": "yes_no", "rule": "Blank: use the account's value", "maps_to": "ib_holding_lines.is_advised" },
+        { "header": "Source", "key": "source_text", "type": "text", "rule": "e.g. Zerodha holdings 31-Dec", "maps_to": "ib_holding_lines.source_text" },
+        { "header": "Notes", "key": "notes", "type": "text", "maps_to": "ib_holding_lines.notes" }
+      ]
+    },
+    {
+      "index": 5,
+      "name": "Mutual Funds",
+      "role": "table",
+      "purpose": "Mutual fund holdings",
+      "apply": "holdings_snapshot",
+      "columns": [
+        { "header": "Account Code", "key": "account_code", "type": "code", "required": true, "list": "account_codes", "maps_to": "ib_snapshots.account_id" },
+        { "header": "As-of Date", "key": "as_of_date", "type": "date", "required": true, "rule": "Not in the future (E-210)", "maps_to": "ib_snapshots.as_of_date" },
+        { "header": "Scheme Name", "key": "instrument_name", "type": "text", "required": true, "maps_to": "ib_holding_lines.raw_name" },
+        { "header": "ISIN", "key": "isin", "type": "text", "pattern": "^[A-Z]{2}[A-Z0-9]{9}[0-9]$", "rule": "Valid ISIN (E-220)", "maps_to": "matching input" },
+        { "header": "AMFI Code", "key": "amfi_code", "type": "int", "maps_to": "matching input" },
+        { "header": "Plan", "key": "plan", "type": "code", "list": "mf_plans", "maps_to": "ib_instruments.plan" },
+        { "header": "Option", "key": "option", "type": "code", "list": "mf_options", "maps_to": "ib_instruments.option" },
+        { "header": "Category", "key": "category", "type": "code", "list": "mf_categories", "maps_to": "ib_instruments.mf_category" },
+        { "header": "Folio", "key": "folio", "type": "text", "maps_to": "ib_holding_lines.extra.folio" },
+        { "header": "Units", "key": "quantity", "type": "num", "required": true, "min": 0, "decimals": 8, "rule": "Up to 8 decimals; 0 means closed", "maps_to": "ib_holding_lines.quantity" },
+        { "header": "Invested (₹)", "key": "invested", "type": "num", "required": true, "unit": "INR", "maps_to": "ib_holding_lines.invested_inr" },
+        { "header": "NAV (₹)", "key": "price", "type": "num", "unit": "INR", "maps_to": "ib_holding_lines.price_native" },
+        { "header": "Current Value (₹)", "key": "market_value", "type": "num", "required": true, "unit": "INR", "maps_to": "ib_holding_lines.market_value_inr" },
+        { "header": "XIRR % (reported)", "key": "xirr_reported", "type": "pct", "maps_to": "ib_holding_lines.xirr_reported" },
+        { "header": "Expense Ratio %", "key": "expense_ratio", "type": "pct", "maps_to": "ib_instruments.expense_ratio" },
+        { "header": "Advised (Y/N)", "key": "is_advised", "type": "yn", "list": "yes_no", "rule": "Blank: use the account's value", "maps_to": "ib_holding_lines.is_advised" },
+        { "header": "Source", "key": "source_text", "type": "text", "maps_to": "ib_holding_lines.source_text" },
+        { "header": "Notes", "key": "notes", "type": "text", "maps_to": "ib_holding_lines.notes" }
+      ]
+    },
+    {
+      "index": 6,
+      "name": "ETFs",
+      "role": "table",
+      "purpose": "Equity, gold, silver and international ETFs",
+      "apply": "holdings_snapshot",
+      "columns": [
+        { "header": "Account Code", "key": "account_code", "type": "code", "required": true, "list": "account_codes", "maps_to": "ib_snapshots.account_id" },
+        { "header": "As-of Date", "key": "as_of_date", "type": "date", "required": true, "rule": "Not in the future (E-210)", "maps_to": "ib_snapshots.as_of_date" },
+        { "header": "Symbol", "key": "exchange_symbol", "type": "text", "maps_to": "matching input" },
+        { "header": "Instrument Name", "key": "instrument_name", "type": "text", "required": true, "maps_to": "ib_holding_lines.raw_name" },
+        { "header": "ISIN", "key": "isin", "type": "text", "pattern": "^[A-Z]{2}[A-Z0-9]{9}[0-9]$", "rule": "Valid ISIN (E-220)", "maps_to": "matching input" },
+        { "header": "ETF Type", "key": "etf_type", "type": "code", "required": true, "list": "etf_types", "maps_to": "ib_instruments.sub_class" },
+        { "header": "Quantity", "key": "quantity", "type": "num", "required": true, "min": 0, "rule": "0 means closed", "maps_to": "ib_holding_lines.quantity" },
+        { "header": "Avg Cost (₹)", "key": "avg_cost", "type": "num", "unit": "INR", "maps_to": "ib_holding_lines.avg_cost" },
+        { "header": "LTP (₹)", "key": "price", "type": "num", "unit": "INR", "maps_to": "ib_holding_lines.price_native" },
+        { "header": "Invested (₹)", "key": "invested", "type": "num", "required": true, "unit": "INR", "maps_to": "ib_holding_lines.invested_inr" },
+        { "header": "Current Value (₹)", "key": "market_value", "type": "num", "required": true, "unit": "INR", "maps_to": "ib_holding_lines.market_value_inr" },
+        { "header": "Realised P&L (₹, reported)", "key": "realised_pnl_reported", "type": "num", "unit": "INR", "maps_to": "ib_holding_lines.realised_pnl_reported" },
+        { "header": "Advised (Y/N)", "key": "is_advised", "type": "yn", "list": "yes_no", "rule": "Blank: use the account's value", "maps_to": "ib_holding_lines.is_advised" },
+        { "header": "Source", "key": "source_text", "type": "text", "maps_to": "ib_holding_lines.source_text" },
+        { "header": "Notes", "key": "notes", "type": "text", "maps_to": "ib_holding_lines.notes" }
+      ]
+    },
+    {
+      "index": 7,
+      "name": "REITs & InvITs",
+      "role": "table",
+      "purpose": "Trust units",
+      "apply": "holdings_snapshot",
+      "columns": [
+        { "header": "Account Code", "key": "account_code", "type": "code", "required": true, "list": "account_codes", "maps_to": "ib_snapshots.account_id" },
+        { "header": "As-of Date", "key": "as_of_date", "type": "date", "required": true, "rule": "Not in the future (E-210)", "maps_to": "ib_snapshots.as_of_date" },
+        { "header": "Symbol", "key": "exchange_symbol", "type": "text", "maps_to": "matching input" },
+        { "header": "Instrument Name", "key": "instrument_name", "type": "text", "required": true, "maps_to": "ib_holding_lines.raw_name" },
+        { "header": "ISIN", "key": "isin", "type": "text", "pattern": "^[A-Z]{2}[A-Z0-9]{9}[0-9]$", "rule": "Valid ISIN (E-220)", "maps_to": "matching input" },
+        { "header": "Type", "key": "trust_type", "type": "code", "required": true, "list": "reit_types", "maps_to": "ib_instruments.asset_class" },
+        { "header": "Quantity", "key": "quantity", "type": "num", "required": true, "min": 0, "rule": "0 means closed", "maps_to": "ib_holding_lines.quantity" },
+        { "header": "Avg Cost (₹)", "key": "avg_cost", "type": "num", "unit": "INR", "maps_to": "ib_holding_lines.avg_cost" },
+        { "header": "LTP (₹)", "key": "price", "type": "num", "unit": "INR", "maps_to": "ib_holding_lines.price_native" },
+        { "header": "Invested (₹)", "key": "invested", "type": "num", "required": true, "unit": "INR", "maps_to": "ib_holding_lines.invested_inr" },
+        { "header": "Current Value (₹)", "key": "market_value", "type": "num", "required": true, "unit": "INR", "maps_to": "ib_holding_lines.market_value_inr" },
+        { "header": "Distribution per Unit, TTM (₹)", "key": "distribution_ttm", "type": "num", "unit": "INR", "maps_to": "ib_holding_lines.extra.distribution_ttm" },
+        { "header": "Advised (Y/N)", "key": "is_advised", "type": "yn", "list": "yes_no", "rule": "Blank: use the account's value", "maps_to": "ib_holding_lines.is_advised" },
+        { "header": "Source", "key": "source_text", "type": "text", "maps_to": "ib_holding_lines.source_text" },
+        { "header": "Notes", "key": "notes", "type": "text", "maps_to": "ib_holding_lines.notes" }
+      ]
+    },
+    {
+      "index": 8,
+      "name": "Global & Offshore",
+      "role": "table",
+      "purpose": "US stocks, offshore funds, international ETFs held abroad",
+      "apply": "holdings_snapshot",
+      "columns": [
+        { "header": "Account Code", "key": "account_code", "type": "code", "required": true, "list": "account_codes", "maps_to": "ib_snapshots.account_id" },
+        { "header": "As-of Date", "key": "as_of_date", "type": "date", "required": true, "rule": "Not in the future (E-210)", "maps_to": "ib_snapshots.as_of_date" },
+        { "header": "Instrument Name", "key": "instrument_name", "type": "text", "required": true, "maps_to": "ib_holding_lines.raw_name" },
+        { "header": "ISIN / Ticker", "key": "isin_or_ticker", "type": "text", "maps_to": "matching input" },
+        { "header": "Type", "key": "global_type", "type": "code", "required": true, "list": "global_types", "maps_to": "ib_instruments.asset_class" },
+        { "header": "Quantity / Shares", "key": "quantity", "type": "num", "required": true, "min": 0, "decimals": 8, "rule": "Up to 8 decimals; 0 means closed", "maps_to": "ib_holding_lines.quantity" },
+        { "header": "Avg Cost (native)", "key": "avg_cost", "type": "num", "unit": "native", "maps_to": "ib_holding_lines.avg_cost" },
+        { "header": "Price / NAV (native)", "key": "price", "type": "num", "unit": "native", "maps_to": "ib_holding_lines.price_native" },
+        { "header": "Invested (native)", "key": "invested", "type": "num", "required": true, "unit": "native", "maps_to": "ib_holding_lines.invested_native" },
+        { "header": "Current Value (native)", "key": "market_value", "type": "num", "required": true, "unit": "native", "maps_to": "ib_holding_lines.market_value_native" },
+        { "header": "Currency", "key": "currency", "type": "code", "required": true, "list": "currencies", "pattern": "^[A-Z]{3}$", "rule": "ISO code, e.g. USD", "maps_to": "ib_holding_lines.currency" },
+        { "header": "FX Rate to INR", "key": "fx_rate", "type": "num", "required": true, "min_exclusive": 0, "rule": "INR per 1 unit of the currency; more than 0. INR values = native x FX rate", "maps_to": "ib_holding_lines.fx_rate" },
+        { "header": "Subscription Date", "key": "subscription_date", "type": "date", "rule": "Offshore funds", "maps_to": "ib_holding_lines.extra.subscription_date" },
+        { "header": "Advised (Y/N)", "key": "is_advised", "type": "yn", "list": "yes_no", "rule": "Blank: use the account's value", "maps_to": "ib_holding_lines.is_advised" },
+        { "header": "Source", "key": "source_text", "type": "text", "maps_to": "ib_holding_lines.source_text" },
+        { "header": "Notes", "key": "notes", "type": "text", "maps_to": "ib_holding_lines.notes" }
+      ]
+    },
+    {
+      "index": 9,
+      "name": "Cash & Others",
+      "role": "table",
+      "purpose": "Bank balances, payables, FDs, bonds, other",
+      "apply": "holdings_snapshot",
+      "columns": [
+        { "header": "Account Code", "key": "account_code", "type": "code", "required": true, "list": "account_codes", "maps_to": "ib_snapshots.account_id" },
+        { "header": "As-of Date", "key": "as_of_date", "type": "date", "required": true, "rule": "Not in the future (E-210)", "maps_to": "ib_snapshots.as_of_date" },
+        { "header": "Description", "key": "instrument_name", "type": "text", "required": true, "rule": "e.g. PMS bank balance, Management fee payable", "maps_to": "ib_holding_lines.raw_name" },
+        { "header": "Type", "key": "cash_type", "type": "code", "required": true, "list": "cash_types", "maps_to": "ib_instruments.asset_class" },
+        { "header": "Invested (₹)", "key": "invested", "type": "num", "unit": "INR", "maps_to": "ib_holding_lines.invested_inr" },
+        { "header": "Current Value (₹)", "key": "market_value", "type": "num", "required": true, "unit": "INR", "rule": "Payables as negative numbers (or positive with Type Payable; stored negative)", "maps_to": "ib_holding_lines.market_value_inr" },
+        { "header": "Currency", "key": "currency", "type": "code", "list": "currencies", "pattern": "^[A-Z]{3}$", "rule": "Default INR", "maps_to": "ib_holding_lines.currency" },
+        { "header": "Maturity Date", "key": "maturity_date", "type": "date", "rule": "FD / Bond", "maps_to": "ib_holding_lines.extra.maturity_date" },
+        { "header": "Rate %", "key": "rate", "type": "pct", "rule": "FD / Bond coupon", "maps_to": "ib_holding_lines.extra.rate" },
+        { "header": "Advised (Y/N)", "key": "is_advised", "type": "yn", "list": "yes_no", "rule": "Blank: use the account's value", "maps_to": "ib_holding_lines.is_advised" },
+        { "header": "Source", "key": "source_text", "type": "text", "maps_to": "ib_holding_lines.source_text" },
+        { "header": "Notes", "key": "notes", "type": "text", "maps_to": "ib_holding_lines.notes" }
+      ]
+    },
+    {
+      "index": 10,
+      "name": "PMS Summary",
+      "role": "table",
+      "purpose": "PMS statement-level totals for tie-out",
+      "apply": "upsert_by_key",
+      "key": ["account_code", "as_of_date"],
+      "columns": [
+        { "header": "Account Code", "key": "account_code", "type": "code", "required": true, "list": "account_codes", "maps_to": "ib_pms_statement_summaries.account_id" },
+        { "header": "As-of Date", "key": "as_of_date", "type": "date", "required": true, "rule": "Not in the future (E-210)", "maps_to": "ib_pms_statement_summaries.as_of_date" },
+        { "header": "Product", "key": "product", "type": "code", "required": true, "list": "products", "maps_to": "ib_pms_statement_summaries.product_id" },
+        { "header": "Equity Cost (₹)", "key": "equity_cost", "type": "num", "unit": "INR", "maps_to": "ib_pms_statement_summaries.equity_cost" },
+        { "header": "Equity Value (₹)", "key": "equity_value", "type": "num", "unit": "INR", "maps_to": "ib_pms_statement_summaries.equity_value" },
+        { "header": "Cash Balance (₹)", "key": "cash_balance", "type": "num", "unit": "INR", "maps_to": "ib_pms_statement_summaries.cash_balance" },
+        { "header": "Payables (₹)", "key": "payables", "type": "num", "unit": "INR", "rule": "Stored negative", "maps_to": "ib_pms_statement_summaries.payables" },
+        { "header": "Total Portfolio Value (₹)", "key": "total_value", "type": "num", "required": true, "unit": "INR", "maps_to": "ib_pms_statement_summaries.total_value" },
+        { "header": "Realised Gain (₹, reported)", "key": "realised_gain_reported", "type": "num", "unit": "INR", "maps_to": "ib_pms_statement_summaries.realised_gain_reported" },
+        { "header": "Income (₹, reported)", "key": "income_reported", "type": "num", "unit": "INR", "maps_to": "ib_pms_statement_summaries.income_reported" },
+        { "header": "Reported Return %", "key": "return_reported", "type": "pct", "maps_to": "ib_pms_statement_summaries.return_reported" },
+        { "header": "Return Period", "key": "return_period_text", "type": "text", "rule": "e.g. Since inception, FYTD", "maps_to": "ib_pms_statement_summaries.return_period_text" },
+        { "header": "Source", "key": "source_text", "type": "text", "maps_to": "ib_pms_statement_summaries.source_text" }
+      ]
+    },
+    {
+      "index": 11,
+      "name": "Cash Flows",
+      "role": "table",
+      "purpose": "Money in and out per account (optional, improves returns)",
+      "apply": "upsert_by_key",
+      "key": ["account_code", "date", "flow_type", "amount", "currency"],
+      "columns": [
+        { "header": "Account Code", "key": "account_code", "type": "code", "required": true, "list": "account_codes", "maps_to": "ib_cash_flows.account_id" },
+        { "header": "Date", "key": "date", "type": "date", "required": true, "rule": "Not in the future", "maps_to": "ib_cash_flows.flow_date" },
+        { "header": "Type", "key": "flow_type", "type": "code", "required": true, "list": "cash_flow_types", "maps_to": "ib_cash_flows.flow_type" },
+        { "header": "Amount", "key": "amount", "type": "num", "required": true, "min_exclusive": 0, "rule": "Positive number; the direction comes from Type", "maps_to": "ib_cash_flows.amount" },
+        { "header": "Currency", "key": "currency", "type": "code", "required": true, "list": "currencies", "pattern": "^[A-Z]{3}$", "maps_to": "ib_cash_flows.currency" },
+        { "header": "FX Rate to INR", "key": "fx_rate", "type": "num", "min_exclusive": 0, "rule": "Required if Currency is not INR", "maps_to": "ib_cash_flows.fx_rate" },
+        { "header": "Notes", "key": "notes", "type": "text", "maps_to": "ib_cash_flows.notes" }
+      ]
+    },
+    {
+      "index": 12,
+      "name": "Products & Fees",
+      "role": "table",
+      "purpose": "Client investments in products and fee terms",
+      "apply": "upsert_investment",
+      "key": ["account_code", "product", "start_date"],
+      "columns": [
+        { "header": "Account Code", "key": "account_code", "type": "code", "required": true, "list": "account_codes", "maps_to": "ib_client_investments.account_id" },
+        { "header": "Product", "key": "product", "type": "code", "required": true, "list": "products", "maps_to": "ib_client_investments.product_id" },
+        { "header": "Start Date", "key": "start_date", "type": "date", "required": true, "maps_to": "ib_client_investments.start_date" },
+        { "header": "End Date", "key": "end_date", "type": "date", "maps_to": "ib_client_investments.end_date" },
+        { "header": "Committed Amount (₹)", "key": "committed_amount", "type": "num", "unit": "INR", "maps_to": "ib_client_investments.committed_amount" },
+        { "header": "Subscribed Amount (₹)", "key": "subscribed_amount", "type": "num", "unit": "INR", "maps_to": "ib_client_investments.subscribed_amount" },
+        { "header": "Operation Fee %", "key": "operation_fee_pct", "type": "pct", "rule": "Blank: product default", "maps_to": "ib_fee_schedules.operation_fee_pct (client_investment, product_manager)" },
+        { "header": "Management Fee %", "key": "management_fee_pct", "type": "pct", "rule": "Blank: product default", "maps_to": "ib_fee_schedules.management_fee_pct (client_investment, product_manager)" },
+        { "header": "Performance Fee %", "key": "performance_fee_pct", "type": "pct", "rule": "Blank: product default", "maps_to": "ib_fee_schedules.performance_fee_pct (client_investment, product_manager)" },
+        { "header": "Hurdle %", "key": "hurdle_pct", "type": "pct", "rule": "Blank: product default", "maps_to": "ib_fee_schedules.hurdle_pct (client_investment, product_manager)" },
+        { "header": "High-Water Mark (Y/N)", "key": "high_water_mark", "type": "yn", "list": "yes_no", "rule": "Blank: product default", "maps_to": "ib_fee_schedules.high_water_mark (client_investment, product_manager)" },
+        { "header": "Crest Fee %", "key": "crest_fee_pct", "type": "pct", "maps_to": "ib_fee_schedules.management_fee_pct (crest_client, crest)" },
+        { "header": "Effective From", "key": "effective_from", "type": "date", "required": true, "rule": "Fee terms that differ from the current ones start a new fee row from this date", "maps_to": "ib_fee_schedules.effective_from" },
+        { "header": "Notes", "key": "notes", "type": "text", "maps_to": "ib_client_investments.notes" }
+      ]
+    },
+    {
+      "index": 13,
+      "name": "Allocation Plan",
+      "role": "table",
+      "purpose": "Crest's plan for the client",
+      "apply": "allocation_plan_version",
+      "key": ["plan_name", "plan_date"],
+      "columns": [
+        { "header": "Plan Name", "key": "plan_name", "type": "text", "required": true, "maps_to": "ib_allocation_plans.plan_name" },
+        { "header": "Plan Date", "key": "plan_date", "type": "date", "required": true, "maps_to": "ib_allocation_plans.plan_date" },
+        { "header": "Product / Asset Class", "key": "target", "type": "code", "required": true, "list": "plan_targets", "maps_to": "ib_allocation_plan_lines.product_id or ib_allocation_plan_lines.asset_class" },
+        { "header": "Holder Code", "key": "holder_code", "type": "code", "list": "holder_codes", "maps_to": "ib_allocation_plan_lines.holder_id" },
+        { "header": "Account Code", "key": "account_code", "type": "code", "list": "account_codes", "maps_to": "ib_allocation_plan_lines.account_id" },
+        { "header": "Target Amount (₹ Cr)", "key": "target_amount_cr", "type": "num", "unit": "INR crore", "rule": "In crore (x 1,00,00,000). Target Amount or Target % is required (E-230)", "maps_to": "ib_allocation_plan_lines.target_amount_inr" },
+        { "header": "Target %", "key": "target_pct", "type": "pct", "rule": "Target % of one plan should total 100% (W-231, within 0.5%)", "maps_to": "ib_allocation_plan_lines.target_pct" },
+        { "header": "Expected Return %", "key": "expected_return_pct", "type": "pct", "maps_to": "ib_allocation_plan_lines.expected_return_pct" },
+        { "header": "Type", "key": "allocation_type", "type": "code", "list": "allocation_types", "maps_to": "ib_allocation_plan_lines.line_type" },
+        { "header": "Deployment Timeline", "key": "deployment_timeline", "type": "text", "maps_to": "ib_allocation_plan_lines.deployment_timeline" },
+        { "header": "Deploy By", "key": "deploy_by_date", "type": "date", "maps_to": "ib_allocation_plan_lines.deploy_by_date" },
+        { "header": "Status", "key": "status", "type": "code", "list": "allocation_statuses", "maps_to": "ib_allocation_plan_lines.status" },
+        { "header": "Notes", "key": "notes", "type": "text", "maps_to": "ib_allocation_plan_lines.notes" }
+      ]
+    },
+    {
+      "index": 14,
+      "name": "Review Notes",
+      "role": "table",
+      "purpose": "Crest review points",
+      "apply": "by_id",
+      "key": ["id"],
+      "columns": [
+        { "header": "ID", "key": "id", "type": "id", "system": true, "rule": "Filled by IntelBook. Leave blank for a new row; never change it", "maps_to": "ib_review_notes.id" },
+        { "header": "Theme", "key": "theme", "type": "text", "required": true, "maps_to": "ib_review_notes.theme" },
+        { "header": "Scope", "key": "scope", "type": "text", "maps_to": "ib_review_notes.scope" },
+        { "header": "What the Data Shows", "key": "observation", "type": "text", "maps_to": "ib_review_notes.observation" },
+        { "header": "Suggested Direction", "key": "suggestion", "type": "text", "maps_to": "ib_review_notes.direction" },
+        { "header": "Priority", "key": "priority", "type": "code", "list": "priorities", "maps_to": "ib_review_notes.priority" },
+        { "header": "Meeting Date", "key": "meeting_date", "type": "date", "maps_to": "ib_review_notes.meeting_date" },
+        { "header": "Next Review Date", "key": "next_review_date", "type": "date", "maps_to": "ib_review_notes.next_review_date" },
+        { "header": "Status", "key": "status", "type": "code", "list": "review_statuses", "maps_to": "ib_review_notes.status" }
+      ]
+    },
+    {
+      "index": 15,
+      "name": "Action Plan",
+      "role": "table",
+      "purpose": "Actions and status",
+      "apply": "by_id",
+      "key": ["id"],
+      "columns": [
+        { "header": "ID", "key": "id", "type": "id", "system": true, "rule": "Filled by IntelBook. Leave blank for a new row; never change it", "maps_to": "ib_action_items.id" },
+        { "header": "Action", "key": "action", "type": "text", "required": true, "maps_to": "ib_action_items.title" },
+        { "header": "Detail", "key": "detail", "type": "text", "maps_to": "ib_action_items.detail" },
+        { "header": "Owner", "key": "owner", "type": "text", "list": "users", "rule": "IntelBook user or free text", "maps_to": "ib_action_items.owner_user_id, ib_action_items.owner_text" },
+        { "header": "Timing", "key": "timing", "type": "text", "maps_to": "ib_action_items.timing" },
+        { "header": "Due Date", "key": "due_date", "type": "date", "maps_to": "ib_action_items.due_date" },
+        { "header": "Linked Review ID", "key": "review_id", "type": "text", "rule": "ID from the Review Notes sheet", "maps_to": "ib_action_items.review_note_id" },
+        { "header": "Priority", "key": "priority", "type": "code", "list": "priorities", "maps_to": "ib_action_items.priority" },
+        { "header": "Status", "key": "status", "type": "code", "required": true, "list": "action_statuses", "maps_to": "ib_action_items.status" }
+      ]
+    },
+    {
+      "index": 16,
+      "name": "Data Requests",
+      "role": "table",
+      "purpose": "Items pending from the client",
+      "apply": "by_id",
+      "key": ["id"],
+      "columns": [
+        { "header": "ID", "key": "id", "type": "id", "system": true, "rule": "Filled by IntelBook. Leave blank for a new row; never change it", "maps_to": "ib_data_requests.id" },
+        { "header": "Item", "key": "item", "type": "text", "required": true, "maps_to": "ib_data_requests.item" },
+        { "header": "Requested On", "key": "requested_on", "type": "date", "maps_to": "ib_data_requests.requested_on" },
+        { "header": "Due Date", "key": "due_date", "type": "date", "maps_to": "ib_data_requests.due_date" },
+        { "header": "Status", "key": "status", "type": "code", "required": true, "list": "request_statuses", "maps_to": "ib_data_requests.status" },
+        { "header": "Resolved On", "key": "resolved_on", "type": "date", "maps_to": "ib_data_requests.resolved_on" }
+      ]
+    },
+    {
+      "index": 17,
+      "name": "Notes & Reconciliation",
+      "role": "table",
+      "purpose": "Internal working notes",
+      "apply": "by_id",
+      "key": ["id"],
+      "columns": [
+        { "header": "ID", "key": "id", "type": "id", "system": true, "rule": "Filled by IntelBook. Leave blank for a new row; never change it", "maps_to": "ib_reconciliation_notes.id" },
+        { "header": "Topic", "key": "topic", "type": "text", "required": true, "maps_to": "ib_reconciliation_notes.topic" },
+        { "header": "Account Code", "key": "account_code", "type": "code", "list": "account_codes", "maps_to": "ib_reconciliation_notes.account_id" },
+        { "header": "Related Sheet", "key": "related_sheet", "type": "code", "list": "data_sheets", "maps_to": "ib_reconciliation_notes.related_sheet" },
+        { "header": "Discrepancy Type", "key": "discrepancy_type", "type": "code", "list": "discrepancy_types", "maps_to": "ib_reconciliation_notes.discrepancy_type" },
+        { "header": "Note", "key": "note", "type": "text", "required": true, "maps_to": "ib_reconciliation_notes.note" },
+        { "header": "Resolution", "key": "resolution", "type": "text", "maps_to": "ib_reconciliation_notes.resolution" },
+        { "header": "Resolved On", "key": "resolved_on", "type": "date", "maps_to": "ib_reconciliation_notes.resolved_at" }
+      ]
+    },
+    {
+      "index": 18,
+      "name": "Summary",
+      "role": "summary",
+      "purpose": "View only: totals by account, sleeve and asset class. Never read on upload",
+      "apply": "ignored"
+    },
+    {
+      "name": "_meta",
+      "role": "meta",
+      "purpose": "File identification and stale check",
+      "apply": "meta"
+    },
+    {
+      "name": "_lists",
+      "role": "lists",
+      "purpose": "Dropdown sources",
+      "apply": "ignored"
+    }
+  ]
+}
