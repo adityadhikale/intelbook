@@ -36,18 +36,24 @@ import type {
   EnvelopeClientOut,
   EnvelopeEnrollmentConfirmedOut,
   EnvelopeEnrollmentOut,
+  EnvelopeHolderOut,
   EnvelopeListAdminUserOut,
   EnvelopeListClientOut,
+  EnvelopeListHolderOut,
   EnvelopeListOwnSessionOut,
   EnvelopeListPersonOut,
   EnvelopeMeOut,
   EnvelopeNoneType,
+  EnvelopePanOut,
   EnvelopeRevokedOut,
   EnvelopeSessionOut,
   EnvelopeSignInOut,
   EnvelopeStatus,
   EnvelopeUnionSignInOutNoneType,
   HTTPValidationError,
+  HolderCreateBody,
+  HolderDeleteBody,
+  HolderUpdateBody,
   InviteBody,
   LoginBody,
   MfaVerifyBody,
@@ -1948,6 +1954,166 @@ export const useClientsUpdateClient = <TError = ErrorType<HTTPValidationError>,
     }
 
 /**
+ * @summary List Holders
+ */
+export const holdersListHolders = (
+    clientId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListHolderOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/holders`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getHoldersListHoldersQueryKey = (clientId: string,) => {
+    return [
+    `/api/v1/intelbook/clients/${clientId}/holders`
+    ] as const;
+    }
+
+
+export const getHoldersListHoldersQueryOptions = <TData = Awaited<ReturnType<typeof holdersListHolders>>, TError = ErrorType<HTTPValidationError>>(clientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof holdersListHolders>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getHoldersListHoldersQueryKey(clientId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof holdersListHolders>>> = ({ signal }) => holdersListHolders(clientId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: clientId !== null && clientId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof holdersListHolders>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type HoldersListHoldersQueryResult = NonNullable<Awaited<ReturnType<typeof holdersListHolders>>>
+export type HoldersListHoldersQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary List Holders */
+export function useHoldersListHolders<TData = Awaited<ReturnType<typeof holdersListHolders>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof holdersListHolders>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof holdersListHolders>>,
+          TError,
+          Awaited<ReturnType<typeof holdersListHolders>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Holders */
+export function useHoldersListHolders<TData = Awaited<ReturnType<typeof holdersListHolders>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof holdersListHolders>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof holdersListHolders>>,
+          TError,
+          Awaited<ReturnType<typeof holdersListHolders>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Holders */
+export function useHoldersListHolders<TData = Awaited<ReturnType<typeof holdersListHolders>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof holdersListHolders>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Holders */
+export function useHoldersListHolders<TData = Awaited<ReturnType<typeof holdersListHolders>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof holdersListHolders>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getHoldersListHoldersQueryOptions(clientId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Create Holder
+ */
+export const holdersCreateHolder = (
+    clientId: string,
+    holderCreateBody: BodyType<HolderCreateBody>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeHolderOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/holders`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: holderCreateBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getHoldersCreateHolderMutationKey = () => ['holdersCreateHolder'] as const;
+
+export const getHoldersCreateHolderMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof holdersCreateHolder>>, TError,HoldersCreateHolderMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof holdersCreateHolder>>, TError,HoldersCreateHolderMutationVariables, TContext> => {
+
+const mutationKey = getHoldersCreateHolderMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof holdersCreateHolder>>, HoldersCreateHolderMutationVariables> = (props) => {
+          const {clientId,data} = props ?? {};
+
+          return  holdersCreateHolder(clientId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type HoldersCreateHolderMutationResult = NonNullable<Awaited<ReturnType<typeof holdersCreateHolder>>>
+    export type HoldersCreateHolderMutationBody = BodyType<HolderCreateBody>
+    export type HoldersCreateHolderMutationError = ErrorType<HTTPValidationError>
+    export type HoldersCreateHolderMutationVariables = {clientId: string;data: BodyType<HolderCreateBody>}
+
+    /** @summary Create Holder */
+export const useHoldersCreateHolder = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof holdersCreateHolder>>, TError,HoldersCreateHolderMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof holdersCreateHolder>>,
+        TError,
+        HoldersCreateHolderMutationVariables,
+        TContext
+      > => {
+      return useMutation(getHoldersCreateHolderMutationOptions(options), queryClient);
+    }
+
+/**
  * @summary Health
  */
 export const healthHealth = (
@@ -2132,4 +2298,295 @@ export function useHealthReady<TData = Awaited<ReturnType<typeof healthReady>>, 
 
 
 
+
+/**
+ * @summary Delete Holder
+ */
+export const holdersDeleteHolder = (
+    holderId: string,
+    holderDeleteBody: BodyType<HolderDeleteBody>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeNoneType>(
+      {url: `/api/v1/intelbook/holders/${holderId}`, method: 'DELETE',
+      headers: {'Content-Type': 'application/json', },
+      data: holderDeleteBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getHoldersDeleteHolderMutationKey = () => ['holdersDeleteHolder'] as const;
+
+export const getHoldersDeleteHolderMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof holdersDeleteHolder>>, TError,HoldersDeleteHolderMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof holdersDeleteHolder>>, TError,HoldersDeleteHolderMutationVariables, TContext> => {
+
+const mutationKey = getHoldersDeleteHolderMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof holdersDeleteHolder>>, HoldersDeleteHolderMutationVariables> = (props) => {
+          const {holderId,data} = props ?? {};
+
+          return  holdersDeleteHolder(holderId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type HoldersDeleteHolderMutationResult = NonNullable<Awaited<ReturnType<typeof holdersDeleteHolder>>>
+    export type HoldersDeleteHolderMutationBody = BodyType<HolderDeleteBody>
+    export type HoldersDeleteHolderMutationError = ErrorType<HTTPValidationError>
+    export type HoldersDeleteHolderMutationVariables = {holderId: string;data: BodyType<HolderDeleteBody>}
+
+    /** @summary Delete Holder */
+export const useHoldersDeleteHolder = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof holdersDeleteHolder>>, TError,HoldersDeleteHolderMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof holdersDeleteHolder>>,
+        TError,
+        HoldersDeleteHolderMutationVariables,
+        TContext
+      > => {
+      return useMutation(getHoldersDeleteHolderMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary Get Holder
+ */
+export const holdersGetHolder = (
+    holderId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeHolderOut>(
+      {url: `/api/v1/intelbook/holders/${holderId}`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getHoldersGetHolderQueryKey = (holderId: string,) => {
+    return [
+    `/api/v1/intelbook/holders/${holderId}`
+    ] as const;
+    }
+
+
+export const getHoldersGetHolderQueryOptions = <TData = Awaited<ReturnType<typeof holdersGetHolder>>, TError = ErrorType<HTTPValidationError>>(holderId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof holdersGetHolder>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getHoldersGetHolderQueryKey(holderId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof holdersGetHolder>>> = ({ signal }) => holdersGetHolder(holderId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: holderId !== null && holderId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof holdersGetHolder>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type HoldersGetHolderQueryResult = NonNullable<Awaited<ReturnType<typeof holdersGetHolder>>>
+export type HoldersGetHolderQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary Get Holder */
+export function useHoldersGetHolder<TData = Awaited<ReturnType<typeof holdersGetHolder>>, TError = ErrorType<HTTPValidationError>>(
+ holderId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof holdersGetHolder>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof holdersGetHolder>>,
+          TError,
+          Awaited<ReturnType<typeof holdersGetHolder>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Holder */
+export function useHoldersGetHolder<TData = Awaited<ReturnType<typeof holdersGetHolder>>, TError = ErrorType<HTTPValidationError>>(
+ holderId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof holdersGetHolder>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof holdersGetHolder>>,
+          TError,
+          Awaited<ReturnType<typeof holdersGetHolder>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Holder */
+export function useHoldersGetHolder<TData = Awaited<ReturnType<typeof holdersGetHolder>>, TError = ErrorType<HTTPValidationError>>(
+ holderId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof holdersGetHolder>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Holder */
+export function useHoldersGetHolder<TData = Awaited<ReturnType<typeof holdersGetHolder>>, TError = ErrorType<HTTPValidationError>>(
+ holderId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof holdersGetHolder>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getHoldersGetHolderQueryOptions(holderId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Update Holder
+ */
+export const holdersUpdateHolder = (
+    holderId: string,
+    holderUpdateBody: BodyType<HolderUpdateBody>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeHolderOut>(
+      {url: `/api/v1/intelbook/holders/${holderId}`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: holderUpdateBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getHoldersUpdateHolderMutationKey = () => ['holdersUpdateHolder'] as const;
+
+export const getHoldersUpdateHolderMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof holdersUpdateHolder>>, TError,HoldersUpdateHolderMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof holdersUpdateHolder>>, TError,HoldersUpdateHolderMutationVariables, TContext> => {
+
+const mutationKey = getHoldersUpdateHolderMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof holdersUpdateHolder>>, HoldersUpdateHolderMutationVariables> = (props) => {
+          const {holderId,data} = props ?? {};
+
+          return  holdersUpdateHolder(holderId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type HoldersUpdateHolderMutationResult = NonNullable<Awaited<ReturnType<typeof holdersUpdateHolder>>>
+    export type HoldersUpdateHolderMutationBody = BodyType<HolderUpdateBody>
+    export type HoldersUpdateHolderMutationError = ErrorType<HTTPValidationError>
+    export type HoldersUpdateHolderMutationVariables = {holderId: string;data: BodyType<HolderUpdateBody>}
+
+    /** @summary Update Holder */
+export const useHoldersUpdateHolder = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof holdersUpdateHolder>>, TError,HoldersUpdateHolderMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof holdersUpdateHolder>>,
+        TError,
+        HoldersUpdateHolderMutationVariables,
+        TContext
+      > => {
+      return useMutation(getHoldersUpdateHolderMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary Reveal Pan
+ */
+export const holdersRevealPan = (
+    holderId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopePanOut>(
+      {url: `/api/v1/intelbook/holders/${holderId}/pan/reveal`, method: 'POST', signal
+    },
+      options);
+    }
+
+
+
+
+export const getHoldersRevealPanMutationKey = () => ['holdersRevealPan'] as const;
+
+export const getHoldersRevealPanMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof holdersRevealPan>>, TError,HoldersRevealPanMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof holdersRevealPan>>, TError,HoldersRevealPanMutationVariables, TContext> => {
+
+const mutationKey = getHoldersRevealPanMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof holdersRevealPan>>, HoldersRevealPanMutationVariables> = (props) => {
+          const {holderId} = props ?? {};
+
+          return  holdersRevealPan(holderId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type HoldersRevealPanMutationResult = NonNullable<Awaited<ReturnType<typeof holdersRevealPan>>>
+
+    export type HoldersRevealPanMutationError = ErrorType<HTTPValidationError>
+    export type HoldersRevealPanMutationVariables = {holderId: string}
+
+    /** @summary Reveal Pan */
+export const useHoldersRevealPan = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof holdersRevealPan>>, TError,HoldersRevealPanMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof holdersRevealPan>>,
+        TError,
+        HoldersRevealPanMutationVariables,
+        TContext
+      > => {
+      return useMutation(getHoldersRevealPanMutationOptions(options), queryClient);
+    }
 

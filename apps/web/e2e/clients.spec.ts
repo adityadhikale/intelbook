@@ -30,7 +30,7 @@ test("an Admin creates a client in two business lines and finds it again", async
   await expect(page.getByRole("heading", { name })).toBeVisible();
   const code = (await page.getByRole("main").getByText(/^CCL-\d{6}$/).textContent())!;
   await expect(page.getByText("PMS · NRI")).toBeVisible();
-  await expect(page.getByText("No holders yet.")).toBeVisible();
+  await expect(page.getByText(/^No holders yet\./)).toBeVisible();
 
   await page.getByRole("link", { name: "Clients" }).first().click();
   await page.getByRole("searchbox", { name: "Search clients" }).fill(code);

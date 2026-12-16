@@ -825,6 +825,40 @@
         "title": "Envelope[EnrollmentOut]",
         "type": "object"
       },
+      "Envelope_HolderOut_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/HolderOut"
+          },
+          "isSuccess": {
+            "title": "Issuccess",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "required": [
+          "isSuccess",
+          "message",
+          "data"
+        ],
+        "title": "Envelope[HolderOut]",
+        "type": "object"
+      },
       "Envelope_MeOut_": {
         "properties": {
           "data": {
@@ -892,6 +926,40 @@
           "data"
         ],
         "title": "Envelope[NoneType]",
+        "type": "object"
+      },
+      "Envelope_PanOut_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PanOut"
+          },
+          "isSuccess": {
+            "title": "Issuccess",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "required": [
+          "isSuccess",
+          "message",
+          "data"
+        ],
+        "title": "Envelope[PanOut]",
         "type": "object"
       },
       "Envelope_RevokedOut_": {
@@ -1147,6 +1215,44 @@
         "title": "Envelope[list[ClientOut]]",
         "type": "object"
       },
+      "Envelope_list_HolderOut__": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/HolderOut"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "isSuccess": {
+            "title": "Issuccess",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "required": [
+          "isSuccess",
+          "message",
+          "data"
+        ],
+        "title": "Envelope[list[HolderOut]]",
+        "type": "object"
+      },
       "Envelope_list_OwnSessionOut__": {
         "properties": {
           "data": {
@@ -1234,6 +1340,391 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HolderCreateBody": {
+        "additionalProperties": false,
+        "properties": {
+          "dateOfBirth": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dateofbirth"
+          },
+          "holderCode": {
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Holdercode",
+            "type": "string"
+          },
+          "holderType": {
+            "enum": [
+              "individual",
+              "huf",
+              "company",
+              "trust",
+              "llp",
+              "partnership"
+            ],
+            "title": "Holdertype",
+            "type": "string"
+          },
+          "kycStatus": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kycstatus"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "pan": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pan"
+          },
+          "relation": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relation"
+          },
+          "taxStatus": {
+            "anyOf": [
+              {
+                "enum": [
+                  "resident",
+                  "nri",
+                  "huf",
+                  "company",
+                  "trust",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taxstatus"
+          }
+        },
+        "required": [
+          "holderCode",
+          "name",
+          "holderType"
+        ],
+        "title": "HolderCreateBody",
+        "type": "object"
+      },
+      "HolderDeleteBody": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "maxLength": 1000,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "HolderDeleteBody",
+        "type": "object"
+      },
+      "HolderOut": {
+        "properties": {
+          "clientCode": {
+            "title": "Clientcode",
+            "type": "string"
+          },
+          "clientId": {
+            "title": "Clientid",
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "dataVersion": {
+            "title": "Dataversion",
+            "type": "integer"
+          },
+          "dateOfBirth": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dateofbirth"
+          },
+          "holderCode": {
+            "title": "Holdercode",
+            "type": "string"
+          },
+          "holderType": {
+            "title": "Holdertype",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kycStatus": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kycstatus"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "panMasked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Panmasked"
+          },
+          "relation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relation"
+          },
+          "taxStatus": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taxstatus"
+          },
+          "updatedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updatedat"
+          }
+        },
+        "required": [
+          "id",
+          "clientId",
+          "clientCode",
+          "holderCode",
+          "name",
+          "holderType",
+          "relation",
+          "panMasked",
+          "dateOfBirth",
+          "taxStatus",
+          "kycStatus",
+          "notes",
+          "dataVersion",
+          "createdAt",
+          "updatedAt"
+        ],
+        "title": "HolderOut",
+        "type": "object"
+      },
+      "HolderUpdateBody": {
+        "additionalProperties": false,
+        "description": "Only the fields sent change; send null to clear an optional field (pan: null removes\nthe PAN). The Holder Code does not change here.",
+        "properties": {
+          "dateOfBirth": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dateofbirth"
+          },
+          "holderType": {
+            "anyOf": [
+              {
+                "enum": [
+                  "individual",
+                  "huf",
+                  "company",
+                  "trust",
+                  "llp",
+                  "partnership"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holdertype"
+          },
+          "kycStatus": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kycstatus"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "pan": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pan"
+          },
+          "relation": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relation"
+          },
+          "taxStatus": {
+            "anyOf": [
+              {
+                "enum": [
+                  "resident",
+                  "nri",
+                  "huf",
+                  "company",
+                  "trust",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taxstatus"
+          }
+        },
+        "title": "HolderUpdateBody",
         "type": "object"
       },
       "InviteBody": {
@@ -1408,6 +1899,19 @@
           "current"
         ],
         "title": "OwnSessionOut",
+        "type": "object"
+      },
+      "PanOut": {
+        "properties": {
+          "pan": {
+            "title": "Pan",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pan"
+        ],
+        "title": "PanOut",
         "type": "object"
       },
       "PersonOut": {
@@ -2906,6 +3410,100 @@
         ]
       }
     },
+    "/api/v1/intelbook/clients/{client_id}/holders": {
+      "get": {
+        "operationId": "holders_list_holders",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_list_HolderOut__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Holders",
+        "tags": [
+          "holders"
+        ]
+      },
+      "post": {
+        "operationId": "holders_create_holder",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HolderCreateBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_HolderOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Holder",
+        "tags": [
+          "holders"
+        ]
+      }
+    },
     "/api/v1/intelbook/health": {
       "get": {
         "operationId": "health_health",
@@ -2945,6 +3543,230 @@
         "summary": "Ready",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/v1/intelbook/holders/{holder_id}": {
+      "delete": {
+        "operationId": "holders_delete_holder",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "holder_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Holder Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The holder's dataVersion",
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The holder's dataVersion",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HolderDeleteBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_NoneType_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Holder",
+        "tags": [
+          "holders"
+        ]
+      },
+      "get": {
+        "operationId": "holders_get_holder",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "holder_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Holder Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_HolderOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Holder",
+        "tags": [
+          "holders"
+        ]
+      },
+      "put": {
+        "operationId": "holders_update_holder",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "holder_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Holder Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The holder's dataVersion",
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The holder's dataVersion",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HolderUpdateBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_HolderOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Holder",
+        "tags": [
+          "holders"
+        ]
+      }
+    },
+    "/api/v1/intelbook/holders/{holder_id}/pan/reveal": {
+      "post": {
+        "operationId": "holders_reveal_pan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "holder_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Holder Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_PanOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reveal Pan",
+        "tags": [
+          "holders"
         ]
       }
     }

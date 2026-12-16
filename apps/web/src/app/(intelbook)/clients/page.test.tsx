@@ -197,13 +197,14 @@ describe("Client overview", () => {
   it("shows the client's details and business lines", async () => {
     signedInAs("viewer");
     server.on("GET /clients/c1", [200, ok(client)]);
+    server.on("GET /clients/c1/holders", [200, ok([])]);
     renderPage("c1");
     expect(await screen.findByRole("heading", { name: "Dummy Family Office" })).toBeInTheDocument();
     expect(screen.getByText("CCL-000001")).toBeInTheDocument();
     expect(screen.getByText("PMS · NRI")).toBeInTheDocument();
     expect(screen.getByText("Balanced")).toBeInTheDocument();
     expect(screen.getByText("01-Apr-2026")).toBeInTheDocument();
-    expect(screen.getByText("No holders yet.")).toBeInTheDocument();
+    expect(await screen.findByText(/^No holders yet\./)).toBeInTheDocument();
   });
 
   it("says when the client is not found", async () => {

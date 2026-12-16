@@ -1,12 +1,13 @@
 "use client";
 
 // Client Overview (PLAN.md §15 screen 5), first version: the client's details and business
-// lines. KPI tiles stay empty until holdings exist; holders and accounts arrive next.
+// lines and holders. KPI tiles stay empty until holdings exist; accounts arrive next.
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 
 import { useClientsGetClient } from "@/api/generated/intelbook";
 import { BusinessLineBadges, ClientStatusBadge } from "@/components/clients/ClientBadges";
+import { HoldersSection } from "@/components/holders/HoldersSection";
 import { CLIENT_TYPE_LABEL, label, RISK_PROFILE_LABEL } from "@/lib/clients";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { toApiError } from "@/services/api";
@@ -90,10 +91,8 @@ export function ClientOverview({ id }: { id: string }) {
         </dl>
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Empty title="Holders" text="No holders yet." />
-        <Empty title="Accounts" text="No accounts yet." />
-      </div>
+      <HoldersSection clientId={c.id} />
+      <Empty title="Accounts" text="No accounts yet." />
     </div>
   );
 }
