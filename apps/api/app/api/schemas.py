@@ -8,7 +8,7 @@ field the endpoint does not set is left out rather than sent as null.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict
@@ -126,3 +126,30 @@ class AdminUserOut(OutModel):
 
 class RevokedOut(OutModel):
     sessions_revoked: int
+
+
+class PersonOut(OutModel):
+    id: str
+    full_name: str
+
+
+class BusinessLineOut(OutModel):
+    business_line: str
+    category: str | None
+
+
+class ClientOut(OutModel):
+    id: str
+    client_code: str
+    name: str
+    client_type: str
+    status: str
+    onboarding_date: date | None
+    relationship_manager: PersonOut | None
+    risk_profile: str | None
+    notes: str | None
+    business_lines: list[BusinessLineOut]
+    # Send back as If-Match on the next change (PLAN.md §17.1).
+    data_version: int
+    created_at: datetime
+    updated_at: datetime | None

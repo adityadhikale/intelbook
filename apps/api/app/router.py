@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from app.api.endpoints import admin_users, auth, health
+from app.api.endpoints import admin_users, auth, clients, health
 from app.router_paths import API_PREFIX
 
 __all__ = ["API_PREFIX", "api_router"]
@@ -11,3 +11,4 @@ api_router = APIRouter(prefix=API_PREFIX)
 api_router.include_router(health.router)
 api_router.include_router(auth.router)
 api_router.include_router(admin_users.router)
+api_router.include_router(clients.router)

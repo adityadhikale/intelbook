@@ -23,7 +23,15 @@ from tests.db_support import APP_URL, OWNER_URL, alembic_config, rebuild_schema,
 
 pytestmark = requires_db
 
-IB_TABLES = ("ib_users", "ib_sessions", "ib_audit_log", "ib_settings", "ib_alembic_version")
+IB_TABLES = (
+    "ib_users",
+    "ib_sessions",
+    "ib_audit_log",
+    "ib_settings",
+    "ib_clients",
+    "ib_client_business_lines",
+    "ib_alembic_version",
+)
 
 
 @pytest.fixture(scope="module", autouse=True)
