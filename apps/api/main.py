@@ -18,6 +18,7 @@ from app.core.middleware import ProxySecretMiddleware, RequestContextMiddleware
 from app.core.ratelimit import RateLimiter
 from app.core.security.crypto import FieldCipher
 from app.core.security.tokens import TokenService
+from app.db.guards import check_delete_guard
 from app.db.session import create_engine, session_factory
 from app.router import API_PREFIX, api_router
 from app.services.auth import AuthServices
@@ -40,6 +41,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         engine = create_engine(settings)
         app.state.engine = engine
         app.state.session_factory = session_factory(engine) if engine else None
+        if engine is not None and settings.environment == "prod":
+            await check_delete_guard(engine)
         try:
             yield
         finally:

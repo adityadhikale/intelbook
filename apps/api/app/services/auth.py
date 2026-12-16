@@ -1044,6 +1044,63 @@ async def revoke_user_sessions(
     return count
 
 
+DELETE_REFUSED = {
+    "not_found": (404, "User not found."),
+    "self": (409, "You cannot delete yourself."),
+    "accepted": (409, "This person has accepted their invitation. Deactivate them instead."),
+    "last_admin": (409, "IntelBook needs at least one active Admin."),
+    "in_use": (409, "This user has records in IntelBook. Deactivate them instead."),
+    "not_admin": (403, "Only an active Admin can delete users."),
+}
+
+
+async def delete_user(
+    db: AsyncSession,
+    ctx: RequestInfo,
+    auth: AuthContext,
+    user_id: uuid.UUID,
+    *,
+    confirm_email: str,
+    production: bool,
+) -> None:
+    """Permanently delete a user (PLAN.md §5.1): anyone who never accepted the invitation, and
+    outside production (dummy data) anyone else, never yourself or the last usable Admin.
+    The database function ib_delete_user applies the same rules again; ib_app has no DELETE."""
+    await _admin_lock(db)
+    user = await _load_user(db, user_id)
+    refusal = None
+    if user.id == auth.user.id:
+        refusal = "self"
+    elif production and user.password_hash is not None:
+        refusal = "accepted"
+    if refusal:
+        raise AppError(*DELETE_REFUSED[refusal])
+    if confirm_email.strip().casefold() != user.email.casefold():
+        raise AppError(400, "Type the user's email exactly to confirm.")
+    if user.role == Role.ADMIN:
+        require_recent_mfa(auth)  # removing an Admin, like a role change
+    before = user_summary(user)
+    db.expunge(user)  # the row is about to go; the session must not write it back
+    outcome = (
+        await db.execute(
+            text("SELECT public.ib_delete_user(:user_id, :actor_id)"),
+            {"user_id": user_id, "actor_id": auth.user.id},
+        )
+    ).scalar_one()
+    if outcome != "deleted":
+        await db.rollback()
+        raise AppError(*DELETE_REFUSED.get(outcome, (409, "This user cannot be deleted.")))
+    await write_audit(
+        db,
+        AuditEvent(
+            event_type="USER_DELETE", entity_type="user", entity_id=user_id,
+            user_id=auth.user.id, before_state=before, ip_address=ctx.ip_address,
+            user_agent=ctx.user_agent, request_id=ctx.request_id, session_id=auth.session.id,
+        ),
+    )  # fmt: skip
+    await db.commit()
+
+
 async def list_users(db: AsyncSession) -> list[User]:
     return list((await db.execute(select(User).order_by(User.full_name, User.email))).scalars())
 

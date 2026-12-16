@@ -14,10 +14,11 @@ const base = {
   lastLoginAt: "2026-03-06T20:00:00Z",
   locked: false,
   createdAt: "2026-01-01T00:00:00Z",
+  deletable: false,
 };
 const admin = { ...base, id: "me", email: "boss@crest.test", fullName: "Boss Admin", role: "admin", mfaEnabled: true };
 const analyst = { ...base, id: "u2", email: "asha@crest.test", fullName: "Asha Analyst", role: "analyst" };
-const pending = { ...base, id: "u3", email: "new@crest.test", fullName: "New Viewer", role: "viewer", invitePending: true, lastLoginAt: null };
+const pending = { ...base, id: "u3", email: "new@crest.test", fullName: "New Viewer", role: "viewer", invitePending: true, lastLoginAt: null, deletable: true };
 
 function signedInAs(role: "admin" | "viewer") {
   const permissions = role === "admin" ? ["manage_users", "view_client_data"] : ["view_client_data"];
@@ -64,6 +65,34 @@ describe("Admin → Users", () => {
     fireEvent.click(screen.getByRole("button", { name: "Deactivate" }));
     await waitFor(() =>
       expect(server.calls.find((c) => c.method === "PUT")?.body).toEqual({ isActive: false }),
+    );
+  });
+
+  it("offers permanent delete only where the API allows it", async () => {
+    signedInAs("admin");
+    renderWithClient(<AdminUsersPage />);
+    fireEvent.pointerDown(await screen.findByRole("button", { name: "Actions for Asha Analyst" }), { button: 0 });
+    expect(await screen.findByRole("menuitem", { name: "Deactivate" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Delete permanently" })).not.toBeInTheDocument();
+  });
+
+  it("deletes only after the email is typed", async () => {
+    signedInAs("admin");
+    server.on("POST /admin/users/u3/delete", [200, ok(null, "User deleted.")]);
+    renderWithClient(<AdminUsersPage />);
+    fireEvent.pointerDown(await screen.findByRole("button", { name: "Actions for New Viewer" }), { button: 0 });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete permanently" }));
+    expect(await screen.findByText("Delete New Viewer permanently?")).toBeInTheDocument();
+    const confirm = screen.getByRole("button", { name: "Delete permanently" });
+    expect(confirm).toBeDisabled();
+    const field = screen.getByLabelText("Type new@crest.test to confirm");
+    fireEvent.change(field, { target: { value: "new@crest" } });
+    expect(confirm).toBeDisabled();
+    fireEvent.change(field, { target: { value: "NEW@crest.test " } });
+    expect(confirm).toBeEnabled();
+    fireEvent.click(confirm);
+    await waitFor(() =>
+      expect(server.calls.find((c) => c.method === "POST")?.body).toEqual({ confirmEmail: "NEW@crest.test " }),
     );
   });
 });

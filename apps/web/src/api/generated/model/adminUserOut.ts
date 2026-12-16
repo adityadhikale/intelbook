@@ -8,6 +8,7 @@ import type { Role } from './role';
 
 export interface AdminUserOut {
   createdAt: string | null;
+  deletable: boolean;
   email: string;
   fullName: string;
   id: string;

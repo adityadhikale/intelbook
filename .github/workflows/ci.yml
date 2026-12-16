@@ -79,6 +79,7 @@ jobs:
           --health-retries 10
     env:
       # Throwaway credentials for the CI container only; nothing real uses them.
+      IB_ENVIRONMENT: test
       IB_DATABASE_ADMIN_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/postgres
       IB_OWNER_PASSWORD: CiOwnerPasswordOnlyForTheContainer01
       IB_APP_PASSWORD: CiAppPasswordOnlyForTheContainer0002
@@ -140,6 +141,7 @@ jobs:
           --health-retries 10
     env:
       # Throwaway credentials for the CI container only; nothing real uses them.
+      IB_ENVIRONMENT: test
       IB_DATABASE_ADMIN_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/postgres
       IB_OWNER_PASSWORD: CiOwnerPasswordOnlyForTheContainer01
       IB_APP_PASSWORD: CiAppPasswordOnlyForTheContainer0002

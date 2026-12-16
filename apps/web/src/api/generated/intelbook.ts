@@ -26,6 +26,7 @@ import type {
 import type {
   ChangePasswordBody,
   ConfirmBody,
+  DeleteBody,
   EnrollBody,
   EnvelopeAdminUserOut,
   EnvelopeEnrollmentConfirmedOut,
@@ -294,6 +295,73 @@ export const useAdminUpdate = <TError = ErrorType<HTTPValidationError>,
         TContext
       > => {
       return useMutation(getAdminUpdateMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary Delete
+ */
+export const adminDelete = (
+    userId: string,
+    deleteBody: BodyType<DeleteBody>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeNoneType>(
+      {url: `/api/v1/intelbook/admin/users/${userId}/delete`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: deleteBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAdminDeleteMutationKey = () => ['adminDelete'] as const;
+
+export const getAdminDeleteMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminDelete>>, TError,AdminDeleteMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminDelete>>, TError,AdminDeleteMutationVariables, TContext> => {
+
+const mutationKey = getAdminDeleteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminDelete>>, AdminDeleteMutationVariables> = (props) => {
+          const {userId,data} = props ?? {};
+
+          return  adminDelete(userId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminDeleteMutationResult = NonNullable<Awaited<ReturnType<typeof adminDelete>>>
+    export type AdminDeleteMutationBody = BodyType<DeleteBody>
+    export type AdminDeleteMutationError = ErrorType<HTTPValidationError>
+    export type AdminDeleteMutationVariables = {userId: string;data: BodyType<DeleteBody>}
+
+    /** @summary Delete */
+export const useAdminDelete = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminDelete>>, TError,AdminDeleteMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof adminDelete>>,
+        TError,
+        AdminDeleteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdminDeleteMutationOptions(options), queryClient);
     }
 
 /**

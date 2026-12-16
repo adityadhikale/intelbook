@@ -8,6 +8,7 @@
 export * from './adminUserOut';
 export * from './changePasswordBody';
 export * from './confirmBody';
+export * from './deleteBody';
 export * from './enrollBody';
 export * from './enrollmentConfirmedOut';
 export * from './enrollmentOut';

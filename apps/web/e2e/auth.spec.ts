@@ -126,6 +126,22 @@ test("a deactivated user can no longer sign in", async ({ page }) => {
   await expect(formError(page)).toHaveText("Email or password is incorrect.");
 });
 
+test("an Admin deletes a pending invitation after typing the email", async ({ page }) => {
+  const email = `withdrawn-${run}@crest.test`;
+  const name = "Wendy Withdrawn";
+  await signIn(page, admin);
+  await invite(page, name, email, "Analyst");
+  await page.getByRole("button", { name: `Actions for ${name}` }).click();
+  await page.getByRole("menuitem", { name: "Delete permanently" }).click();
+  const dialog = page.getByRole("alertdialog");
+  const confirm = dialog.getByRole("button", { name: "Delete permanently" });
+  await expect(confirm).toBeDisabled();
+  await dialog.getByLabel(`Type ${email} to confirm`).fill(email);
+  await confirm.click();
+  await expect(page.getByText("User deleted.")).toBeVisible();
+  await expect(page.getByRole("cell", { name: email })).toHaveCount(0);
+});
+
 test("the API refuses calls that skip the web server", async ({ page }) => {
   const apiPort = process.env.IB_E2E_API_PORT ?? "8100";
   const direct = await page.request.get(`http://127.0.0.1:${apiPort}/api/v1/intelbook/auth/me`);

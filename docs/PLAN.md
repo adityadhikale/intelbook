@@ -164,6 +164,7 @@ There are three roles. All users are created by an Admin inside IntelBook. **Def
 
 - **Invite only.** Admin enters name, email and role; IntelBook emails a one-time link (valid 72 hours). The invitee sets a password and, if Admin, enrols MFA before first use. There is no sign-up page and no public "create account" route.
 - **Role is chosen at invitation**, so a user is never without a role. Deactivated users (`is_active = false`) cannot log in and all their sessions are revoked immediately.
+- **Permanent delete** (agreed with the product owner, 16-Dec-2026): an Admin may permanently delete a user who never accepted the invitation, and, outside production (dummy data only), any user; never themself, the last usable Admin, or a user other records still point at (`created_by` and the like; deactivate them instead, and never clear those columns to make a delete pass). A warning dialog requires typing the user's email; the API checks it again; `USER_DELETE` is audited with the user's summary. In production, people who accepted their invitation are deactivated, not deleted. The database function re-checks every rule, reads acceptance from the password hash and from the audit log (`PASSWORD_SET`), and counts as non-production only when `IB_ENVIRONMENT` was explicitly dev, test or staging when its migration ran.
 - **MFA**: TOTP (authenticator app) **mandatory for Admins**, available to everyone (recommended). Ten single-use recovery codes are issued at enrolment. Admins can reset another user's MFA (audited).
 - **Password reset**: there is no self-service "Forgot password" link. A user who forgets the password asks an Admin, who clicks **Send reset link** in Admin → Users; the emailed link expires in **1 hour**.
 - **Password policy**: minimum 12 characters, checked against a common-password list; stored as bcrypt (cost 12). Five failed logins lock the account for 15 minutes (audited `LOGIN_LOCKED`).
@@ -244,7 +245,7 @@ Analyst opens client ─► Download template (Pre-filled: next update)
 3. Holdings: same account + same as-of date = **new version** of that snapshot (old version kept and restorable). New date = new snapshot. Accounts with no rows in the file are untouched.
 4. Advisory rows with an ID update that row; without an ID they create a row.
 5. Fee changes create a **new effective-dated row**; the old row is kept.
-6. No hard deletes anywhere in the application; every removal is a soft delete with who/when/why.
+6. No hard deletes anywhere in the application; every removal is a soft delete with who/when/why. One agreed exception: an Admin may permanently delete a user (§5.1, §22.5).
 7. Every number shown can be traced to its source: an upload file (and row), a portal edit (who, when, reason) or the migration.
 
 ---
@@ -275,7 +276,7 @@ Each module states what it does, why, who uses it, its requirements, and success
 - Refresh: `POST /auth/refresh` rotates the refresh token (old one invalidated; reuse of an old token revokes the whole session as a theft signal). Refused if `now − last_seen_at > 30 min` (idle) or `now − created_at > 12 h` (absolute).
 - Frontend refreshes proactively 30 s before access-token expiry using one shared refresh promise (no parallel refresh race).
 - Logout: `POST /auth/logout` sets `ib_sessions.revoked_at`, clears the cookie.
-- Audit events: `LOGIN`, `LOGIN_FAIL`, `LOGIN_LOCKED`, `MFA_FAIL`, `LOGOUT`, `SESSION_EXPIRED`, `USER_INVITE`, `USER_ROLE_CHANGE`, `USER_DEACTIVATE`, `USER_REACTIVATE`, `PASSWORD_RESET_SENT`, `PASSWORD_SET`, `MFA_ENROLLED`, `MFA_RESET`.
+- Audit events: `LOGIN`, `LOGIN_FAIL`, `LOGIN_LOCKED`, `MFA_FAIL`, `LOGOUT`, `SESSION_EXPIRED`, `USER_INVITE`, `USER_ROLE_CHANGE`, `USER_DEACTIVATE`, `USER_REACTIVATE`, `USER_DELETE`, `PASSWORD_RESET_SENT`, `PASSWORD_SET`, `MFA_ENROLLED`, `MFA_RESET`.
 
 **Success.** User logs in, lands on Firm Home; tokens refresh silently while they work.
 **Failure.** Wrong email or password → 401 "Email or password is incorrect" (same message for both). Locked → 423 "Account locked for 15 minutes". Wrong MFA code → 401, counts towards lockout. Idle > 30 min → redirect to `/login?reason=expired` with "Your session expired". Deactivated → 401 and all sessions revoked.
@@ -417,7 +418,7 @@ Each module states what it does, why, who uses it, its requirements, and success
 ### M11 — Admin
 
 **Requirements.**
-- **Users**: list users (`ib_users`), invite, change role, deactivate/reactivate, resend invite, send reset link, reset MFA, revoke sessions.
+- **Users**: list users (`ib_users`), invite, change role, deactivate/reactivate, delete permanently (rules in §5.1), resend invite, send reset link, reset MFA, revoke sessions.
 - **Products and default fees**: create/edit products, default fee schedules.
 - **Instrument master**: unverified queue (oldest first, with clients holding each), verify, edit, merge, manage aliases.
 - **Template versions**: list versions, upload a new spec JSON, mark current. Old versions stay readable for uploads made with them while marked `accepted_for_upload`.
@@ -1307,6 +1308,7 @@ Failure: {"isSuccess": false, "message": "Readable summary", "data": null,
 | GET / POST | `/admin/users` | List / invite | Admin |
 | PUT | `/admin/users/{id}` | Role, name, active | Admin |
 | POST | `/admin/users/{id}/resend-invite`, `/reset-link`, `/mfa-reset`, `/revoke-sessions` | User actions | Admin |
+| POST | `/admin/users/{id}/delete` | Permanent delete; body `{confirmEmail}`; rules in §5.1 | Admin |
 | GET | `/admin/audit-log` | Search | Admin |
 | GET | `/admin/audit-log/export` | CSV export (audited) | Admin |
 | GET | `/admin/deleted?entity_type=` | Soft-deleted records | Admin |
@@ -1323,7 +1325,7 @@ Failure: {"isSuccess": false, "message": "Readable summary", "data": null,
 ### 18.1 Conventions
 
 - PostgreSQL on Supabase in Stage 1 and Azure Flexible Server (PostgreSQL 16) in Stage 2; the same major version is used locally and on both platforms where possible, and nothing depends on version-specific features. One database, schema `public`, every table prefixed `ib_`. **Alembic owns the schema**; no DDL outside migrations.
-- Two database roles: `ib_owner` (owns tables, used only by migrations) and `ib_app` (used by API and worker; `SELECT/INSERT/UPDATE` on business tables, **no `DELETE` anywhere**, only `INSERT/SELECT` on `ib_audit_log`).
+- Two database roles: `ib_owner` (owns tables, used only by migrations) and `ib_app` (used by API and worker; `SELECT/INSERT/UPDATE` on business tables, **no `DELETE` anywhere** (permanent user delete goes through the `ib_delete_user()` function, §22.5), only `INSERT/SELECT` on `ib_audit_log`).
 - Types: ids `UUID DEFAULT gen_random_uuid()`; money `NUMERIC(20,4)`; quantity `NUMERIC(24,8)`; price/NAV `NUMERIC(20,8)`; FX `NUMERIC(12,6)`; percentages and rates `NUMERIC(9,6)` stored as fractions; timestamps `TIMESTAMPTZ`. **No floats.**
 - Enumerations as `TEXT` with `CHECK` constraints (values in §9.4 and below), lowercase.
 - **Standard columns** on every mutable business table (written `[std]` below): `created_at TIMESTAMPTZ NOT NULL DEFAULT now()`, `created_by UUID`, `updated_at TIMESTAMPTZ`, `updated_by UUID`, `is_deleted BOOLEAN NOT NULL DEFAULT false`, `deleted_at TIMESTAMPTZ`, `deleted_by UUID`, `deleted_reason TEXT`. All `*_by` columns reference `ib_users(id)`.
@@ -2110,7 +2112,7 @@ Default-deny route dependencies (§16); Viewer masking in serializers; per-clien
 - Losing the key loses PANs: key is backed up in Key Vault with purge protection and in an offline sealed copy held by two named Admins.
 
 ### 22.5 Soft delete
-No hard deletes from the application (`ib_app` has no DELETE privilege). Removal sets `is_deleted`, `deleted_at`, `deleted_by`, `deleted_reason`; Admin restore for every entity type.
+No hard deletes from the application (`ib_app` has no DELETE privilege). The only exception is permanent user delete (§5.1), done by the `SECURITY DEFINER` function `ib_delete_user()` owned by `ib_owner`, which applies the rules itself; `ib_app` may only execute it. Removal sets `is_deleted`, `deleted_at`, `deleted_by`, `deleted_reason`; Admin restore for every entity type.
 
 ### 22.6 Audit log integrity
 - `ib_app` has only INSERT and SELECT on `ib_audit_log`; a trigger `deny_audit_mutation()` raises on UPDATE/DELETE for all roles.
@@ -2154,7 +2156,7 @@ Enforcement: **mandatory** CI job `no-ai-attribution` scans the diff, commit mes
 
 | Group | Event types |
 |---|---|
-| Auth and users | LOGIN, LOGIN_FAIL, LOGIN_LOCKED, MFA_FAIL, LOGOUT, SESSION_EXPIRED, SESSION_REVOKED, USER_INVITE, USER_ROLE_CHANGE, USER_DEACTIVATE, USER_REACTIVATE, PASSWORD_RESET_SENT, PASSWORD_SET, MFA_ENROLLED, MFA_RESET |
+| Auth and users | LOGIN, LOGIN_FAIL, LOGIN_LOCKED, MFA_FAIL, LOGOUT, SESSION_EXPIRED, SESSION_REVOKED, USER_INVITE, USER_ROLE_CHANGE, USER_DEACTIVATE, USER_REACTIVATE, USER_DELETE, PASSWORD_RESET_SENT, PASSWORD_SET, MFA_ENROLLED, MFA_RESET |
 | Data | CREATE, UPDATE, DELETE (soft), RESTORE, SNAPSHOT_EDIT, SNAPSHOT_RESTORE, FEE_CHANGE, INSTRUMENT_VERIFY, INSTRUMENT_MERGE, ALIAS_ADD |
 | Uploads | UPLOAD_SUBMITTED, UPLOAD_PROCESSED, UPLOAD_FAILED, WARNING_ACKNOWLEDGED, MATCH_DECIDED, STALE_OVERRIDE, UPLOAD_COMMITTED, UPLOAD_DISCARDED, UPLOAD_EXPIRED |
 | Exports | TEMPLATE_EXPORT, REPORT_GENERATED, REPORT_DOWNLOADED, AUDIT_EXPORT, UPLOAD_FILE_DOWNLOADED |
@@ -2299,7 +2301,7 @@ Retention periods to be confirmed by compliance (§31 item 5).
 - Concurrent commit → second gets 409 and nothing is written.
 - Audit: each auditable action produces the right event; UPDATE/DELETE on `ib_audit_log` raises; hash chain verifies.
 - Role enforcement: every Analyst/Admin route called with a Viewer token → 403; a route without a role dependency fails the startup check.
-- `ib_app` cannot DELETE from any table.
+- `ib_app` cannot DELETE from any table; it can only execute `ib_delete_user()`, which refuses the acting user, a non-Admin actor, the last usable Admin, users other records point at and, in production, users who accepted their invitation.
 - Soft delete and restore for clients, holders, accounts, holding lines, advisory items.
 
 ### 26.3 Golden tests
@@ -2474,7 +2476,7 @@ Trunk-based: short-lived feature branches → PR (1 reviewer + CI) → `main` (a
 **Phase 1 go-live checklist**
 - Stage 1 production ready: Supabase prod (Mumbai) with PITR on, Data API off, RLS on; Render and Vercel production services; secrets set; nightly dump to a second location verified.
 - Migrations applied; seeds loaded; first Admin created; users invited.
-- Audit log append-only and hash chain verified; `ib_app` cannot delete.
+- Audit log append-only and hash chain verified; `ib_app` cannot delete (except users through `ib_delete_user()`); production's `ib_delete_user()` was created with `IB_ENVIRONMENT=prod`.
 - Reference client reconciled and signed off.
 - Generated PDF/Excel and template checked: no AI attribution in content or metadata; author "Crest".
 - Monitoring alerts tested; restore drill done once on staging.

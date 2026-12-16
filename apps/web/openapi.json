@@ -15,6 +15,10 @@
             ],
             "title": "Createdat"
           },
+          "deletable": {
+            "title": "Deletable",
+            "type": "boolean"
+          },
           "email": {
             "title": "Email",
             "type": "string"
@@ -82,7 +86,8 @@
           "invitedAt",
           "lastLoginAt",
           "locked",
-          "createdAt"
+          "createdAt",
+          "deletable"
         ],
         "title": "AdminUserOut",
         "type": "object"
@@ -137,6 +142,22 @@
           "code"
         ],
         "title": "ConfirmBody",
+        "type": "object"
+      },
+      "DeleteBody": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmEmail": {
+            "maxLength": 320,
+            "minLength": 1,
+            "title": "Confirmemail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "confirmEmail"
+        ],
+        "title": "DeleteBody",
         "type": "object"
       },
       "EnrollBody": {
@@ -1260,6 +1281,59 @@
           }
         },
         "summary": "Update",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/intelbook/admin/users/{user_id}/delete": {
+      "post": {
+        "operationId": "admin_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_NoneType_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete",
         "tags": [
           "admin"
         ]

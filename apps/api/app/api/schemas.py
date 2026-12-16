@@ -120,6 +120,8 @@ class AdminUserOut(OutModel):
     last_login_at: datetime | None
     locked: bool
     created_at: datetime | None
+    # Can be permanently deleted here: never accepted the invitation, or not production.
+    deletable: bool
 
 
 class RevokedOut(OutModel):

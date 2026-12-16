@@ -1,7 +1,8 @@
 "use client";
 
 // Admin → Users (PLAN.md M1, M11, screen 18): invite, change role, deactivate or reactivate,
-// resend invite, send a reset link, reset MFA, end sessions. Every action is audited by the API.
+// resend invite, send a reset link, reset MFA, end sessions, and delete permanently where the
+// API allows it (§5.1). Every action is audited by the API.
 import { useQueryClient } from "@tanstack/react-query";
 import { MoreHorizontal, UserPlus } from "lucide-react";
 import { useState } from "react";
@@ -9,6 +10,7 @@ import { toast } from "sonner";
 
 import {
   getAdminListUsersQueryKey,
+  useAdminDelete,
   useAdminListUsers,
   useAdminMfaReset,
   useAdminResendInvite,
@@ -62,7 +64,8 @@ function UsersAdmin() {
   const resetLink = useAdminResetLink(options);
   const mfaReset = useAdminMfaReset(options);
   const revoke = useAdminRevokeSessions(options);
-  const busy = [update, resend, resetLink, mfaReset, revoke].some((m) => m.isPending);
+  const remove = useAdminDelete(options);
+  const busy = [update, resend, resetLink, mfaReset, revoke, remove].some((m) => m.isPending);
 
   const ask = (user: AdminUserOut): PendingAction[] => {
     const self = user.id === meId;
@@ -121,6 +124,19 @@ function UsersAdmin() {
               run: () => update.mutate({ userId: user.id, data: { isActive: true } }),
             },
       );
+    }
+    if (!self && user.deletable) {
+      actions.push({
+        label: "Delete permanently",
+        title: `Delete ${user.fullName} permanently?`,
+        body: user.invitePending
+          ? "The invitation is withdrawn and the user is removed. This cannot be undone."
+          : "The user and their sessions are removed and they are signed out. This cannot be " +
+            "undone. The audit log keeps a record of what they did.",
+        destructive: true,
+        typeToConfirm: user.email,
+        run: (typed) => remove.mutate({ userId: user.id, data: { confirmEmail: typed } }),
+      });
     }
     return actions;
   };
