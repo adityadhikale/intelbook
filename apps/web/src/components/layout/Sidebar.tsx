@@ -1,9 +1,9 @@
 "use client";
 
-import { Home, Menu, Users } from "lucide-react";
+import { Briefcase, Home, LogOut, Menu, PanelLeftClose, PanelLeftOpen, UserRound, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ComponentType } from "react";
+import { useState, type ComponentType } from "react";
 
 import { BrandMark } from "@/components/layout/BrandMark";
 import { Button } from "@/components/ui/button";
@@ -26,14 +26,17 @@ interface NavItem {
 }
 
 // Screens are added here as they are built. Items a role cannot use are not rendered (§15).
-const MAIN: NavItem[] = [{ href: "/dashboard", label: "Firm Home", icon: Home }];
+const MAIN: NavItem[] = [
+  { href: "/dashboard", label: "Firm Home", icon: Home },
+  { href: "/clients", label: "Clients", icon: Briefcase, permission: "view_client_data" },
+];
 const ADMIN: NavItem[] = [
   { href: "/admin/users", label: "Users", icon: Users, permission: "manage_users" },
 ];
 
 function useNav() {
   const { can } = usePermissions();
-  return { main: MAIN, admin: ADMIN.filter((item) => !item.permission || can(item.permission)) };
+  return { main: MAIN.filter((item) => !item.permission || can(item.permission)), admin: ADMIN.filter((item) => !item.permission || can(item.permission)) };
 }
 
 /** The same pages as the sidebar, as a menu, below the width where the sidebar shows. */
@@ -71,9 +74,36 @@ export function MobileNav() {
   );
 }
 
-export function Sidebar() {
+const COLLAPSED_KEY = "intelbook.sidebar.collapsed";
+
+/** Collapsed or open, remembered in this browser. */
+export function useSidebarCollapsed() {
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return window.localStorage.getItem(COLLAPSED_KEY) === "1";
+    } catch {
+      return false; // storage blocked: start open
+    }
+  });
+  const toggle = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    try {
+      window.localStorage.setItem(COLLAPSED_KEY, next ? "1" : "0");
+    } catch {
+      // storage blocked or full: the choice lasts for this page only
+    }
+  };
+  return { collapsed, toggle };
+}
+
+const LINK =
+  "flex items-center gap-3 rounded-md border border-transparent px-3 py-2 text-[13px] text-sidebar-foreground/70 outline-none transition-colors hover:bg-background hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-foreground/70";
+
+export function Sidebar({ onSignOut }: { onSignOut: () => void }) {
   const pathname = usePathname();
   const { main, admin } = useNav();
+  const { collapsed, toggle } = useSidebarCollapsed();
 
   const link = (item: NavItem) => {
     const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -83,13 +113,15 @@ export function Sidebar() {
         <Link
           href={item.href}
           aria-current={active ? "page" : undefined}
+          title={collapsed ? item.label : undefined}
           className={cn(
-            "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm text-sidebar-foreground/75 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-foreground/70",
-            active && "bg-sidebar-accent font-medium text-sidebar-foreground",
+            LINK,
+            collapsed && "justify-center px-0",
+            active && "border-sidebar-border bg-background font-medium text-sidebar-foreground",
           )}
         >
           <Icon className="size-4 shrink-0" />
-          {item.label}
+          <span className={cn(collapsed && "sr-only")}>{item.label}</span>
         </Link>
       </li>
     );
@@ -98,23 +130,64 @@ export function Sidebar() {
   return (
     <nav
       aria-label="Main"
-      className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex"
+      className={cn(
+        "sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 md:flex",
+        collapsed ? "w-16" : "w-56",
+      )}
     >
-      {/* The height of the top bar; the logo lines up with the link text below. */}
-      <div className="flex h-14 shrink-0 items-center px-6">
-        <BrandMark />
+      {/* The height of the top bar. */}
+      <div
+        className={cn(
+          "flex h-14 shrink-0 items-center border-b border-sidebar-border",
+          collapsed ? "justify-center px-2" : "justify-between gap-2 pr-2 pl-4",
+        )}
+      >
+        {collapsed ? null : (
+          <Link href="/dashboard" className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-sidebar-foreground/70">
+            <BrandMark size="xs" />
+          </Link>
+        )}
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-8 text-muted-foreground"
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-expanded={!collapsed}
+          onClick={toggle}
+        >
+          {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
+        </Button>
       </div>
-      <div className="flex-1 overflow-y-auto px-3 pt-3 pb-4">
+      <div className="flex-1 overflow-y-auto px-2 pt-2 pb-4">
         <ul className="grid gap-1">{main.map(link)}</ul>
         {admin.length > 0 ? (
-          <>
-            <p className="mt-6 mb-1.5 px-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <div className="mt-3 border-t border-sidebar-border pt-3">
+            <p
+              className={cn(
+                "mb-1 px-3 text-xs font-medium uppercase tracking-wider text-muted-foreground",
+                collapsed && "sr-only",
+              )}
+            >
               Admin
             </p>
             <ul className="grid gap-1">{admin.map(link)}</ul>
-          </>
+          </div>
         ) : null}
       </div>
+      <ul className="grid shrink-0 gap-1 border-t border-sidebar-border p-2">
+        {link({ href: "/profile", label: "Profile", icon: UserRound })}
+        <li>
+          <button
+            type="button"
+            onClick={onSignOut}
+            title={collapsed ? "Sign out" : undefined}
+            className={cn(LINK, "w-full", collapsed && "justify-center px-0")}
+          >
+            <LogOut className="size-4 shrink-0" />
+            <span className={cn(collapsed && "sr-only")}>Sign out</span>
+          </button>
+        </li>
+      </ul>
     </nav>
   );
 }

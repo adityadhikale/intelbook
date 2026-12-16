@@ -1,7 +1,11 @@
 "use client";
 
-import { ChevronDown, LogOut, UserRound } from "lucide-react";
+import { ChevronDown, LogOut, Search, UserRound } from "lucide-react";
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { Fragment, useState, type FormEvent } from "react";
+
+import { useClientsGetClient } from "@/api/generated/intelbook";
 
 import { BrandMark } from "@/components/layout/BrandMark";
 import { MobileNav } from "@/components/layout/Sidebar";
@@ -15,6 +19,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useAuthStore } from "@/stores/authStore";
 
 export const ROLE_LABEL: Record<string, string> = {
@@ -23,17 +29,91 @@ export const ROLE_LABEL: Record<string, string> = {
   viewer: "Viewer",
 };
 
+const SECTION: Record<string, string> = {
+  dashboard: "Firm Home",
+  clients: "Clients",
+  admin: "Admin",
+  users: "Users",
+  profile: "Profile",
+};
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Where you are: IntelBook / Clients / CCL-000001. A client page shows its Client ID. */
+function Breadcrumb() {
+  const pathname = usePathname();
+  const parts = pathname.split("/").filter(Boolean);
+  const clientId = parts[0] === "clients" && parts[1] && UUID.test(parts[1]) ? parts[1] : "";
+  const client = useClientsGetClient(clientId, {
+    // The page itself reports a failure; the breadcrumb just falls back to "Client".
+    query: { enabled: Boolean(clientId), meta: { silent: true } },
+  });
+  const crumbs = parts.map((part, i) => ({
+    href: `/${parts.slice(0, i + 1).join("/")}`,
+    text: part === clientId ? (client.data?.data?.clientCode ?? "Client") : (SECTION[part] ?? part),
+  }));
+  return (
+    <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-2 text-[13px] font-medium md:flex">
+      <span className="text-muted-foreground">IntelBook</span>
+      {crumbs.map((crumb, i) => (
+        <Fragment key={crumb.href}>
+          <span aria-hidden="true" className="text-muted-foreground">/</span>
+          {i === crumbs.length - 1 ? (
+            <span aria-current="page" className="truncate tabular-nums">{crumb.text}</span>
+          ) : SECTION[parts[i]] && parts[i] !== "admin" ? (
+            <Link href={crumb.href} className="text-muted-foreground hover:text-foreground">{crumb.text}</Link>
+          ) : (
+            <span className="text-muted-foreground">{crumb.text}</span>
+          )}
+        </Fragment>
+      ))}
+    </nav>
+  );
+}
+
+/** Finds a client from any page: opens the Clients list filtered by the words typed. */
+function ClientSearch() {
+  const router = useRouter();
+  const [text, setText] = useState("");
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const q = text.trim();
+    // A fresh "n" on every search, so searching the same words again still applies them.
+    const params = new URLSearchParams({ n: String(Date.now()) });
+    if (q) params.set("q", q);
+    router.push(`/clients?${params.toString()}`);
+    setText("");
+  };
+  return (
+    <form role="search" onSubmit={submit} className="mx-auto w-full max-w-md">
+      <div className="relative">
+        <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          type="search"
+          aria-label="Find a client"
+          placeholder="Search clients by name or Client ID"
+          className="h-9 bg-muted/60 pl-9 focus-visible:bg-background"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+      </div>
+    </form>
+  );
+}
+
 export function TopBar({ onSignOut }: { onSignOut: () => void }) {
   const me = useAuthStore((s) => s.me);
+  const { can } = usePermissions();
   if (!me) return null;
+  const canSearch = can("view_client_data");
   return (
-    <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-3 border-b bg-background px-4 md:px-6">
+    <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-3 border-b bg-background px-4 md:px-8">
       <MobileNav />
       {/* The sidebar, which holds the logo, is hidden on narrow screens. */}
       <div className="shrink-0 md:hidden">
-        <BrandMark />
+        <BrandMark size="xs" />
       </div>
-      <div className="flex-1" />
+      <Breadcrumb />
+      <div className="flex min-w-0 flex-1 justify-center px-2">{canSearch ? <ClientSearch /> : null}</div>
       <Badge variant="secondary" className="hidden sm:inline-flex">
         {ROLE_LABEL[me.role] ?? me.role}
       </Badge>

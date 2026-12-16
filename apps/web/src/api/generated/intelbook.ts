@@ -25,14 +25,21 @@ import type {
 
 import type {
   ChangePasswordBody,
+  ClientCreateBody,
+  ClientDeleteBody,
+  ClientUpdateBody,
+  ClientsListClientsParams,
   ConfirmBody,
   DeleteBody,
   EnrollBody,
   EnvelopeAdminUserOut,
+  EnvelopeClientOut,
   EnvelopeEnrollmentConfirmedOut,
   EnvelopeEnrollmentOut,
   EnvelopeListAdminUserOut,
+  EnvelopeListClientOut,
   EnvelopeListOwnSessionOut,
+  EnvelopeListPersonOut,
   EnvelopeMeOut,
   EnvelopeNoneType,
   EnvelopeRevokedOut,
@@ -1458,6 +1465,486 @@ export const useAuthToken = <TError = ErrorType<HTTPValidationError>,
         TContext
       > => {
       return useMutation(getAuthTokenMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary List Clients
+ */
+export const clientsListClients = (
+    params?: ClientsListClientsParams,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListClientOut>(
+      {url: `/api/v1/intelbook/clients`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getClientsListClientsQueryKey = (params?: ClientsListClientsParams,) => {
+    return [
+    `/api/v1/intelbook/clients`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getClientsListClientsQueryOptions = <TData = Awaited<ReturnType<typeof clientsListClients>>, TError = ErrorType<HTTPValidationError>>(params?: ClientsListClientsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof clientsListClients>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getClientsListClientsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof clientsListClients>>> = ({ signal }) => clientsListClients(params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof clientsListClients>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ClientsListClientsQueryResult = NonNullable<Awaited<ReturnType<typeof clientsListClients>>>
+export type ClientsListClientsQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary List Clients */
+export function useClientsListClients<TData = Awaited<ReturnType<typeof clientsListClients>>, TError = ErrorType<HTTPValidationError>>(
+ params: undefined |  ClientsListClientsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof clientsListClients>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof clientsListClients>>,
+          TError,
+          Awaited<ReturnType<typeof clientsListClients>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Clients */
+export function useClientsListClients<TData = Awaited<ReturnType<typeof clientsListClients>>, TError = ErrorType<HTTPValidationError>>(
+ params?: ClientsListClientsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof clientsListClients>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof clientsListClients>>,
+          TError,
+          Awaited<ReturnType<typeof clientsListClients>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Clients */
+export function useClientsListClients<TData = Awaited<ReturnType<typeof clientsListClients>>, TError = ErrorType<HTTPValidationError>>(
+ params?: ClientsListClientsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof clientsListClients>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Clients */
+export function useClientsListClients<TData = Awaited<ReturnType<typeof clientsListClients>>, TError = ErrorType<HTTPValidationError>>(
+ params?: ClientsListClientsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof clientsListClients>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getClientsListClientsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Create Client
+ */
+export const clientsCreateClient = (
+    clientCreateBody: BodyType<ClientCreateBody>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeClientOut>(
+      {url: `/api/v1/intelbook/clients`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: clientCreateBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getClientsCreateClientMutationKey = () => ['clientsCreateClient'] as const;
+
+export const getClientsCreateClientMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof clientsCreateClient>>, TError,ClientsCreateClientMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof clientsCreateClient>>, TError,ClientsCreateClientMutationVariables, TContext> => {
+
+const mutationKey = getClientsCreateClientMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof clientsCreateClient>>, ClientsCreateClientMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  clientsCreateClient(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ClientsCreateClientMutationResult = NonNullable<Awaited<ReturnType<typeof clientsCreateClient>>>
+    export type ClientsCreateClientMutationBody = BodyType<ClientCreateBody>
+    export type ClientsCreateClientMutationError = ErrorType<HTTPValidationError>
+    export type ClientsCreateClientMutationVariables = {data: BodyType<ClientCreateBody>}
+
+    /** @summary Create Client */
+export const useClientsCreateClient = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof clientsCreateClient>>, TError,ClientsCreateClientMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof clientsCreateClient>>,
+        TError,
+        ClientsCreateClientMutationVariables,
+        TContext
+      > => {
+      return useMutation(getClientsCreateClientMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary Relationship Managers
+ */
+export const clientsRelationshipManagers = (
+
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListPersonOut>(
+      {url: `/api/v1/intelbook/clients/relationship-managers`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getClientsRelationshipManagersQueryKey = () => {
+    return [
+    `/api/v1/intelbook/clients/relationship-managers`
+    ] as const;
+    }
+
+
+export const getClientsRelationshipManagersQueryOptions = <TData = Awaited<ReturnType<typeof clientsRelationshipManagers>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof clientsRelationshipManagers>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getClientsRelationshipManagersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof clientsRelationshipManagers>>> = ({ signal }) => clientsRelationshipManagers(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof clientsRelationshipManagers>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ClientsRelationshipManagersQueryResult = NonNullable<Awaited<ReturnType<typeof clientsRelationshipManagers>>>
+export type ClientsRelationshipManagersQueryError = ErrorType<unknown>
+
+
+/** @summary Relationship Managers */
+export function useClientsRelationshipManagers<TData = Awaited<ReturnType<typeof clientsRelationshipManagers>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof clientsRelationshipManagers>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof clientsRelationshipManagers>>,
+          TError,
+          Awaited<ReturnType<typeof clientsRelationshipManagers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Relationship Managers */
+export function useClientsRelationshipManagers<TData = Awaited<ReturnType<typeof clientsRelationshipManagers>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof clientsRelationshipManagers>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof clientsRelationshipManagers>>,
+          TError,
+          Awaited<ReturnType<typeof clientsRelationshipManagers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Relationship Managers */
+export function useClientsRelationshipManagers<TData = Awaited<ReturnType<typeof clientsRelationshipManagers>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof clientsRelationshipManagers>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Relationship Managers */
+export function useClientsRelationshipManagers<TData = Awaited<ReturnType<typeof clientsRelationshipManagers>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof clientsRelationshipManagers>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getClientsRelationshipManagersQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Delete Client
+ */
+export const clientsDeleteClient = (
+    clientId: string,
+    clientDeleteBody: BodyType<ClientDeleteBody>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeNoneType>(
+      {url: `/api/v1/intelbook/clients/${clientId}`, method: 'DELETE',
+      headers: {'Content-Type': 'application/json', },
+      data: clientDeleteBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getClientsDeleteClientMutationKey = () => ['clientsDeleteClient'] as const;
+
+export const getClientsDeleteClientMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof clientsDeleteClient>>, TError,ClientsDeleteClientMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof clientsDeleteClient>>, TError,ClientsDeleteClientMutationVariables, TContext> => {
+
+const mutationKey = getClientsDeleteClientMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof clientsDeleteClient>>, ClientsDeleteClientMutationVariables> = (props) => {
+          const {clientId,data} = props ?? {};
+
+          return  clientsDeleteClient(clientId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ClientsDeleteClientMutationResult = NonNullable<Awaited<ReturnType<typeof clientsDeleteClient>>>
+    export type ClientsDeleteClientMutationBody = BodyType<ClientDeleteBody>
+    export type ClientsDeleteClientMutationError = ErrorType<HTTPValidationError>
+    export type ClientsDeleteClientMutationVariables = {clientId: string;data: BodyType<ClientDeleteBody>}
+
+    /** @summary Delete Client */
+export const useClientsDeleteClient = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof clientsDeleteClient>>, TError,ClientsDeleteClientMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof clientsDeleteClient>>,
+        TError,
+        ClientsDeleteClientMutationVariables,
+        TContext
+      > => {
+      return useMutation(getClientsDeleteClientMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary Get Client
+ */
+export const clientsGetClient = (
+    clientId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeClientOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getClientsGetClientQueryKey = (clientId: string,) => {
+    return [
+    `/api/v1/intelbook/clients/${clientId}`
+    ] as const;
+    }
+
+
+export const getClientsGetClientQueryOptions = <TData = Awaited<ReturnType<typeof clientsGetClient>>, TError = ErrorType<HTTPValidationError>>(clientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof clientsGetClient>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getClientsGetClientQueryKey(clientId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof clientsGetClient>>> = ({ signal }) => clientsGetClient(clientId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: clientId !== null && clientId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof clientsGetClient>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ClientsGetClientQueryResult = NonNullable<Awaited<ReturnType<typeof clientsGetClient>>>
+export type ClientsGetClientQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary Get Client */
+export function useClientsGetClient<TData = Awaited<ReturnType<typeof clientsGetClient>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof clientsGetClient>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof clientsGetClient>>,
+          TError,
+          Awaited<ReturnType<typeof clientsGetClient>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Client */
+export function useClientsGetClient<TData = Awaited<ReturnType<typeof clientsGetClient>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof clientsGetClient>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof clientsGetClient>>,
+          TError,
+          Awaited<ReturnType<typeof clientsGetClient>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Client */
+export function useClientsGetClient<TData = Awaited<ReturnType<typeof clientsGetClient>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof clientsGetClient>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Client */
+export function useClientsGetClient<TData = Awaited<ReturnType<typeof clientsGetClient>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof clientsGetClient>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getClientsGetClientQueryOptions(clientId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Update Client
+ */
+export const clientsUpdateClient = (
+    clientId: string,
+    clientUpdateBody: BodyType<ClientUpdateBody>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeClientOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: clientUpdateBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getClientsUpdateClientMutationKey = () => ['clientsUpdateClient'] as const;
+
+export const getClientsUpdateClientMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof clientsUpdateClient>>, TError,ClientsUpdateClientMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof clientsUpdateClient>>, TError,ClientsUpdateClientMutationVariables, TContext> => {
+
+const mutationKey = getClientsUpdateClientMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof clientsUpdateClient>>, ClientsUpdateClientMutationVariables> = (props) => {
+          const {clientId,data} = props ?? {};
+
+          return  clientsUpdateClient(clientId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ClientsUpdateClientMutationResult = NonNullable<Awaited<ReturnType<typeof clientsUpdateClient>>>
+    export type ClientsUpdateClientMutationBody = BodyType<ClientUpdateBody>
+    export type ClientsUpdateClientMutationError = ErrorType<HTTPValidationError>
+    export type ClientsUpdateClientMutationVariables = {clientId: string;data: BodyType<ClientUpdateBody>}
+
+    /** @summary Update Client */
+export const useClientsUpdateClient = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof clientsUpdateClient>>, TError,ClientsUpdateClientMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof clientsUpdateClient>>,
+        TError,
+        ClientsUpdateClientMutationVariables,
+        TContext
+      > => {
+      return useMutation(getClientsUpdateClientMutationOptions(options), queryClient);
     }
 
 /**
