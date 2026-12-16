@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Lock } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
@@ -51,7 +52,9 @@ export function PasswordSetForm({
       <FormField
         id="password"
         label="New password"
+        placeholder="Choose a new password"
         type="password"
+        icon={Lock}
         autoComplete="new-password"
         hint={PASSWORD_HINT}
         error={errors.password?.message ?? fieldError ?? undefined}
@@ -60,12 +63,14 @@ export function PasswordSetForm({
       <FormField
         id="confirm"
         label="Repeat new password"
+        placeholder="Type it again"
         type="password"
+        icon={Lock}
         autoComplete="new-password"
         error={errors.confirm?.message}
         {...form.register("confirm")}
       />
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" size="lg" className="mt-1" disabled={pending}>
         {pending ? "Saving…" : submitLabel}
       </Button>
     </form>

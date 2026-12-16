@@ -45,7 +45,7 @@ test("an Admin signs in with a password and an MFA code", async ({ page }) => {
 test("a wrong password is refused without saying which part was wrong", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Email").fill(admin.email);
-  await page.getByLabel("Password").fill("not-the-password-at-all");
+  await page.getByLabel("Password", { exact: true }).fill("not-the-password-at-all");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(formError(page)).toHaveText("Email or password is incorrect.");
   await expect(page).toHaveURL(/\/login$/);
@@ -121,7 +121,7 @@ test("a deactivated user can no longer sign in", async ({ page }) => {
 
   await page.goto("/login");
   await page.getByLabel("Email").fill(analyst.email);
-  await page.getByLabel("Password").fill(analyst.password);
+  await page.getByLabel("Password", { exact: true }).fill(analyst.password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(formError(page)).toHaveText("Email or password is incorrect.");
 });

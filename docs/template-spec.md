@@ -2,7 +2,7 @@
 
 Generated from `packages/template-spec/spec/IB-T1.0.json` by `python -m app.cli template-docs`. Do not edit by hand.
 
-Spec checksum (SHA-256 of the canonical JSON): `bbf46abad74da9e7c2b47fb01c0b7568995af8cdb1c4ea0c776313c4dedec3ef`
+Spec checksum (SHA-256 of the canonical JSON): `58652fb9c593bfb74d795f006b8f15012f9ad606b3da8863279309d31c4e0de0`
 
 Maximum data rows per sheet: 20,000.
 
@@ -25,8 +25,8 @@ Percent columns are not formatted as percentages (Excel would turn a typed 0.5 i
 | 10 | PMS Summary | PMS statement-level totals for tie-out | `upsert_by_key` | account_code, as_of_date |
 | 11 | Cash Flows | Money in and out per account (optional, improves returns) | `upsert_by_key` | account_code, date, flow_type, amount, currency |
 | 12 | Products & Fees | Client investments in products and fee terms | `upsert_investment` | account_code, product, start_date |
-| 13 | Allocation Plan | Crest's plan for the client | `allocation_plan_version` | plan_name, plan_date |
-| 14 | Review Notes | Crest review points | `by_id` | id |
+| 13 | Allocation Plan | CREST's plan for the client | `allocation_plan_version` | plan_name, plan_date |
+| 14 | Review Notes | CREST review points | `by_id` | id |
 | 15 | Action Plan | Actions and status | `by_id` | id |
 | 16 | Data Requests | Items pending from the client | `by_id` | id |
 | 17 | Notes & Reconciliation | Internal working notes | `by_id` | id |
@@ -74,7 +74,7 @@ Percent columns are not formatted as percentages (Excel would turn a typed 0.5 i
 | Depository | `depository` |  | code | NSDL, CDSL |  | ib_accounts.depository |
 | Currency | `currency` | R | code | INR, USD, EUR, GBP, SGD, AED, HKD, JPY, CHF, AUD, CAD (or other) | INR, USD or another 3-letter ISO code Pattern `^[A-Z]{3}$`. | ib_accounts.currency |
 | Advised (Y/N) | `is_advised` | R | Y/N | Y, N |  | ib_accounts.is_advised |
-| Product | `product` |  | code | from IntelBook: Crest product list | Required when Account Type is PMS, or Offshore Fund linked to a Crest product | ib_accounts.product_id |
+| Product | `product` |  | code | from IntelBook: CREST product list | Required when Account Type is PMS, or Offshore Fund linked to a CREST product | ib_accounts.product_id |
 | Sleeve | `sleeve` |  | code | from IntelBook: Sleeve list (editable by Admin) |  | ib_accounts.sleeve |
 | Status | `status` | R | code | Active, Closed |  | ib_accounts.status |
 | Opened On | `opened_on` |  | date |  |  | ib_accounts.opened_on |
@@ -97,7 +97,7 @@ Percent columns are not formatted as percentages (Excel would turn a typed 0.5 i
 | Current Price (₹) | `price` |  | number |  | Unit: INR. | ib_holding_lines.price_native |
 | Current Value (₹) | `market_value` | R | number |  | Unit: INR. Unlisted may be 0 | ib_holding_lines.market_value_native, ib_holding_lines.market_value_inr |
 | Sector | `sector` |  | text |  | Stored on the instrument if it has none | ib_instruments.sector |
-| Crest View | `crest_view` |  | code | Buy, Accumulate, Hold, Reduce, Sell, Watch, Avoid |  | ib_client_views.view |
+| CREST View | `crest_view` |  | code | Buy, Accumulate, Hold, Reduce, Sell, Watch, Avoid |  | ib_client_views.view |
 | 1Y Return % (reported) | `return_1y_reported` |  | percent |  |  | ib_holding_lines.extra.return_1y_reported |
 | P/E (reported) | `pe_reported` |  | number |  |  | ib_holding_lines.extra.pe_reported |
 | Advised (Y/N) | `is_advised` |  | Y/N | Y, N | Blank: use the account's value | ib_holding_lines.is_advised |
@@ -211,7 +211,7 @@ Percent columns are not formatted as percentages (Excel would turn a typed 0.5 i
 |---|---|---|---|---|---|---|
 | Account Code | `account_code` | R | code | codes from the Accounts sheet |  | ib_pms_statement_summaries.account_id |
 | As-of Date | `as_of_date` | R | date |  | Not in the future (E-210) | ib_pms_statement_summaries.as_of_date |
-| Product | `product` | R | code | from IntelBook: Crest product list |  | ib_pms_statement_summaries.product_id |
+| Product | `product` | R | code | from IntelBook: CREST product list |  | ib_pms_statement_summaries.product_id |
 | Equity Cost (₹) | `equity_cost` |  | number |  | Unit: INR. | ib_pms_statement_summaries.equity_cost |
 | Equity Value (₹) | `equity_value` |  | number |  | Unit: INR. | ib_pms_statement_summaries.equity_value |
 | Cash Balance (₹) | `cash_balance` |  | number |  | Unit: INR. | ib_pms_statement_summaries.cash_balance |
@@ -240,7 +240,7 @@ Percent columns are not formatted as percentages (Excel would turn a typed 0.5 i
 | Column | Key | Required | Type | Allowed values | Rule | Maps to |
 |---|---|---|---|---|---|---|
 | Account Code | `account_code` | R | code | codes from the Accounts sheet |  | ib_client_investments.account_id |
-| Product | `product` | R | code | from IntelBook: Crest product list |  | ib_client_investments.product_id |
+| Product | `product` | R | code | from IntelBook: CREST product list |  | ib_client_investments.product_id |
 | Start Date | `start_date` | R | date |  |  | ib_client_investments.start_date |
 | End Date | `end_date` |  | date |  |  | ib_client_investments.end_date |
 | Committed Amount (₹) | `committed_amount` |  | number |  | Unit: INR. | ib_client_investments.committed_amount |
@@ -250,7 +250,7 @@ Percent columns are not formatted as percentages (Excel would turn a typed 0.5 i
 | Performance Fee % | `performance_fee_pct` |  | percent |  | Blank: product default | ib_fee_schedules.performance_fee_pct (client_investment, product_manager) |
 | Hurdle % | `hurdle_pct` |  | percent |  | Blank: product default | ib_fee_schedules.hurdle_pct (client_investment, product_manager) |
 | High-Water Mark (Y/N) | `high_water_mark` |  | Y/N | Y, N | Blank: product default | ib_fee_schedules.high_water_mark (client_investment, product_manager) |
-| Crest Fee % | `crest_fee_pct` |  | percent |  |  | ib_fee_schedules.management_fee_pct (crest_client, crest) |
+| CREST Fee % | `crest_fee_pct` |  | percent |  |  | ib_fee_schedules.management_fee_pct (crest_client, crest) |
 | Effective From | `effective_from` | R | date |  | Fee terms that differ from the current ones start a new fee row from this date | ib_fee_schedules.effective_from |
 | Notes | `notes` |  | text |  |  | ib_client_investments.notes |
 
@@ -333,7 +333,7 @@ Percent columns are not formatted as percentages (Excel would turn a typed 0.5 i
 | `risk_profiles` | fixed | Conservative → `conservative`, Moderate → `moderate`, Balanced → `balanced`, Growth → `growth`, Aggressive → `aggressive` |
 | `users` | IntelBook | Active IntelBook users (full name) |
 | `benchmarks` | IntelBook | Benchmark list |
-| `products` | IntelBook | Crest product list |
+| `products` | IntelBook | CREST product list |
 | `asset_classes` | fixed | Equity → `equity`, Unlisted Equity → `unlisted_equity`, Mutual Fund → `mutual_fund`, ETF → `etf`, REIT → `reit`, InvIT → `invit`, US Equity → `us_equity`, Offshore Fund → `offshore_fund`, AIF → `aif`, Bond → `bond`, FD → `fd`, NPS → `nps`, Cash → `cash`, Payable → `payable`, Structured → `structured`, Other → `other` |
 | `plan_targets` | combined | Products, then asset classes (`products` + `asset_classes`) |
 | `sleeves` | IntelBook | Sleeve list (editable by Admin); defaults: Core Equity, PMS, Mutual Funds, ETFs & Commodities, REITs & InvITs, Global, Debt & Cash, Alternatives, Unlisted |

@@ -9,7 +9,7 @@ Rules from the plan that this module keeps:
 - Header row 1, frozen; data from row 2. Blue header = required, white = optional, grey =
   system (locked). Headers and system sheets are protected without a password.
 - Dropdowns for coded fields; fixed lists live in the hidden `_lists` sheet.
-- Workbook author and last-modified-by are "Crest".
+- Workbook author and last-modified-by are "CREST".
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 from app.template.spec import Column, LoadedSpec, Sheet, TemplateSpec, ValueList
 
 Mode = Literal["blank", "current", "next"]
-AUTHOR = "Crest"
+AUTHOR = "CREST"
 # Excel limits a validation message title to 32 characters and its text to 255.
 ERROR_TITLE_MAX = 32
 ERROR_TEXT_MAX = 255
@@ -458,7 +458,7 @@ class _Writer:
             row += 1
 
         line(f"{spec.title} ({spec.version})", TITLE_FONT)
-        line("Prepared by Crest. For internal use; contains client data once filled in.")
+        line("Prepared by CREST. For internal use; contains client data once filled in.")
         row += 1
         line("How to use this file", SECTION_FONT)
         for text in (
@@ -565,13 +565,13 @@ class _Writer:
 APP_PROPERTIES = (
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
     '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties">'
-    "<Application>IntelBook</Application><Company>Crest</Company></Properties>"
+    "<Application>IntelBook</Application><Company>CREST</Company></Properties>"
 )
 
 
 def _with_app_properties(data: bytes) -> bytes:
     """Replace the library's application stamp in docProps/app.xml: the file's properties
-    name only Crest and IntelBook (PLAN.md §22.9)."""
+    name only CREST and IntelBook (PLAN.md §22.9)."""
     out = BytesIO()
     with (
         zipfile.ZipFile(BytesIO(data)) as source,

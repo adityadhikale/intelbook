@@ -32,7 +32,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parent.parent
 MAX_TEXT_BYTES = 5 * 1024 * 1024
-REQUIRED_AUTHOR = "Crest"
+REQUIRED_AUTHOR = "CREST"
 
 # OOXML parts whose text must be checked (properties, strings, sheets, document body).
 OOXML_TEXT_PARTS = re.compile(
@@ -134,7 +134,7 @@ class Scanner:
             match = pattern.search(core_xml)
             if match and match.group(1).strip() != REQUIRED_AUTHOR:
                 findings.append(
-                    Finding(source, 0, f"{label} is '{match.group(1).strip()}', expected Crest")
+                    Finding(source, 0, f"{label} is '{match.group(1).strip()}', expected CREST")
                 )
         return findings
 

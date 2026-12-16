@@ -2,7 +2,7 @@
   "name": "@intelbook/web",
   "version": "0.1.0",
   "private": true,
-  "author": "Crest",
+  "author": "CREST",
   "engines": {
     "node": ">=26 <27"
   },

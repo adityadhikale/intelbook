@@ -59,7 +59,7 @@ Use this for `IB_FIELD_ENCRYPTION_KEY`.
      `postgresql+asyncpg://ib_app.<ref>:<password>@<pooler-host>:5432/postgres?ssl=require`.
      Migrations use `ib_owner.<ref>` the same way.
 2. **Resend**
-   - Add Crest's sender domain and publish its SPF, DKIM and DMARC records (IT).
+   - Add CREST's sender domain and publish its SPF, DKIM and DMARC records (IT).
    - Create one API key per environment, with sending access only.
 3. **Render**
    - Create a Blueprint from this repository with the Blueprint path `infra/render.yaml`.

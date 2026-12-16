@@ -1,21 +1,34 @@
 import { crestFont } from "@/lib/fonts";
 import { cn } from "@/lib/utils";
 
+// Badge size and corner, badge letters, wordmark, gap. The corner stays about 28% of the side,
+// as in the logo artwork.
 const SIZES = {
-  // name, "by", CREST
-  sm: ["text-[22px]", "text-[11px]", "text-[13px]"],
-  lg: ["text-5xl", "text-[22px]", "text-[29px]"],
+  sm: ["size-8 rounded-[9px]", "text-[17px]", "text-[25px]", "gap-2.5"],
+  lg: ["size-12 rounded-[14px]", "text-[26px]", "text-[38px]", "gap-3.5"],
 } as const;
 
-/** The wordmark: "IntelBook" with "by CREST" under its right edge, all in Maharlika. */
+/**
+ * The IntelBook logo: the "IB" badge and the "IntelBook" wordmark, in Maharlika and the brand
+ * navy.
+ */
 export function BrandMark({ size = "sm" }: { size?: keyof typeof SIZES }) {
-  const [name, by, crest] = SIZES[size];
+  const [badge, letters, name, gap] = SIZES[size];
   return (
-    <span className={cn(crestFont.className, "inline-flex flex-col leading-none")}>
-      <span className={name}>IntelBook</span>{" "}
-      <span className="mt-1 flex items-baseline gap-1.5 self-end">
-        <span className={cn(by, "text-muted-foreground")}>by</span>{" "}
-        <span className={crest}>CREST</span>
+    <span className={cn(crestFont.className, "inline-flex items-center leading-none", gap)}>
+      <span
+        aria-hidden="true"
+        className={cn(
+          "grid shrink-0 place-items-center pt-[0.08em]",
+          badge,
+          letters,
+          "bg-brand text-brand-foreground",
+        )}
+      >
+        IB
+      </span>
+      <span className={cn(name, "tracking-[-0.01em] text-brand-ink")}>
+        IntelBook
       </span>
     </span>
   );

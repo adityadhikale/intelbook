@@ -112,10 +112,13 @@ function ChangePassword() {
         <form className="grid max-w-sm gap-4" noValidate onSubmit={submit}>
           <FormError message={apiError && !policy ? apiError.message : null} />
           <FormField id="current" label="Current password" type="password" autoComplete="current-password"
+            placeholder="Enter your current password"
             error={errors.current?.message} {...form.register("current")} />
           <FormField id="new-password" label="New password" type="password" autoComplete="new-password"
+            placeholder="Choose a new password"
             hint={PASSWORD_HINT} error={errors.password?.message ?? policy ?? undefined} {...form.register("password")} />
           <FormField id="confirm-password" label="Repeat new password" type="password" autoComplete="new-password"
+            placeholder="Type it again"
             error={errors.confirm?.message} {...form.register("confirm")} />
           <div>
             <Button type="submit" disabled={change.isPending}>

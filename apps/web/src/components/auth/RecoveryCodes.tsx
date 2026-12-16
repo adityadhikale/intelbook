@@ -54,7 +54,7 @@ export function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () =
         <input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} />
         I have saved my recovery codes
       </label>
-      <Button type="button" disabled={!saved} onClick={onDone}>
+      <Button type="button" size="lg" disabled={!saved} onClick={onDone}>
         Continue
       </Button>
     </div>

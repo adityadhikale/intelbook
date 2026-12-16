@@ -1,6 +1,6 @@
 # IntelBook
 
-Crest's internal portfolio data platform. The plan is in [docs/PLAN.md](docs/PLAN.md); decisions
+CREST's internal portfolio data platform. The plan is in [docs/PLAN.md](docs/PLAN.md); decisions
 taken since are in [docs/adr](docs/adr).
 
 ## Layout

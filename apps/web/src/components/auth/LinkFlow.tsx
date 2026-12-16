@@ -72,7 +72,7 @@ export function LinkFlow({ title, description, submit, pending, error }: LinkFlo
   if (done) {
     return (
       <AuthCard title="Password set" description="Sign in with your new password.">
-        <Button asChild className="w-full">
+        <Button asChild size="lg" className="w-full">
           <Link href="/login">Go to sign in</Link>
         </Button>
       </AuthCard>

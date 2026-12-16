@@ -81,13 +81,14 @@ export function MfaEnrollment({
       <FormField
         id="mfa-code"
         label="6-digit code"
+        placeholder="000000"
         inputMode="numeric"
         autoComplete="one-time-code"
         maxLength={6}
         value={code}
         onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
       />
-      <Button type="submit" disabled={confirm.isPending || code.length !== 6}>
+      <Button type="submit" size="lg" disabled={confirm.isPending || code.length !== 6}>
         {confirm.isPending ? "Checking…" : "Confirm"}
       </Button>
     </form>

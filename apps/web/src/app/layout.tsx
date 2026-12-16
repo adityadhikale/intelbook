@@ -17,8 +17,8 @@ const plexSans = IBM_Plex_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "IntelBook by Crest",
-  description: "Crest internal portfolio data platform",
+  title: "IntelBook by CREST",
+  description: "CREST internal portfolio data platform",
   robots: { index: false, follow: false },
 };
 

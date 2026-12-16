@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 10-Dec-2026
-- Author: Crest
+- Author: CREST
 
 ## Context
 

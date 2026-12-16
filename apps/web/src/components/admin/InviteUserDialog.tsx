@@ -80,8 +80,10 @@ export function InviteUserDialog({
         <form id="invite-form" className="grid gap-4" noValidate onSubmit={submit}>
           <FormError message={invite.isError ? toApiError(invite.error).message : null} />
           <FormField id="invite-name" label="Full name" autoComplete="off"
+            placeholder="Their full name"
             error={errors.fullName?.message} {...form.register("fullName")} />
           <FormField id="invite-email" label="Email" type="email" autoComplete="off"
+            placeholder="Their work email"
             error={errors.email?.message} {...form.register("email")} />
           <div className="grid gap-1.5">
             <Label htmlFor="invite-role">Role</Label>

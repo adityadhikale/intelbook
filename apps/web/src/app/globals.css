@@ -34,6 +34,10 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  /* The IntelBook navy, from the logo. */
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-ink: var(--brand-ink);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -48,6 +52,9 @@
 }
 
 :root {
+  --brand: oklch(0.235 0.055 265);
+  --brand-foreground: oklch(0.985 0.004 265);
+  --brand-ink: oklch(0.235 0.055 265); /* the wordmark on light surfaces */
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -83,6 +90,9 @@
 }
 
 .dark {
+  --brand: oklch(0.235 0.055 265);
+  --brand-foreground: oklch(0.985 0.004 265);
+  --brand-ink: oklch(0.96 0.01 265);
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
@@ -132,6 +142,18 @@
   td,
   th {
     font-variant-numeric: tabular-nums;
+  }
+  ::selection {
+    background-color: oklch(0.205 0 0 / 12%);
+  }
+  /* Edge draws its own reveal and clear buttons; FormField has its own toggle. */
+  input::-ms-reveal,
+  input::-ms-clear {
+    display: none;
+  }
+  input,
+  textarea {
+    caret-color: var(--primary);
   }
   /* Tailwind 4 leaves buttons with the arrow cursor: show the hand on anything clickable. */
   button:not(:disabled),

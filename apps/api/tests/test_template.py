@@ -88,7 +88,7 @@ EXPECTED_HEADERS: dict[str, list[str]] = {
         "Current Price (₹)",
         "Current Value (₹)",
         "Sector",
-        "Crest View",
+        "CREST View",
         "1Y Return % (reported)",
         "P/E (reported)",
         *HOLDINGS_END,
@@ -200,7 +200,7 @@ EXPECTED_HEADERS: dict[str, list[str]] = {
         "Performance Fee %",
         "Hurdle %",
         "High-Water Mark (Y/N)",
-        "Crest Fee %",
+        "CREST Fee %",
         "Effective From",
         "Notes",
     ],
@@ -375,7 +375,7 @@ def raw_spec() -> dict[str, Any]:
 def test_spec_sheets_follow_the_plan(loaded: LoadedSpec) -> None:
     spec = loaded.spec
     assert spec.version == "IB-T1.0"
-    assert spec.author == "Crest"
+    assert spec.author == "CREST"
     assert [s.name for s in spec.sheets] == SHEET_ORDER
     assert [s.index for s in spec.visible_sheets] == list(range(19))
     assert {s.name for s in spec.sheets if s.hidden} == {"_meta", "_lists"}
@@ -622,8 +622,8 @@ def test_workbook_sheets_order_and_visibility(workbook: Workbook) -> None:
 
 
 def test_workbook_properties_name_only_crest(blank: bytes, workbook: Workbook) -> None:
-    assert workbook.properties.creator == "Crest"
-    assert workbook.properties.lastModifiedBy == "Crest"
+    assert workbook.properties.creator == "CREST"
+    assert workbook.properties.lastModifiedBy == "CREST"
     with zipfile.ZipFile(BytesIO(blank)) as archive:
         app = archive.read("docProps/app.xml").decode()
         core = archive.read("docProps/core.xml").decode()
@@ -670,7 +670,7 @@ def test_table_sheet_layout(loaded: LoadedSpec, workbook: Workbook, sheet_name: 
         else:
             assert colour.endswith("FFFFFF")
         assert cell.protection.locked
-        assert cell.comment is not None and cell.comment.author == "Crest"
+        assert cell.comment is not None and cell.comment.author == "CREST"
     assert ws.max_row == 1  # blank: headers only
 
 
@@ -791,7 +791,7 @@ def test_client_sheet_and_client_code(loaded: LoadedSpec) -> None:
 
 def test_database_lists_can_be_filled(loaded: LoadedSpec) -> None:
     content = write_template(
-        loaded, TemplateRequest(lists={"products": ["Arga PMS", "Crest Global"]}, now=NOW)
+        loaded, TemplateRequest(lists={"products": ["Arga PMS", "CREST Global"]}, now=NOW)
     )
     wb = load_workbook(BytesIO(content))
     assert _validation_for(wb["Accounts"], "J")[0].type == "list"

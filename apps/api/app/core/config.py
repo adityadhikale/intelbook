@@ -106,7 +106,7 @@ class Settings(BaseSettings):
             if self.email_sender == "console":
                 raise ValueError("The console email sender is for development only")
             if self.email_from.rstrip(">").endswith("@localhost"):
-                raise ValueError("IB_EMAIL_FROM must be a Crest sender address in staging and prod")
+                raise ValueError("IB_EMAIL_FROM must be a CREST sender address in staging and prod")
             if not self.proxy_secret:
                 raise ValueError("IB_PROXY_SECRET must be set in staging and prod")
         return self

@@ -3,7 +3,7 @@
   "entries": [
     {
       "path": "docs/PLAN.md",
-      "line_sha256": "a349c08cabdad7a5d055e9c8e6c5083f8fd87b82386ac9a736fa1bebbb2c0cfa",
+      "line_sha256": "a081d2fbaa84dccc23e17afec1f2291bd1d3319012df3c9af89b411060ff34e3",
       "reason": "PLAN.md line 50: statement of the no-attribution rule"
     },
     {
@@ -13,7 +13,7 @@
     },
     {
       "path": "docs/PLAN.md",
-      "line_sha256": "c4123bfaceeabc2c960c6f3a852d958189ef79370bbccb6c4ac510831de27b81",
+      "line_sha256": "cfd70b8864d7d23f8cf80b41bf45cd2cbf084ecb2453319ad90a74feef47c182",
       "reason": "PLAN.md line 412: statement of the no-attribution rule"
     },
     {

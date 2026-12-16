@@ -751,7 +751,7 @@ async def _send_invite(svc: AuthServices, user: User, token: str) -> None:
         "You are invited to IntelBook",
         f"Hello {user.full_name},\n\nYou have been invited to IntelBook as {user.role}.\n"
         f"Set your password here (the link works once and expires in 72 hours):\n\n{link}\n\n"
-        "If you were not expecting this, ignore this email.\n\nCrest",
+        "If you were not expecting this, ignore this email.\n\nCREST",
     )
 
 
@@ -992,7 +992,7 @@ async def _send_reset(svc: AuthServices, user: User, token: str) -> None:
         "Reset your IntelBook password",
         f"Hello {user.full_name},\n\nAn Admin has sent you a password reset link. "
         f"It works once and expires in 1 hour:\n\n{link}\n\n{extra}"
-        "If you did not ask for this, tell your Admin.\n\nCrest",
+        "If you did not ask for this, tell your Admin.\n\nCREST",
     )
 
 

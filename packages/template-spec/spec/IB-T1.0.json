@@ -1,7 +1,7 @@
 {
   "version": "IB-T1.0",
   "title": "IntelBook Excel Template",
-  "author": "Crest",
+  "author": "CREST",
   "max_data_rows": 20000,
   "lists": {
     "client_types": {
@@ -48,7 +48,7 @@
     "products": {
       "source": "database",
       "strict": false,
-      "description": "Crest product list"
+      "description": "CREST product list"
     },
     "asset_classes": {
       "source": "enum",
@@ -468,7 +468,7 @@
         { "header": "Depository", "key": "depository", "type": "code", "list": "depositories", "maps_to": "ib_accounts.depository" },
         { "header": "Currency", "key": "currency", "type": "code", "required": true, "list": "currencies", "pattern": "^[A-Z]{3}$", "rule": "INR, USD or another 3-letter ISO code", "maps_to": "ib_accounts.currency" },
         { "header": "Advised (Y/N)", "key": "is_advised", "type": "yn", "required": true, "list": "yes_no", "maps_to": "ib_accounts.is_advised" },
-        { "header": "Product", "key": "product", "type": "code", "list": "products", "rule": "Required when Account Type is PMS, or Offshore Fund linked to a Crest product", "maps_to": "ib_accounts.product_id" },
+        { "header": "Product", "key": "product", "type": "code", "list": "products", "rule": "Required when Account Type is PMS, or Offshore Fund linked to a CREST product", "maps_to": "ib_accounts.product_id" },
         { "header": "Sleeve", "key": "sleeve", "type": "code", "list": "sleeves", "maps_to": "ib_accounts.sleeve" },
         { "header": "Status", "key": "status", "type": "code", "required": true, "list": "account_statuses", "maps_to": "ib_accounts.status" },
         { "header": "Opened On", "key": "opened_on", "type": "date", "maps_to": "ib_accounts.opened_on" },
@@ -495,7 +495,7 @@
         { "header": "Current Price (₹)", "key": "price", "type": "num", "unit": "INR", "maps_to": "ib_holding_lines.price_native" },
         { "header": "Current Value (₹)", "key": "market_value", "type": "num", "required": true, "min": 0, "unit": "INR", "rule": "Unlisted may be 0", "maps_to": "ib_holding_lines.market_value_native, ib_holding_lines.market_value_inr" },
         { "header": "Sector", "key": "sector", "type": "text", "rule": "Stored on the instrument if it has none", "maps_to": "ib_instruments.sector" },
-        { "header": "Crest View", "key": "crest_view", "type": "code", "list": "views", "maps_to": "ib_client_views.view" },
+        { "header": "CREST View", "key": "crest_view", "type": "code", "list": "views", "maps_to": "ib_client_views.view" },
         { "header": "1Y Return % (reported)", "key": "return_1y_reported", "type": "pct", "maps_to": "ib_holding_lines.extra.return_1y_reported" },
         { "header": "P/E (reported)", "key": "pe_reported", "type": "num", "maps_to": "ib_holding_lines.extra.pe_reported" },
         { "header": "Advised (Y/N)", "key": "is_advised", "type": "yn", "list": "yes_no", "rule": "Blank: use the account's value", "maps_to": "ib_holding_lines.is_advised" },
@@ -683,7 +683,7 @@
         { "header": "Performance Fee %", "key": "performance_fee_pct", "type": "pct", "rule": "Blank: product default", "maps_to": "ib_fee_schedules.performance_fee_pct (client_investment, product_manager)" },
         { "header": "Hurdle %", "key": "hurdle_pct", "type": "pct", "rule": "Blank: product default", "maps_to": "ib_fee_schedules.hurdle_pct (client_investment, product_manager)" },
         { "header": "High-Water Mark (Y/N)", "key": "high_water_mark", "type": "yn", "list": "yes_no", "rule": "Blank: product default", "maps_to": "ib_fee_schedules.high_water_mark (client_investment, product_manager)" },
-        { "header": "Crest Fee %", "key": "crest_fee_pct", "type": "pct", "maps_to": "ib_fee_schedules.management_fee_pct (crest_client, crest)" },
+        { "header": "CREST Fee %", "key": "crest_fee_pct", "type": "pct", "maps_to": "ib_fee_schedules.management_fee_pct (crest_client, crest)" },
         { "header": "Effective From", "key": "effective_from", "type": "date", "required": true, "rule": "Fee terms that differ from the current ones start a new fee row from this date", "maps_to": "ib_fee_schedules.effective_from" },
         { "header": "Notes", "key": "notes", "type": "text", "maps_to": "ib_client_investments.notes" }
       ]
@@ -692,7 +692,7 @@
       "index": 13,
       "name": "Allocation Plan",
       "role": "table",
-      "purpose": "Crest's plan for the client",
+      "purpose": "CREST's plan for the client",
       "apply": "allocation_plan_version",
       "key": ["plan_name", "plan_date"],
       "columns": [
@@ -715,7 +715,7 @@
       "index": 14,
       "name": "Review Notes",
       "role": "table",
-      "purpose": "Crest review points",
+      "purpose": "CREST review points",
       "apply": "by_id",
       "key": ["id"],
       "columns": [

@@ -231,7 +231,7 @@ class MetaField(_Strict):
 class TemplateSpec(_Strict):
     version: str = Field(pattern=VERSION_PATTERN.pattern)
     title: str
-    author: Literal["Crest"]
+    author: Literal["CREST"]
     max_data_rows: int = Field(gt=0, le=1_000_000)
     lists: dict[str, ValueList]
     sheet_asset_classes: dict[str, list[str]]

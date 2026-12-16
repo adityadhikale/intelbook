@@ -2,7 +2,7 @@
 name = "intelbook-api"
 version = "0.1.0"
 description = "IntelBook backend API"
-authors = [{ name = "Crest" }]
+authors = [{ name = "CREST" }]
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "alembic>=1.20.1",

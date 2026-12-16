@@ -3,6 +3,7 @@
 // Sign-in (PLAN.md M1, screen 1): email and password, then the MFA code when the account
 // has MFA. No sign-up and no forgot-password link: Admins send reset links.
 import { zodResolver } from "@hookform/resolvers/zod";
+import { ArrowRight, KeyRound, Lock, Mail } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -80,7 +81,7 @@ function PasswordStep({
   );
 
   return (
-    <AuthCard title="Sign in" description="Use the email your IntelBook invitation was sent to.">
+    <AuthCard title="Sign in to your account" description="Use the email your IntelBook invitation was sent to.">
       <form className="grid gap-4" noValidate onSubmit={submit}>
         {expired && !signIn.isError ? (
           <p role="status" className="rounded-md border bg-muted px-3 py-2 text-sm">
@@ -91,7 +92,9 @@ function PasswordStep({
         <FormField
           id="email"
           label="Email"
+          placeholder="Enter your work email"
           type="email"
+          icon={Mail}
           autoComplete="username"
           autoFocus
           error={errors.email?.message}
@@ -100,15 +103,22 @@ function PasswordStep({
         <FormField
           id="password"
           label="Password"
+          placeholder="Enter your password"
           type="password"
+          icon={Lock}
           autoComplete="current-password"
           error={errors.password?.message}
           {...form.register("password")}
         />
-        <Button type="submit" disabled={signIn.isPending}>
-          {signIn.isPending ? "Signing in…" : "Sign in"}
+        <Button type="submit" size="lg" className="mt-1" disabled={signIn.isPending}>
+          {signIn.isPending ? "Signing in…" : (
+            <>
+              Sign in
+              <ArrowRight aria-hidden="true" />
+            </>
+          )}
         </Button>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-center text-sm text-muted-foreground">
           Forgotten your password? Ask an IntelBook Admin to send you a reset link.
         </p>
       </form>
@@ -153,7 +163,7 @@ function MfaStep({
       <form className="grid gap-4" noValidate onSubmit={submit}>
         <FormError message={error?.message} />
         {ticketExpired ? (
-          <Button type="button" variant="outline" onClick={onRestart}>
+          <Button type="button" variant="outline" size="lg" onClick={onRestart}>
             Start again
           </Button>
         ) : (
@@ -161,6 +171,8 @@ function MfaStep({
             <FormField
               id="code"
               label={useRecovery ? "Recovery code" : "6-digit code"}
+              placeholder={useRecovery ? "xxxxx-xxxxx" : "000000"}
+              icon={KeyRound}
               inputMode={useRecovery ? "text" : "numeric"}
               autoComplete="one-time-code"
               autoFocus
@@ -170,7 +182,7 @@ function MfaStep({
                 setCode(useRecovery ? e.target.value : e.target.value.replace(/\D/g, ""))
               }
             />
-            <Button type="submit" disabled={verify.isPending || !valid}>
+            <Button type="submit" size="lg" disabled={verify.isPending || !valid}>
               {verify.isPending ? "Checking…" : "Continue"}
             </Button>
             <Button
