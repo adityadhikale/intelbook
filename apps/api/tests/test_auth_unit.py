@@ -250,6 +250,9 @@ def test_prod_settings_require_real_auth_keys(tmp_path: Path) -> None:
     with pytest.raises(ValidationError, match="IB_FIELD_ENCRYPTION_KEY"):
         make_settings(tmp_path, **values)
     values["field_encryption_key"] = _key()
+    with pytest.raises(ValidationError, match="IB_PAN_HASH_KEY"):
+        make_settings(tmp_path, **values)
+    values["pan_hash_key"] = _key()
     with pytest.raises(ValidationError, match="IB_COOKIE_SECURE"):
         make_settings(tmp_path, **values, cookie_secure=False)
     with pytest.raises(ValidationError, match="console email"):

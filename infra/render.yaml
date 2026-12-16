@@ -50,6 +50,8 @@ services:
         sync: false
       - key: IB_FIELD_ENCRYPTION_KEY
         sync: false
+      - key: IB_PAN_HASH_KEY
+        sync: false
       - key: IB_SIGNED_URL_SECRET
         sync: false
       - key: IB_PROXY_SECRET
@@ -97,6 +99,8 @@ services:
       - key: IB_JWT_SECRET
         sync: false
       - key: IB_FIELD_ENCRYPTION_KEY
+        sync: false
+      - key: IB_PAN_HASH_KEY
         sync: false
       - key: IB_SIGNED_URL_SECRET
         sync: false

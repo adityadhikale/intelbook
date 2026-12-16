@@ -17,6 +17,7 @@ from app.core.logging import configure_logging
 from app.core.middleware import ProxySecretMiddleware, RequestContextMiddleware
 from app.core.ratelimit import RateLimiter
 from app.core.security.crypto import FieldCipher
+from app.core.security.pan import PanGuard
 from app.core.security.tokens import TokenService
 from app.db.guards import check_delete_guard
 from app.db.session import create_engine, session_factory
@@ -66,17 +67,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.session_factory = None
     app.state.email_sender = _email_sender(settings)
     app.state.file_store = LocalFileStore(settings.local_file_root, settings.signed_url_secret)
+    cipher = FieldCipher(
+        settings.field_encryption_key, settings.field_key_version, settings.field_old_keys
+    )
     app.state.auth = AuthServices(
         tokens=TokenService(settings.jwt_secret, settings.jwt_kid, settings.jwt_old_secrets),
-        cipher=FieldCipher(
-            settings.field_encryption_key, settings.field_key_version, settings.field_old_keys
-        ),
+        cipher=cipher,
         email=app.state.email_sender,
         web_origin=settings.web_origin,
     )
+    app.state.pan = PanGuard(cipher, settings.pan_hash_key)
     # PLAN.md §22.8: login 10/min per IP and per email; one-time links and MFA codes likewise.
     app.state.rate_limits = {
         "login": RateLimiter(limit=10, window_seconds=60),
+        # Holder saves that carry a PAN, per user (app/api/endpoints/holders.py).
+        "pan": RateLimiter(limit=30, window_seconds=600),
         "token": RateLimiter(limit=10, window_seconds=60),
     }
 

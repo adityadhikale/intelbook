@@ -14,6 +14,8 @@ Environment = Literal["dev", "test", "staging", "prod"]
 API_ROOT = Path(__file__).resolve().parents[2]
 # base64 of "dev-only-field-key-change-me-000": a fixed development key, refused in prod.
 DEV_FIELD_KEY = "ZGV2LW9ubHktZmllbGQta2V5LWNoYW5nZS1tZS0wMDA="
+# base64 of "dev-only-pan-hash-key-change-me-": the development PAN hash key, refused in prod.
+DEV_PAN_HASH_KEY = "ZGV2LW9ubHktcGFuLWhhc2gta2V5LWNoYW5nZS1tZS0="
 
 
 class Settings(BaseSettings):
@@ -72,6 +74,9 @@ class Settings(BaseSettings):
     field_encryption_key: str = DEV_FIELD_KEY
     field_key_version: int = 1
     field_old_keys: dict[int, str] = Field(default_factory=dict)
+    # HMAC-SHA256 key for pan_hash (§22.4), kept apart from the encryption key: base64 of 32
+    # bytes. It finds the same PAN twice without decrypting; changing it means re-hashing.
+    pan_hash_key: str = DEV_PAN_HASH_KEY
     # The refresh cookie is Secure everywhere; browsers accept Secure cookies on localhost.
     cookie_secure: bool = True
 
@@ -101,6 +106,10 @@ class Settings(BaseSettings):
                 raise ValueError("IB_JWT_SECRET must be set (32+ characters) in staging and prod")
             if self.field_encryption_key == DEV_FIELD_KEY:
                 raise ValueError("IB_FIELD_ENCRYPTION_KEY must be set in staging and prod")
+            if self.pan_hash_key == DEV_PAN_HASH_KEY:
+                raise ValueError("IB_PAN_HASH_KEY must be set in staging and prod")
+            if self.pan_hash_key == self.field_encryption_key:
+                raise ValueError("IB_PAN_HASH_KEY must differ from IB_FIELD_ENCRYPTION_KEY")
             if not self.cookie_secure:
                 raise ValueError("IB_COOKIE_SECURE must stay on in staging and prod")
             if self.email_sender == "console":

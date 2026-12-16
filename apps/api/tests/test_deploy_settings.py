@@ -34,6 +34,7 @@ def _prod_values() -> dict[str, Any]:
         "signed_url_secret": "x" * 40,
         "jwt_secret": "j" * 40,
         "field_encryption_key": base64.b64encode(os.urandom(32)).decode(),
+        "pan_hash_key": base64.b64encode(os.urandom(32)).decode(),
         "email_sender": "resend",
         "resend_api_key": "re_test_key",
         "email_from": "IntelBook <no-reply@intelbook.crest.test>",

@@ -124,6 +124,7 @@ def test_prod_settings_refuse_development_defaults(tmp_path: Path) -> None:
     keys = {
         "jwt_secret": "j" * 40,
         "field_encryption_key": "a2V5LWZvci10ZXN0cy1vbmx5LTAwMDAwMDAwMDAwMDA=",
+        "pan_hash_key": "cGFuLWhhc2gta2V5LWZvci10ZXN0cy1vbmx5LTAwMDA=",
     }
     with pytest.raises(ValidationError, match="console email"):
         make_settings(tmp_path, environment="staging", signed_url_secret="x" * 40, **db, **keys)

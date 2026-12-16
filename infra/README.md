@@ -36,11 +36,12 @@ Use this for `IB_JWT_SECRET`, `IB_SIGNED_URL_SECRET` and `IB_PROXY_SECRET`.
 ```powershell
 uv run python -c "import base64, os; print(base64.b64encode(os.urandom(32)).decode())"
 ```
-Use this for `IB_FIELD_ENCRYPTION_KEY`.
+Use this for `IB_FIELD_ENCRYPTION_KEY` and, as a second, different value, `IB_PAN_HASH_KEY`.
 
 - Use different values for staging and prod.
-- Keep an offline sealed copy of each environment's `IB_FIELD_ENCRYPTION_KEY`, held by two
-  Admins. Without it, MFA secrets and PANs cannot be read.
+- Keep an offline sealed copy of each environment's `IB_FIELD_ENCRYPTION_KEY` and
+  `IB_PAN_HASH_KEY`, held by two Admins. Without the first, MFA secrets and PANs cannot be
+  read; without the second, IntelBook can no longer spot the same PAN entered twice.
 - The same JWT and field keys must move to Azure in Stage 2 (§21.5).
 
 ## Order of first setup (per environment: staging first, then prod)

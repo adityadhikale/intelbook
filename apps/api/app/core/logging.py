@@ -45,8 +45,8 @@ TEXT_RULES: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+"), REDACTED),
     # Passwords inside connection strings: scheme://user:password@host
     (re.compile(r"(?i)(\b[a-z][a-z0-9+.-]*://[^:/\s@]+:)[^@\s/]+@"), rf"\1{REDACTED}@"),
-    # Indian PAN (AAAAA9999A) in any letter case; the 4th letter is the holder type.
-    (re.compile(r"(?i)\b[A-Z]{3}[ABCFGHJLPT][A-Z][0-9]{4}[A-Z]\b"), REDACTED),
+    # Indian PAN (AAAAA9999A) in any letter case, whatever its 4th (holder type) letter.
+    (re.compile(r"(?i)\b[A-Z]{5}[0-9]{4}[A-Z]\b"), REDACTED),
     # Secrets in query strings, e.g. signed URLs.
     (
         re.compile(r"(?i)([?&](?:sig|signature|token|key|sv|se|sp|expires)=)[^&\s\"']+"),

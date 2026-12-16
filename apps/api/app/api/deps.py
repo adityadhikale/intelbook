@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import AppError
 from app.core.logging import request_id_var
 from app.core.roles import ROLE_RANK, Role, role_allows
+from app.core.security.pan import PanGuard
 from app.db.session import get_db
 from app.services.auth import AuthContext, AuthServices, RequestInfo, authenticate
 from app.services.email import EmailSender
@@ -114,6 +115,11 @@ def request_info(request: Request) -> RequestInfo:
 def get_email_sender(request: Request) -> EmailSender:
     sender: EmailSender = request.app.state.email_sender
     return sender
+
+
+def get_pan_guard(request: Request) -> PanGuard:
+    guard: PanGuard = request.app.state.pan
+    return guard
 
 
 def get_file_store(request: Request) -> FileStore:

@@ -130,6 +130,7 @@ def main(argv: list[str] | None = None) -> int:
     app.state.rate_limits = {
         "login": RateLimiter(limit=1000, window_seconds=60),
         "token": RateLimiter(limit=1000, window_seconds=60),
+        "pan": RateLimiter(limit=1000, window_seconds=600),
     }
     uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
     return 0

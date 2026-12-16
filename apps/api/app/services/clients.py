@@ -411,13 +411,13 @@ async def create_client(
     return await get_client(db, client.id)
 
 
-def parse_if_match(value: str | None) -> int | None:
-    """If-Match carries the client's data_version, bare or as an ETag ("3", W/"3")."""
+def parse_if_match(value: str | None, record: str = "client") -> int | None:
+    """If-Match carries the record's data_version, bare or as an ETag ("3", W/"3")."""
     if value is None or not value.strip():
         return None
     raw = value.strip().removeprefix("W/").strip('"')
     if not re.fullmatch(r"[0-9]{1,9}", raw):
-        raise AppError(400, "If-Match must be the client's data version.", [{"code": "INVALID"}])
+        raise AppError(400, f"If-Match must be the {record}'s data version.", [{"code": "INVALID"}])
     return int(raw)
 
 

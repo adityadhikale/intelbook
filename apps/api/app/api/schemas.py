@@ -153,3 +153,26 @@ class ClientOut(OutModel):
     data_version: int
     created_at: datetime
     updated_at: datetime | None
+
+
+class HolderOut(OutModel):
+    id: str
+    client_id: str
+    client_code: str
+    holder_code: str
+    name: str
+    holder_type: str
+    relation: str | None
+    # "XXXXXX234F": the full PAN only comes from the Admin reveal (PLAN.md §22.4).
+    pan_masked: str | None
+    date_of_birth: date | None
+    tax_status: str | None
+    kyc_status: str | None
+    notes: str | None
+    data_version: int
+    created_at: datetime
+    updated_at: datetime | None
+
+
+class PanOut(OutModel):
+    pan: str

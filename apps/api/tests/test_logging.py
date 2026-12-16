@@ -109,6 +109,8 @@ def test_passwords_in_connection_strings_are_redacted() -> None:
 
 
 def test_pan_rule_skips_words_that_cannot_be_pans() -> None:
-    assert redact_text("file sales2024q.xlsx") == "file sales2024q.xlsx"
-    assert redact_text("req abcde1234f done") == "req abcde1234f done"
+    assert redact_text("file sales2024.xlsx") == "file sales2024.xlsx"
+    # PAN-shaped words are hidden even when they are not PANs: safer than missing one.
+    assert redact_text("file sales2024q.xlsx") == f"file {REDACTED}.xlsx"
+    assert redact_text("req abcde1234f done") == f"req {REDACTED} done"  # any 4th letter
     assert redact_text("pan abcpe1234f") == f"pan {REDACTED}"
