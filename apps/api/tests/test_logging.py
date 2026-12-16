@@ -29,7 +29,7 @@ def test_text_redaction(raw: str, secret: str) -> None:
 
 
 def test_plain_text_is_unchanged() -> None:
-    text = "Upload processed for CR-0012: 47 holdings changed"
+    text = "Upload processed for CCL-000012: 47 holdings changed"
     assert redact_text(text) == text
 
 

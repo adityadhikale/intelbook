@@ -2,7 +2,7 @@
 
 Generated from `packages/template-spec/spec/IB-T1.0.json` by `python -m app.cli template-docs`. Do not edit by hand.
 
-Spec checksum (SHA-256 of the canonical JSON): `58652fb9c593bfb74d795f006b8f15012f9ad606b3da8863279309d31c4e0de0`
+Spec checksum (SHA-256 of the canonical JSON): `2cc11255829a5400a855adfedf10e0f54e38890f503e6e7370bc569d3521f697`
 
 Maximum data rows per sheet: 20,000.
 
@@ -38,7 +38,7 @@ Percent columns are not formatted as percentages (Excel would turn a typed 0.5 i
 
 | Column | Key | Required | Type | Allowed values | Rule | Maps to |
 |---|---|---|---|---|---|---|
-| Client ID | `client_code` | R | code |  | CR-0000 format; must match the file's Client ID for pre-filled files Pattern `^CR-[0-9]{4}$`. | ib_clients.client_code |
+| Client ID | `client_code` | R | code |  | CCL-000000 format; must match the file's Client ID for pre-filled files Pattern `^CCL-[0-9]{6}$`. | ib_clients.client_code |
 | Client Name | `name` | R | text |  | Up to 200 characters | ib_clients.name |
 | Client Type | `client_type` | R | code | Family, Individual, Corporate, Trust |  | ib_clients.client_type |
 | Relationship Manager | `relationship_manager` |  | code | from IntelBook: Active IntelBook users (full name) | Active IntelBook user | ib_clients.relationship_manager_id |

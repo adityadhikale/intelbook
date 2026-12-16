@@ -449,8 +449,8 @@ def test_key_code_patterns(loaded: LoadedSpec) -> None:
     def pattern(sheet: str, key: str) -> re.Pattern[str]:
         return re.compile(loaded.spec.sheet(sheet).column(key).pattern or "")
 
-    assert pattern("Client", "client_code").fullmatch("CR-0012")
-    assert not pattern("Client", "client_code").fullmatch("CR-12")
+    assert pattern("Client", "client_code").fullmatch("CCL-000012")
+    assert not pattern("Client", "client_code").fullmatch("CCL-0012")
     assert pattern("Holders", "holder_code").fullmatch("RRHUF")
     assert not pattern("Holders", "holder_code").fullmatch("rishi")
     assert not pattern("Holders", "holder_code").fullmatch("A" * 13)
@@ -779,14 +779,14 @@ def test_each_file_has_its_own_nonce(loaded: LoadedSpec) -> None:
 
 
 def test_client_sheet_and_client_code(loaded: LoadedSpec) -> None:
-    content = write_template(loaded, TemplateRequest(client_code="CR-0012", now=NOW))
+    content = write_template(loaded, TemplateRequest(client_code="CCL-000012", now=NOW))
     wb = load_workbook(BytesIO(content))
     ws = wb["Client"]
     assert [ws.cell(row=r, column=1).value for r in range(2, 11)] == EXPECTED_HEADERS["Client"]
-    assert ws["B2"].value == "CR-0012"
+    assert ws["B2"].value == "CCL-000012"
     assert not ws["B3"].protection.locked
     assert ws["A3"].protection.locked
-    assert wb["_meta"]["B3"].value == "CR-0012"
+    assert wb["_meta"]["B3"].value == "CCL-000012"
 
 
 def test_database_lists_can_be_filled(loaded: LoadedSpec) -> None:
@@ -805,7 +805,7 @@ def test_database_lists_can_be_filled(loaded: LoadedSpec) -> None:
 
 
 def test_requests_that_are_refused(loaded: LoadedSpec) -> None:
-    with pytest.raises(ValueError, match="CR-0001"):
+    with pytest.raises(ValueError, match="CCL-000001"):
         write_template(loaded, TemplateRequest(client_code="12"))
     with pytest.raises(NotImplementedError):
         write_template(loaded, TemplateRequest(mode="current"))
@@ -841,17 +841,17 @@ def test_text_is_never_a_formula(tmp_path: Path) -> None:
 
 
 def test_filename() -> None:
-    assert template_filename("CR-0012", "blank", date(2026, 3, 31)) == (
-        "IntelBook_CR-0012_2026-03-31_blank.xlsx"
+    assert template_filename("CCL-000012", "blank", date(2026, 3, 31)) == (
+        "IntelBook_CCL-000012_2026-03-31_blank.xlsx"
     )
     assert template_filename(None, "blank", date(2026, 3, 31)) == "IntelBook_2026-03-31_blank.xlsx"
 
 
 def test_cli_writes_a_blank_template(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    assert cli.main(["template-blank", "--out", str(tmp_path), "--client-code", "CR-0001"]) == 0
-    files = list(tmp_path.glob("IntelBook_CR-0001_*_blank.xlsx"))
+    assert cli.main(["template-blank", "--out", str(tmp_path), "--client-code", "CCL-000001"]) == 0
+    files = list(tmp_path.glob("IntelBook_CCL-000001_*_blank.xlsx"))
     assert len(files) == 1
-    assert load_workbook(files[0])["Client"]["B2"].value == "CR-0001"
+    assert load_workbook(files[0])["Client"]["B2"].value == "CCL-000001"
     assert "Blank IB-T1.0 template written" in capsys.readouterr().out
 
 
@@ -866,6 +866,6 @@ def test_cli_creates_the_output_folder(tmp_path: Path) -> None:
 
 def test_cli_reports_bad_input(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
     assert cli.main(["template-blank", "--out", str(tmp_path), "--client-code", "12"]) == 2
-    assert "CR-0001" in capsys.readouterr().err
+    assert "CCL-000001" in capsys.readouterr().err
     assert cli.main(["template-blank", "--out", str(tmp_path), "--version", "foo"]) == 2
     assert "not a template version" in capsys.readouterr().err

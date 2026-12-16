@@ -422,7 +422,7 @@
       "purpose": "Client master (one record, field in column A, value in column B)",
       "apply": "upsert_client",
       "columns": [
-        { "header": "Client ID", "key": "client_code", "type": "code", "required": true, "pattern": "^CR-[0-9]{4}$", "rule": "CR-0000 format; must match the file's Client ID for pre-filled files", "maps_to": "ib_clients.client_code" },
+        { "header": "Client ID", "key": "client_code", "type": "code", "required": true, "pattern": "^CCL-[0-9]{6}$", "rule": "CCL-000000 format; must match the file's Client ID for pre-filled files", "maps_to": "ib_clients.client_code" },
         { "header": "Client Name", "key": "name", "type": "text", "required": true, "max_length": 200, "rule": "Up to 200 characters", "maps_to": "ib_clients.name" },
         { "header": "Client Type", "key": "client_type", "type": "code", "required": true, "list": "client_types", "maps_to": "ib_clients.client_type" },
         { "header": "Relationship Manager", "key": "relationship_manager", "type": "code", "list": "users", "rule": "Active IntelBook user", "maps_to": "ib_clients.relationship_manager_id" },

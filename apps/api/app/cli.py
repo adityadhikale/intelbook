@@ -224,7 +224,7 @@ def main(argv: list[str] | None = None) -> int:
     admin.add_argument("--name", required=True)
     blank = sub.add_parser("template-blank", help="Write a blank Excel template")
     blank.add_argument("--out", required=True, help="Output .xlsx file, or a folder")
-    blank.add_argument("--client-code", default=None, help="Client ID to pre-fill, e.g. CR-0001")
+    blank.add_argument("--client-code", default=None, help="Client ID to pre-fill, e.g. CCL-000001")
     blank.add_argument("--version", default="IB-T1.0", help="Template version")
     docs = sub.add_parser("template-docs", help="Write the template spec as Markdown")
     docs.add_argument("--out", required=True, help="Output .md file")

@@ -110,7 +110,7 @@ def write_template(loaded: LoadedSpec, request: TemplateRequest) -> bytes:
     if request.client_code is not None and not re.fullmatch(
         client_pattern or ".+", request.client_code
     ):
-        raise ValueError("client_code must look like CR-0001")
+        raise ValueError("client_code must look like CCL-000001")
     unknown = set(request.lists) - {
         name for name, vl in loaded.spec.lists.items() if vl.source == "database"
     }
