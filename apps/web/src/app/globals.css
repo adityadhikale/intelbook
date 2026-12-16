@@ -52,6 +52,8 @@
 }
 
 :root {
+  /* IBM Plex Sans (src/lib/fonts.ts): Latin, then Latin Extended, then its fallback. */
+  --font-sans: var(--font-plex-latin), var(--font-plex-ext);
   --brand: oklch(0.235 0.055 265);
   --brand-foreground: oklch(0.985 0.004 265);
   --brand-ink: oklch(0.235 0.055 265); /* the wordmark on light surfaces */
