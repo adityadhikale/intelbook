@@ -17,7 +17,8 @@ test("an Admin creates a client in two business lines and finds it again", async
   await mainNav(page).getByRole("link", { name: "Clients" }).click();
   await expect(page.getByRole("heading", { name: "Clients" })).toBeVisible();
 
-  await page.getByRole("button", { name: "New client" }).click();
+  // An empty list also offers "New client" in its empty state; the header button comes first.
+  await page.getByRole("button", { name: "New client" }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Client name").fill(name);
   await dialog.getByRole("checkbox", { name: "PMS", exact: true }).check();
