@@ -16,13 +16,14 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
 from app.core.security.crypto import CryptoError
 from app.core.security.pan import PanGuard, mask, normalise_pan, pan_matches_type
+from app.models.account import Account
 from app.models.client import Client
 from app.models.holder import HOLDER_CODE_PATTERN, Holder
 from app.services.audit import AuditEvent, write_audit
@@ -446,6 +447,19 @@ async def delete_holder(
                        missing="Holder not found.")  # fmt: skip
     holder = await _load_for_change(db, holder_id)
     _check_version(holder, expected_version)
+    # An account saved at the same moment holds a key share on this holder, so it is counted.
+    accounts = await db.scalar(
+        select(func.count())
+        .select_from(Account)
+        .where(Account.holder_id == holder_id, Account.is_deleted.is_(False))
+    )
+    if accounts:
+        raise AppError(
+            409,
+            f"This holder still has {accounts} account{'s' if accounts != 1 else ''}. "
+            "Delete or move them first.",
+            [{"code": "HAS_ACCOUNTS"}],
+        )
     before = holder_summary(holder)
     holder.is_deleted = True
     holder.deleted_at = _now()

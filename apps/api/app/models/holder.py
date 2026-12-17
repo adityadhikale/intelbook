@@ -48,6 +48,8 @@ class Holder(StandardColumns, Base):
         ),
         CheckConstraint("data_version >= 0", name="data_version"),
         UniqueConstraint("client_id", "holder_code", name="uq_ib_holders_client_id_holder_code"),
+        # Lets ib_accounts point at (holder, client) so an account's holder is in its client.
+        UniqueConstraint("id", "client_id", name="uq_ib_holders_id_client_id"),
         Index("ix_ib_holders_pan_hash", "pan_hash", postgresql_where=text("is_deleted = false")),
         Index(
             "uq_ib_holders_client_id_pan_hash_live",

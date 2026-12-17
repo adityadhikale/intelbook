@@ -176,3 +176,30 @@ class HolderOut(OutModel):
 
 class PanOut(OutModel):
     pan: str
+
+
+class AccountOut(OutModel):
+    id: str
+    client_id: str
+    client_code: str
+    holder_id: str
+    holder_code: str
+    holder_name: str
+    account_code: str
+    label: str | None
+    account_type: str
+    provider: str
+    # The full value for Analyst and Admin; a Viewer sees "XXXX" and the last four (§9.3).
+    external_ref: str | None
+    depository: str | None
+    dp_id: str | None
+    currency: str
+    is_advised: bool
+    sleeve: str | None
+    status: str
+    opened_on: date | None
+    closed_on: date | None
+    notes: str | None
+    data_version: int
+    created_at: datetime
+    updated_at: datetime | None
