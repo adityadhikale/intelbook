@@ -32,6 +32,7 @@ IB_TABLES = (
     "ib_client_business_lines",
     "ib_holders",
     "ib_accounts",
+    "ib_jobs",
     "ib_alembic_version",
 )
 
