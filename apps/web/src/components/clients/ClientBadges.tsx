@@ -6,9 +6,9 @@ import { businessLineText, CLIENT_STATUS_LABEL, label } from "@/lib/clients";
 export function BusinessLineBadges({ lines }: { lines: BusinessLineOut[] }) {
   if (lines.length === 0) return <span className="text-muted-foreground">—</span>;
   return (
-    <span className="flex flex-wrap gap-1">
+    <span className="flex flex-wrap gap-1.5">
       {lines.map((line) => (
-        <Badge key={line.businessLine} variant="outline" className="font-normal">
+        <Badge key={line.businessLine} variant="outline" className="font-normal whitespace-nowrap">
           {businessLineText(line)}
         </Badge>
       ))}
