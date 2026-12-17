@@ -42,6 +42,7 @@ Reason = Annotated[str, Field(min_length=3, max_length=1000)]
 class AccountCreateBody(ApiModel):
     account_code: Annotated[str, Field(min_length=1, max_length=30)]
     holder_id: uuid.UUID
+    product_id: uuid.UUID | None = None
     label: Short | None = None
     account_type: AccountType
     provider: Annotated[str, Field(min_length=1, max_length=200)]
@@ -62,6 +63,7 @@ class AccountUpdateBody(ApiModel):
     does not change here."""
 
     holder_id: uuid.UUID | None = None
+    product_id: uuid.UUID | None = None
     label: Short | None = None
     account_type: AccountType | None = None
     provider: Annotated[str, Field(min_length=1, max_length=200)] | None = None
@@ -113,6 +115,7 @@ async def create_account(
         db, request_info(request), auth, client_id,
         account_code=body.account_code,
         holder_id=body.holder_id,
+        product_id=body.product_id,
         label=_blank_to_none(body.label),
         account_type=body.account_type,
         provider=body.provider.strip(),

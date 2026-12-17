@@ -50,7 +50,7 @@ const schema = z.object({
   holderCode: z
     .string()
     .transform((v) => v.trim().toUpperCase())
-    .refine((v) => HOLDER_CODE_PATTERN.test(v), "2 to 12 letters, digits or hyphens, e.g. RISHI."),
+    .refine((v) => HOLDER_CODE_PATTERN.test(v), "2 to 12 letters, digits or hyphens, e.g. SHAH."),
   name: z.string().trim().min(1, "Enter the holder's name.").max(200, "Keep the name under 200 characters."),
   holderType: z.string().min(1, "Choose the holder type."),
   relation: z.string().max(100, "Keep this under 100 characters."),
@@ -208,11 +208,11 @@ export function HolderDialog({
         <form id="holder-form" className="grid gap-4" noValidate onSubmit={submit}>
           <FormError message={apiError?.message ?? null} />
           <div className="grid gap-x-4 gap-y-3 sm:grid-cols-3">
-            <FormField id="holder-code" label="Holder Code" autoComplete="off" placeholder="e.g. RISHI"
+            <FormField id="holder-code" label="Holder Code" autoComplete="off" placeholder="e.g. SHAH"
               disabled={editing} hint={editing ? "Changed only by an Admin." : undefined}
               error={errors.holderCode?.message} {...form.register("holderCode")} />
             <div className="sm:col-span-2">
-              <FormField id="holder-name" label="Holder name" autoComplete="off" placeholder="e.g. Rishi Dummy"
+              <FormField id="holder-name" label="Holder name" autoComplete="off" placeholder="e.g. Full name"
                 error={errors.name?.message} {...form.register("name")} />
             </div>
             {select("holderType", "holder-type", "Holder type", HOLDER_TYPE_LABEL)}

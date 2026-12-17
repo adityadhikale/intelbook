@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -29,20 +29,24 @@ from app.core.errors import AppError
 from app.models.account import ACCOUNT_CODE_PATTERN, Account
 from app.models.client import Client
 from app.models.holder import Holder
+from app.models.product import ClientInvestment, Product
 from app.services.audit import AuditEvent, write_audit
 from app.services.auth import AuthContext, RequestInfo
 from app.services.clients import IST, _constraint, _lock_user
 from app.services.holders import _live_client
+from app.services.products import get_product
 
 logger = logging.getLogger("intelbook.accounts")
 
 EDITABLE = (
-    "holder_id", "label", "account_type", "provider", "external_ref", "depository", "dp_id",
-    "currency", "is_advised", "sleeve", "status", "opened_on", "closed_on", "notes",
+    "holder_id", "product_id", "label", "account_type", "provider", "external_ref",
+    "depository", "dp_id", "currency", "is_advised", "sleeve", "status", "opened_on",
+    "closed_on", "notes",
 )  # fmt: skip
 REQUIRED = frozenset({"holder_id", "account_type", "provider", "currency", "is_advised", "status"})
 API_FIELD = {
-    "account_code": "accountCode", "holder_id": "holderId", "account_type": "accountType",
+    "account_code": "accountCode", "holder_id": "holderId", "product_id": "productId",
+    "account_type": "accountType",
     "external_ref": "externalRef", "dp_id": "dpId", "is_advised": "isAdvised",
     "opened_on": "openedOn", "closed_on": "closedOn",
 }  # fmt: skip
@@ -54,6 +58,7 @@ class AccountRow:
     account: Account
     client: Client
     holder: Holder
+    product: Product | None = None
 
 
 def _now() -> datetime:
@@ -68,7 +73,7 @@ def normalise_code(code: str) -> str:
     value = code.strip().upper()
     if not re.match(ACCOUNT_CODE_PATTERN, value):
         raise _invalid(
-            "Account Code must be 2 to 20 letters, digits or hyphens, e.g. RISHI-DMT-ZER.",
+            "Account Code must be 2 to 20 letters, digits or hyphens, e.g. SHAH-DMT-ZER.",
             "account_code",
         )
     return value
@@ -108,6 +113,7 @@ def account_summary(account: Account) -> dict[str, Any]:
     return {
         "account_code": account.account_code,
         "holder_id": str(account.holder_id),
+        "product_id": str(account.product_id) if account.product_id else None,
         "label": account.label,
         "account_type": account.account_type,
         "provider": account.provider,
@@ -191,21 +197,23 @@ async def _live_holder(
 async def list_accounts(db: AsyncSession, client_id: uuid.UUID) -> list[AccountRow]:
     client = await _live_client(db, client_id)
     rows = await db.execute(
-        select(Account, Holder)
+        select(Account, Holder, Product)
         .join(Holder, Holder.id == Account.holder_id)
+        .outerjoin(Product, Product.id == Account.product_id)
         .where(Account.client_id == client_id, Account.is_deleted.is_(False))
         .order_by(Account.account_code)
         .execution_options(populate_existing=True)
     )
-    return [AccountRow(a, client, h) for a, h in rows.all()]
+    return [AccountRow(a, client, h, p) for a, h, p in rows.all()]
 
 
 async def get_account(db: AsyncSession, account_id: uuid.UUID) -> AccountRow:
     row = (
         await db.execute(
-            select(Account, Client, Holder)
+            select(Account, Client, Holder, Product)
             .join(Client, Client.id == Account.client_id)
             .join(Holder, Holder.id == Account.holder_id)
+            .outerjoin(Product, Product.id == Account.product_id)
             .where(
                 Account.id == account_id,
                 Account.is_deleted.is_(False),
@@ -216,7 +224,20 @@ async def get_account(db: AsyncSession, account_id: uuid.UUID) -> AccountRow:
     ).first()
     if row is None:
         raise AppError(404, "Account not found.")
-    return AccountRow(row[0], row[1], row[2])
+    return AccountRow(row[0], row[1], row[2], row[3])
+
+
+async def _live_product(db: AsyncSession, product_id: uuid.UUID) -> Product:
+    """The product an account links to, key-shared so it cannot be deleted under the save."""
+    try:
+        return await get_product(db, product_id, lock=True)
+    except AppError as exc:
+        raise _invalid("Product not found.", "product_id", "NOT_FOUND") from exc
+
+
+def check_product(account_type: str, product_id: uuid.UUID | None) -> None:
+    if account_type == "pms" and product_id is None:
+        raise _invalid("A PMS account needs its product.", "product_id", "REQUIRED")
 
 
 async def create_account(
@@ -227,6 +248,7 @@ async def create_account(
     *,
     account_code: str,
     holder_id: uuid.UUID,
+    product_id: uuid.UUID | None,
     label: str | None,
     account_type: str,
     provider: str,
@@ -246,15 +268,19 @@ async def create_account(
         raise _invalid("This field is required.", "provider", "REQUIRED")
     currency = normalise_currency(currency)
     check_dates(status, opened_on, closed_on)
+    check_product(account_type, product_id)
     await _lock_user(db, auth.user.id)
     await _live_client(db, client_id, lock=True)
     await _live_holder(db, holder_id, client_id, lock=True)
+    if product_id is not None:
+        await _live_product(db, product_id)
     if await _code_taken(db, client_id, code):
         raise _duplicate_code(code)
     account = Account(
         id=uuid.uuid4(),
         client_id=client_id,
         holder_id=holder_id,
+        product_id=product_id,
         account_code=code,
         label=label,
         account_type=account_type,
@@ -345,6 +371,8 @@ async def update_account(
     if "holder_id" in changes:
         await _live_holder(db, changes["holder_id"], client_id, lock=True)
     account = await _load_for_change(db, account_id)
+    if changes.get("product_id") is not None:
+        await _live_product(db, changes["product_id"])  # after the account: lock order
     _check_version(account, expected_version)
     before = account_summary(account)
 
@@ -357,6 +385,10 @@ async def update_account(
         }
         # Closing an account in the same save fills nothing in: the date must come with it.
         check_dates(merged["status"], merged["opened_on"], merged["closed_on"])
+        check_product(
+            changed.get("account_type", account.account_type),
+            changed.get("product_id", account.product_id),
+        )
         for key, value in changed.items():
             setattr(account, key, value)
         account.data_version += 1
@@ -396,6 +428,19 @@ async def delete_account(
     await _live_client(db, client_id, lock=True, missing="Account not found.")
     account = await _load_for_change(db, account_id)
     _check_version(account, expected_version)
+    # An investment saved at the same moment holds a key share on this account: counted here.
+    investments = await db.scalar(
+        select(func.count())
+        .select_from(ClientInvestment)
+        .where(ClientInvestment.account_id == account_id, ClientInvestment.is_deleted.is_(False))
+    )
+    if investments:
+        raise AppError(
+            409,
+            f"This account still has {investments} client investment"
+            f"{'s' if investments != 1 else ''}. Delete them first.",
+            [{"code": "HAS_INVESTMENTS"}],
+        )
     before = account_summary(account)
     account.is_deleted = True
     account.deleted_at = _now()
@@ -420,6 +465,8 @@ def account_view(row: AccountRow, *, full_ref: bool) -> dict[str, Any]:
         "holderId": str(a.holder_id),
         "holderCode": row.holder.holder_code,
         "holderName": row.holder.name,
+        "productId": str(a.product_id) if a.product_id else None,
+        "productName": row.product.name if row.product else None,
         "accountCode": a.account_code,
         "label": a.label,
         "accountType": a.account_type,

@@ -2,7 +2,7 @@
 
 Generated from `packages/template-spec/spec/IB-T1.0.json` by `python -m app.cli template-docs`. Do not edit by hand.
 
-Spec checksum (SHA-256 of the canonical JSON): `2cc11255829a5400a855adfedf10e0f54e38890f503e6e7370bc569d3521f697`
+Spec checksum (SHA-256 of the canonical JSON): `83c51ac1933421b9f62d963f97a9d96599b08f605fb4c48f41c9919fb122eb43`
 
 Maximum data rows per sheet: 20,000.
 
@@ -67,7 +67,7 @@ Percent columns are not formatted as percentages (Excel would turn a typed 0.5 i
 |---|---|---|---|---|---|---|
 | Account Code | `account_code` | R | code |  | 2-20 characters, A-Z 0-9 and -, uppercase; unique in the sheet Pattern `^[A-Z0-9-]{2,20}$`. | ib_accounts.account_code |
 | Holder Code | `holder_code` | R | code | codes from the Holders sheet | Must exist in the Holders sheet or in IntelBook (E-207) | ib_accounts.holder_id |
-| Account Label | `label` |  | text |  | e.g. Rishi - Zerodha demat | ib_accounts.label |
+| Account Label | `label` |  | text |  | e.g. Zerodha demat | ib_accounts.label |
 | Account Type | `account_type` | R | code | Demat, PMS, MF Platform, MF Folio, ETF Demat, Offshore Fund, US Broker, AIF, Bank, NPS, Bonds, FD, Other |  | ib_accounts.account_type |
 | Provider | `provider` | R | text |  | e.g. Zerodha, ICICI Direct, Kotak PMS, IndMoney, CAMS | ib_accounts.provider |
 | External Ref | `external_ref` |  | text |  | DP ID + client ID / PMS client code / folio / broker account number. Shown masked (last 4) to Viewers | ib_accounts.external_ref |

@@ -74,7 +74,7 @@ def normalise_code(code: str) -> str:
     value = code.strip().upper()
     if not re.match(HOLDER_CODE_PATTERN, value):
         raise _invalid(
-            "Holder Code must be 2 to 12 letters, digits or hyphens, e.g. RISHI or RR-HUF.",
+            "Holder Code must be 2 to 12 letters, digits or hyphens, e.g. SHAH or SH-HUF.",
             "holder_code",
         )
     return value

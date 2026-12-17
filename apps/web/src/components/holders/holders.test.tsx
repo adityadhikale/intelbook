@@ -100,7 +100,7 @@ describe("Holders on the client page", () => {
     fireEvent.change(within(dialog).getByLabelText("Holder Code"), { target: { value: "x" } });
     fireEvent.change(within(dialog).getByLabelText("PAN (optional)"), { target: { value: "ABC123" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Add holder" }));
-    expect(await within(dialog).findByText("2 to 12 letters, digits or hyphens, e.g. RISHI.")).toBeInTheDocument();
+    expect(await within(dialog).findByText("2 to 12 letters, digits or hyphens, e.g. SHAH.")).toBeInTheDocument();
     expect(within(dialog).getByText("5 letters, 4 digits and a letter, e.g. ABCDE1234F.")).toBeInTheDocument();
     expect(server.calls.some((c) => c.method === "POST")).toBe(false);
   });

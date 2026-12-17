@@ -23,6 +23,8 @@ const account = {
   holderId: "h1",
   holderCode: "RISHI",
   holderName: "Rishi Dummy",
+  productId: null,
+  productName: null,
   accountCode: "RISHI-DMT-ZER",
   label: "Zerodha demat",
   accountType: "demat",
@@ -59,6 +61,9 @@ beforeEach(() => {
   server.on("GET /clients/c1/accounts", [200, ok([account])]);
   server.on("GET /clients/c1/holders", [200, ok([holder])]);
   server.on("GET /accounts/a1", [200, ok(account)]);
+  server.on("GET /accounts/a1/investments", [200, ok([])]);
+  server.on("GET /accounts/a1/fee-schedules", [200, ok([])]);
+  server.on("GET /products", [200, ok([])]);
 });
 afterEach(() => {
   server.restore();
@@ -105,7 +110,7 @@ describe("Accounts on the client page", () => {
     fireEvent.change(within(dialog).getByLabelText("Account Code"), { target: { value: "x" } });
     fireEvent.change(within(dialog).getByLabelText("Currency"), { target: { value: "R1" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Add account" }));
-    expect(await within(dialog).findByText("2 to 20 letters, digits or hyphens, e.g. RISHI-DMT-ZER.")).toBeInTheDocument();
+    expect(await within(dialog).findByText("2 to 20 letters, digits or hyphens, e.g. SHAH-DMT-ZER.")).toBeInTheDocument();
     expect(within(dialog).getByText("Enter the provider, e.g. Zerodha.")).toBeInTheDocument();
     expect(within(dialog).getByText("Choose the holder.")).toBeInTheDocument();
     expect(server.calls.some((c) => c.method === "POST")).toBe(false);
@@ -132,7 +137,7 @@ describe("Accounts on the client page", () => {
 
 describe("account body builders", () => {
   const base = {
-    accountCode: "RISHI-DMT-ZER", holderId: "h1", accountType: "pms", provider: "Kotak", label: " ",
+    accountCode: "RISHI-DMT-ZER", holderId: "h1", productId: "none", accountType: "pms", provider: "Kotak", label: " ",
     externalRef: "", depository: "none", dpId: "", currency: "USD", isAdvised: "false", sleeve: "",
     status: "active", openedOn: "", closedOn: "2025-01-01", notes: "",
   };
@@ -142,6 +147,10 @@ describe("account body builders", () => {
       openedOn: null, closedOn: null, currency: "USD",
     });
     expect(toAccountCreateBody({ ...base, status: "closed" }).closedOn).toBe("2025-01-01");
+  });
+  it("sends the product of a PMS account, and null for none", () => {
+    expect(toAccountCreateBody(base).productId).toBeNull();
+    expect(toAccountCreateBody({ ...base, productId: "p1" }).productId).toBe("p1");
   });
   it("leaves the code out of an update", () => {
     expect(toAccountUpdateBody(base)).not.toHaveProperty("accountCode");

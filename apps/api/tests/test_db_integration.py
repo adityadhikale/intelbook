@@ -31,6 +31,11 @@ IB_TABLES = (
     "ib_clients",
     "ib_client_business_lines",
     "ib_holders",
+    "ib_products",
+    "ib_client_investments",
+    "ib_fee_schedules",
+    "ib_instruments",
+    "ib_instrument_aliases",
     "ib_accounts",
     "ib_jobs",
     "ib_alembic_version",
@@ -68,7 +73,7 @@ async def test_settings_are_seeded(app_db: asyncpg.Connection) -> None:
     values = {r["key"]: r["value"] for r in rows}
     assert len(values) == 17
     assert values["qty_price_tolerance_pct"] == "1.0"
-    assert values["idle_timeout_minutes"] == "30"
+    assert values["idle_timeout_minutes"] == "120"
     assert values["client_access_restriction_enabled"] == "false"
 
 

@@ -1,0 +1,342 @@
+"""Products (PLAN.md M8, §17.2): CREST's products, with their default fee terms.
+
+Read: every role. Create, update, delete: Admin. A product that accounts or client
+investments still use cannot be deleted. Every change is audited in the same transaction and
+moves the product's data_version on (If-Match, §17.1).
+
+Lock order for everything that touches a product: the editor (user), then the client where
+there is one, the account, then the product. A change to a product takes it FOR UPDATE; the
+accounts and investments that point at it take a key share.
+"""
+
+from __future__ import annotations
+
+import logging
+import uuid
+from dataclasses import dataclass
+from datetime import UTC, date, datetime
+from typing import Any
+
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.errors import AppError
+from app.models.account import Account
+from app.models.product import ClientInvestment, Product
+from app.services.audit import AuditEvent, write_audit
+from app.services.auth import AuthContext, RequestInfo
+from app.services.clients import _constraint, _lock_user
+
+logger = logging.getLogger("intelbook.products")
+
+EDITABLE = (
+    "name", "business_line", "product_type", "manager", "mandate", "currency",
+    "inception_date", "status",
+)  # fmt: skip
+REQUIRED = frozenset({"name", "business_line", "product_type", "currency", "status"})
+API_FIELD = {
+    "business_line": "businessLine", "product_type": "productType",
+    "inception_date": "inceptionDate",
+}  # fmt: skip
+NAME_CONSTRAINT = "uq_ib_products_name_live"
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def invalid(message: str, name: str, code: str = "INVALID") -> AppError:
+    return AppError(400, message, [{"code": code, "field": API_FIELD.get(name, name)}])
+
+
+def product_summary(product: Product) -> dict[str, Any]:
+    return {
+        "name": product.name,
+        "business_line": product.business_line,
+        "product_type": product.product_type,
+        "manager": product.manager,
+        "mandate": product.mandate,
+        "currency": product.currency,
+        "inception_date": product.inception_date,
+        "status": product.status,
+        "data_version": product.data_version,
+    }
+
+
+def _event(
+    ctx: RequestInfo,
+    auth: AuthContext,
+    event_type: str,
+    product: Product,
+    *,
+    before: dict[str, Any] | None = None,
+    after: dict[str, Any] | None = None,
+    reason: str | None = None,
+) -> AuditEvent:
+    return AuditEvent(
+        event_type=event_type,
+        entity_type="product",
+        entity_id=product.id,
+        user_id=auth.user.id,
+        session_id=auth.session.id,
+        before_state=before,
+        after_state=after,
+        reason=reason,
+        ip_address=ctx.ip_address,
+        user_agent=ctx.user_agent,
+        request_id=ctx.request_id,
+    )
+
+
+def _duplicate_name(name: str) -> AppError:
+    return AppError(
+        409,
+        f"A product named {name} already exists.",
+        [{"code": "DUPLICATE", "field": "name"}],
+    )
+
+
+async def list_products(db: AsyncSession) -> list[Product]:
+    rows = await db.execute(
+        select(Product)
+        .where(Product.is_deleted.is_(False))
+        .order_by(Product.business_line, Product.name)
+        .execution_options(populate_existing=True)
+    )
+    return list(rows.scalars())
+
+
+async def get_product(db: AsyncSession, product_id: uuid.UUID, *, lock: bool = False) -> Product:
+    query = select(Product).where(Product.id == product_id, Product.is_deleted.is_(False))
+    if lock:
+        # Key share: a product soft delete (FOR UPDATE) waits until this change commits.
+        query = query.with_for_update(key_share=True)
+    product = (
+        await db.execute(query.execution_options(populate_existing=True))
+    ).scalar_one_or_none()
+    if product is None:
+        raise AppError(404, "Product not found.")
+    return product
+
+
+async def create_product(
+    db: AsyncSession,
+    ctx: RequestInfo,
+    auth: AuthContext,
+    *,
+    name: str,
+    business_line: str,
+    product_type: str,
+    manager: str | None,
+    mandate: str | None,
+    currency: str,
+    inception_date: date | None,
+    status: str,
+) -> Product:
+    if not name:
+        raise invalid("This field is required.", "name", "REQUIRED")
+    await _lock_user(db, auth.user.id)
+    product = Product(
+        id=uuid.uuid4(),
+        name=name,
+        business_line=business_line,
+        product_type=product_type,
+        manager=manager,
+        mandate=mandate,
+        currency=currency,
+        inception_date=inception_date,
+        status=status,
+        data_version=0,
+        is_deleted=False,
+        created_by=auth.user.id,
+    )
+    db.add(product)
+    try:
+        await db.flush()
+    except IntegrityError as exc:
+        await db.rollback()
+        if _constraint(exc) == NAME_CONSTRAINT:
+            raise _duplicate_name(name) from exc
+        raise
+    await db.refresh(product)
+    await write_audit(db, _event(ctx, auth, "CREATE", product, after=product_summary(product)))
+    await db.commit()
+    return product
+
+
+async def _load_for_change(db: AsyncSession, product_id: uuid.UUID) -> Product:
+    product = (
+        await db.execute(
+            select(Product)
+            .where(Product.id == product_id, Product.is_deleted.is_(False))
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one_or_none()
+    if product is None:
+        raise AppError(404, "Product not found.")
+    return product
+
+
+def _check_version(product: Product, expected: int | None) -> None:
+    if expected is not None and expected != product.data_version:
+        raise AppError(
+            409,
+            "This product was changed by someone else. Reload and try again.",
+            [{"code": "VERSION_CONFLICT", "detail": f"current version {product.data_version}"}],
+        )
+
+
+async def update_product(
+    db: AsyncSession,
+    ctx: RequestInfo,
+    auth: AuthContext,
+    product_id: uuid.UUID,
+    changes: dict[str, Any],
+    *,
+    expected_version: int | None,
+) -> Product:
+    """`changes` holds only the fields sent; a nullable field sent as null is cleared."""
+    unknown = set(changes) - set(EDITABLE)
+    if unknown:
+        raise AppError(400, f"These fields cannot be changed: {', '.join(sorted(unknown))}.")
+    for name in REQUIRED & set(changes):
+        if changes[name] is None:
+            raise invalid("This field is required.", name, "REQUIRED")
+    await _lock_user(db, auth.user.id)
+    product = await _load_for_change(db, product_id)
+    _check_version(product, expected_version)
+    before = product_summary(product)
+    changed = {k: v for k, v in changes.items() if getattr(product, k) != v}
+    if changed:
+        for key, value in changed.items():
+            setattr(product, key, value)
+        product.data_version += 1
+        product.updated_at = _now()
+        product.updated_by = auth.user.id
+        name = product.name
+        try:
+            await db.flush()
+        except IntegrityError as exc:
+            await db.rollback()
+            if _constraint(exc) == NAME_CONSTRAINT:
+                raise _duplicate_name(name) from exc
+            raise
+        await write_audit(
+            db, _event(ctx, auth, "UPDATE", product, before=before, after=product_summary(product))
+        )
+    await db.commit()
+    return product
+
+
+async def delete_product(
+    db: AsyncSession,
+    ctx: RequestInfo,
+    auth: AuthContext,
+    product_id: uuid.UUID,
+    *,
+    reason: str,
+    expected_version: int | None,
+) -> None:
+    """Soft delete with a reason (Admin), refused while live accounts or investments use it."""
+    await _lock_user(db, auth.user.id)
+    product = await _load_for_change(db, product_id)
+    _check_version(product, expected_version)
+    # An account or investment saved at the same moment holds a key share on this product,
+    # so it is counted here.
+    accounts = await db.scalar(
+        select(func.count())
+        .select_from(Account)
+        .where(Account.product_id == product_id, Account.is_deleted.is_(False))
+    )
+    investments = await db.scalar(
+        select(func.count())
+        .select_from(ClientInvestment)
+        .join(Account, Account.id == ClientInvestment.account_id)
+        .where(
+            ClientInvestment.product_id == product_id,
+            ClientInvestment.is_deleted.is_(False),
+            Account.is_deleted.is_(False),
+        )
+    )
+    if accounts or investments:
+        raise AppError(
+            409,
+            f"This product is still used by {accounts or 0} account(s) and "
+            f"{investments or 0} client investment(s). Move them first.",
+            [{"code": "IN_USE"}],
+        )
+    before = product_summary(product)
+    product.is_deleted = True
+    product.deleted_at = _now()
+    product.deleted_by = auth.user.id
+    product.deleted_reason = reason
+    product.data_version += 1
+    await db.flush()
+    await write_audit(
+        db,
+        _event(ctx, auth, "DELETE", product, before=before, after=product_summary(product),
+               reason=reason),
+    )  # fmt: skip
+    await db.commit()
+
+
+@dataclass(frozen=True)
+class ProductUse:
+    accounts: int
+    investments: int
+
+
+async def usage(db: AsyncSession, product_ids: list[uuid.UUID]) -> dict[uuid.UUID, ProductUse]:
+    """How many live accounts and investments use each product (for the list)."""
+    account_rows = await db.execute(
+        select(Account.product_id, func.count())
+        .where(Account.product_id.in_(product_ids), Account.is_deleted.is_(False))
+        .group_by(Account.product_id)
+    )
+    investment_rows = await db.execute(
+        select(ClientInvestment.product_id, func.count())
+        .where(
+            ClientInvestment.product_id.in_(product_ids),
+            ClientInvestment.is_deleted.is_(False),
+        )
+        .group_by(ClientInvestment.product_id)
+    )
+    accounts = {pid: n for pid, n in account_rows.all()}
+    investments = {pid: n for pid, n in investment_rows.all()}
+    return {pid: ProductUse(accounts.get(pid, 0), investments.get(pid, 0)) for pid in product_ids}
+
+
+def product_view(product: Product, use: ProductUse | None = None) -> dict[str, Any]:
+    return {
+        "id": str(product.id),
+        "name": product.name,
+        "businessLine": product.business_line,
+        "productType": product.product_type,
+        "manager": product.manager,
+        "mandate": product.mandate,
+        "currency": product.currency,
+        "inceptionDate": product.inception_date.isoformat() if product.inception_date else None,
+        "status": product.status,
+        "accountCount": use.accounts if use else 0,
+        "investmentCount": use.investments if use else 0,
+        "dataVersion": product.data_version,
+        "createdAt": product.created_at.isoformat(),
+        "updatedAt": product.updated_at.isoformat() if product.updated_at else None,
+    }
+
+
+async def add_default_fees(
+    db: AsyncSession, ctx: RequestInfo, auth: AuthContext, product_id: uuid.UUID, **terms: Any
+) -> Any:
+    """New default fee terms for a product (Admin). The product is locked FOR UPDATE so two
+    changes to its fees are taken one after the other."""
+    from app.services import fees  # fees imports this module's error helper
+
+    await _lock_user(db, auth.user.id)
+    await _load_for_change(db, product_id)
+    return await fees.add_fee_schedule(
+        db, ctx, auth, scope="product_default", scope_id=product_id, client_id=None,
+        approved=True, **terms,
+    )  # fmt: skip

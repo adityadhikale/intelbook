@@ -1,6 +1,6 @@
 "use client";
 
-import { Briefcase, Home, LogOut, Menu, PanelLeftClose, PanelLeftOpen, UserRound, Users } from "lucide-react";
+import { Briefcase, Home, ListTree, LogOut, Menu, Package, PanelLeftClose, PanelLeftOpen, UserRound, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ComponentType } from "react";
@@ -29,6 +29,8 @@ interface NavItem {
 const MAIN: NavItem[] = [
   { href: "/dashboard", label: "Firm Home", icon: Home },
   { href: "/clients", label: "Clients", icon: Briefcase, permission: "view_client_data" },
+  { href: "/products", label: "Products", icon: Package, permission: "view_client_data" },
+  { href: "/instruments", label: "Instruments", icon: ListTree, permission: "view_client_data" },
 ];
 const ADMIN: NavItem[] = [
   { href: "/admin/users", label: "Users", icon: Users, permission: "manage_users" },

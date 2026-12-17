@@ -24,6 +24,7 @@ export interface AccountUpdateBody {
   label?: string | null;
   notes?: string | null;
   openedOn?: string | null;
+  productId?: string | null;
   provider?: string | null;
   sleeve?: string | null;
   status?: AccountUpdateBodyStatus;

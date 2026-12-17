@@ -5,7 +5,13 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Fragment, useState, type FormEvent } from "react";
 
-import { useAccountsGetAccount, useClientsGetClient, useHoldersGetHolder } from "@/api/generated/intelbook";
+import {
+  useAccountsGetAccount,
+  useClientsGetClient,
+  useHoldersGetHolder,
+  useInstrumentsGetInstrument,
+  useProductsGetProduct,
+} from "@/api/generated/intelbook";
 
 import { BrandMark } from "@/components/layout/BrandMark";
 import { MobileNav } from "@/components/layout/Sidebar";
@@ -37,6 +43,8 @@ const SECTION: Record<string, string> = {
   profile: "Profile",
   holders: "Holders",
   accounts: "Accounts",
+  products: "Products",
+  instruments: "Instruments",
 };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -58,6 +66,14 @@ function Breadcrumb() {
   const account = useAccountsGetAccount(accountId, {
     query: { enabled: Boolean(accountId), meta: { silent: true } },
   });
+  const productId = parts[0] === "products" && parts[1] && UUID.test(parts[1]) ? parts[1] : "";
+  const instrumentId = parts[0] === "instruments" && parts[1] && UUID.test(parts[1]) ? parts[1] : "";
+  const product = useProductsGetProduct(productId, {
+    query: { enabled: Boolean(productId), meta: { silent: true } },
+  });
+  const instrument = useInstrumentsGetInstrument(instrumentId, {
+    query: { enabled: Boolean(instrumentId), meta: { silent: true } },
+  });
   const crumbs = parts.map((part, i) => ({
     href: `/${parts.slice(0, i + 1).join("/")}`,
     text:
@@ -67,7 +83,11 @@ function Breadcrumb() {
           ? (holder.data?.data?.holderCode ?? "Holder")
           : part === accountId
             ? (account.data?.data?.accountCode ?? "Account")
-            : (SECTION[part] ?? part),
+            : part === productId
+              ? (product.data?.data?.name ?? "Product")
+              : part === instrumentId
+                ? (instrument.data?.data?.name ?? "Instrument")
+                : (SECTION[part] ?? part),
   }));
   return (
     <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-2 text-[13px] font-medium md:flex">

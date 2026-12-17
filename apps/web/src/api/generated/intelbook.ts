@@ -27,6 +27,7 @@ import type {
   AccountCreateBody,
   AccountDeleteBody,
   AccountUpdateBody,
+  AliasBody,
   ChangePasswordBody,
   ClientCreateBody,
   ClientDeleteBody,
@@ -40,28 +41,49 @@ import type {
   EnvelopeClientOut,
   EnvelopeEnrollmentConfirmedOut,
   EnvelopeEnrollmentOut,
+  EnvelopeFeeScheduleOut,
   EnvelopeHolderOut,
+  EnvelopeInstrumentAliasOut,
+  EnvelopeInstrumentDetailOut,
+  EnvelopeInvestmentOut,
   EnvelopeListAccountOut,
   EnvelopeListAdminUserOut,
   EnvelopeListClientOut,
+  EnvelopeListFeeScheduleOut,
   EnvelopeListHolderOut,
+  EnvelopeListInstrumentAliasOut,
+  EnvelopeListInstrumentOut,
+  EnvelopeListInvestmentOut,
   EnvelopeListOwnSessionOut,
   EnvelopeListPersonOut,
+  EnvelopeListProductOut,
   EnvelopeMeOut,
   EnvelopeNoneType,
   EnvelopePanOut,
+  EnvelopeProductOut,
   EnvelopeRevokedOut,
   EnvelopeSessionOut,
   EnvelopeSignInOut,
   EnvelopeStatus,
   EnvelopeUnionSignInOutNoneType,
+  FeeBody,
   HTTPValidationError,
   HolderCreateBody,
   HolderDeleteBody,
   HolderUpdateBody,
+  InstrumentCreateBody,
+  InstrumentUpdateBody,
+  InstrumentsListInstrumentsParams,
+  InvestmentCreateBody,
+  InvestmentFeeBody,
+  InvestmentUpdateBody,
   InviteBody,
   LoginBody,
+  MergeBody,
   MfaVerifyBody,
+  ProductCreateBody,
+  ProductDeleteBody,
+  ProductUpdateBody,
   TokenPasswordBody,
   UpdateBody
 } from './model';
@@ -314,6 +336,326 @@ export const useAccountsUpdateAccount = <TError = ErrorType<HTTPValidationError>
         TContext
       > => {
       return useMutation(getAccountsUpdateAccountMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary List Account Fees
+ */
+export const productsListAccountFees = (
+    accountId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListFeeScheduleOut>(
+      {url: `/api/v1/intelbook/accounts/${accountId}/fee-schedules`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getProductsListAccountFeesQueryKey = (accountId: string,) => {
+    return [
+    `/api/v1/intelbook/accounts/${accountId}/fee-schedules`
+    ] as const;
+    }
+
+
+export const getProductsListAccountFeesQueryOptions = <TData = Awaited<ReturnType<typeof productsListAccountFees>>, TError = ErrorType<HTTPValidationError>>(accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsListAccountFees>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getProductsListAccountFeesQueryKey(accountId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof productsListAccountFees>>> = ({ signal }) => productsListAccountFees(accountId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: accountId !== null && accountId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof productsListAccountFees>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ProductsListAccountFeesQueryResult = NonNullable<Awaited<ReturnType<typeof productsListAccountFees>>>
+export type ProductsListAccountFeesQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary List Account Fees */
+export function useProductsListAccountFees<TData = Awaited<ReturnType<typeof productsListAccountFees>>, TError = ErrorType<HTTPValidationError>>(
+ accountId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsListAccountFees>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof productsListAccountFees>>,
+          TError,
+          Awaited<ReturnType<typeof productsListAccountFees>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Account Fees */
+export function useProductsListAccountFees<TData = Awaited<ReturnType<typeof productsListAccountFees>>, TError = ErrorType<HTTPValidationError>>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsListAccountFees>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof productsListAccountFees>>,
+          TError,
+          Awaited<ReturnType<typeof productsListAccountFees>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Account Fees */
+export function useProductsListAccountFees<TData = Awaited<ReturnType<typeof productsListAccountFees>>, TError = ErrorType<HTTPValidationError>>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsListAccountFees>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Account Fees */
+export function useProductsListAccountFees<TData = Awaited<ReturnType<typeof productsListAccountFees>>, TError = ErrorType<HTTPValidationError>>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsListAccountFees>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getProductsListAccountFeesQueryOptions(accountId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Add Account Fees
+ */
+export const productsAddAccountFees = (
+    accountId: string,
+    investmentFeeBody: BodyType<InvestmentFeeBody>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeFeeScheduleOut>(
+      {url: `/api/v1/intelbook/accounts/${accountId}/fee-schedules`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: investmentFeeBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getProductsAddAccountFeesMutationKey = () => ['productsAddAccountFees'] as const;
+
+export const getProductsAddAccountFeesMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof productsAddAccountFees>>, TError,ProductsAddAccountFeesMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof productsAddAccountFees>>, TError,ProductsAddAccountFeesMutationVariables, TContext> => {
+
+const mutationKey = getProductsAddAccountFeesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof productsAddAccountFees>>, ProductsAddAccountFeesMutationVariables> = (props) => {
+          const {accountId,data} = props ?? {};
+
+          return  productsAddAccountFees(accountId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ProductsAddAccountFeesMutationResult = NonNullable<Awaited<ReturnType<typeof productsAddAccountFees>>>
+    export type ProductsAddAccountFeesMutationBody = BodyType<InvestmentFeeBody>
+    export type ProductsAddAccountFeesMutationError = ErrorType<HTTPValidationError>
+    export type ProductsAddAccountFeesMutationVariables = {accountId: string;data: BodyType<InvestmentFeeBody>}
+
+    /** @summary Add Account Fees */
+export const useProductsAddAccountFees = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof productsAddAccountFees>>, TError,ProductsAddAccountFeesMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof productsAddAccountFees>>,
+        TError,
+        ProductsAddAccountFeesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getProductsAddAccountFeesMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary List Investments
+ */
+export const productsListInvestments = (
+    accountId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListInvestmentOut>(
+      {url: `/api/v1/intelbook/accounts/${accountId}/investments`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getProductsListInvestmentsQueryKey = (accountId: string,) => {
+    return [
+    `/api/v1/intelbook/accounts/${accountId}/investments`
+    ] as const;
+    }
+
+
+export const getProductsListInvestmentsQueryOptions = <TData = Awaited<ReturnType<typeof productsListInvestments>>, TError = ErrorType<HTTPValidationError>>(accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsListInvestments>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getProductsListInvestmentsQueryKey(accountId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof productsListInvestments>>> = ({ signal }) => productsListInvestments(accountId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: accountId !== null && accountId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof productsListInvestments>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ProductsListInvestmentsQueryResult = NonNullable<Awaited<ReturnType<typeof productsListInvestments>>>
+export type ProductsListInvestmentsQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary List Investments */
+export function useProductsListInvestments<TData = Awaited<ReturnType<typeof productsListInvestments>>, TError = ErrorType<HTTPValidationError>>(
+ accountId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsListInvestments>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof productsListInvestments>>,
+          TError,
+          Awaited<ReturnType<typeof productsListInvestments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Investments */
+export function useProductsListInvestments<TData = Awaited<ReturnType<typeof productsListInvestments>>, TError = ErrorType<HTTPValidationError>>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsListInvestments>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof productsListInvestments>>,
+          TError,
+          Awaited<ReturnType<typeof productsListInvestments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Investments */
+export function useProductsListInvestments<TData = Awaited<ReturnType<typeof productsListInvestments>>, TError = ErrorType<HTTPValidationError>>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsListInvestments>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Investments */
+export function useProductsListInvestments<TData = Awaited<ReturnType<typeof productsListInvestments>>, TError = ErrorType<HTTPValidationError>>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsListInvestments>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getProductsListInvestmentsQueryOptions(accountId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Create Investment
+ */
+export const productsCreateInvestment = (
+    accountId: string,
+    investmentCreateBody: BodyType<InvestmentCreateBody>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeInvestmentOut>(
+      {url: `/api/v1/intelbook/accounts/${accountId}/investments`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: investmentCreateBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getProductsCreateInvestmentMutationKey = () => ['productsCreateInvestment'] as const;
+
+export const getProductsCreateInvestmentMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof productsCreateInvestment>>, TError,ProductsCreateInvestmentMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof productsCreateInvestment>>, TError,ProductsCreateInvestmentMutationVariables, TContext> => {
+
+const mutationKey = getProductsCreateInvestmentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof productsCreateInvestment>>, ProductsCreateInvestmentMutationVariables> = (props) => {
+          const {accountId,data} = props ?? {};
+
+          return  productsCreateInvestment(accountId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ProductsCreateInvestmentMutationResult = NonNullable<Awaited<ReturnType<typeof productsCreateInvestment>>>
+    export type ProductsCreateInvestmentMutationBody = BodyType<InvestmentCreateBody>
+    export type ProductsCreateInvestmentMutationError = ErrorType<HTTPValidationError>
+    export type ProductsCreateInvestmentMutationVariables = {accountId: string;data: BodyType<InvestmentCreateBody>}
+
+    /** @summary Create Investment */
+export const useProductsCreateInvestment = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof productsCreateInvestment>>, TError,ProductsCreateInvestmentMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof productsCreateInvestment>>,
+        TError,
+        ProductsCreateInvestmentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getProductsCreateInvestmentMutationOptions(options), queryClient);
     }
 
 /**
@@ -2980,5 +3322,1301 @@ export const useHoldersRevealPan = <TError = ErrorType<HTTPValidationError>,
         TContext
       > => {
       return useMutation(getHoldersRevealPanMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary List Instruments
+ */
+export const instrumentsListInstruments = (
+    params?: InstrumentsListInstrumentsParams,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListInstrumentOut>(
+      {url: `/api/v1/intelbook/instruments`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getInstrumentsListInstrumentsQueryKey = (params?: InstrumentsListInstrumentsParams,) => {
+    return [
+    `/api/v1/intelbook/instruments`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getInstrumentsListInstrumentsQueryOptions = <TData = Awaited<ReturnType<typeof instrumentsListInstruments>>, TError = ErrorType<HTTPValidationError>>(params?: InstrumentsListInstrumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof instrumentsListInstruments>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getInstrumentsListInstrumentsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof instrumentsListInstruments>>> = ({ signal }) => instrumentsListInstruments(params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof instrumentsListInstruments>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type InstrumentsListInstrumentsQueryResult = NonNullable<Awaited<ReturnType<typeof instrumentsListInstruments>>>
+export type InstrumentsListInstrumentsQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary List Instruments */
+export function useInstrumentsListInstruments<TData = Awaited<ReturnType<typeof instrumentsListInstruments>>, TError = ErrorType<HTTPValidationError>>(
+ params: undefined |  InstrumentsListInstrumentsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof instrumentsListInstruments>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof instrumentsListInstruments>>,
+          TError,
+          Awaited<ReturnType<typeof instrumentsListInstruments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Instruments */
+export function useInstrumentsListInstruments<TData = Awaited<ReturnType<typeof instrumentsListInstruments>>, TError = ErrorType<HTTPValidationError>>(
+ params?: InstrumentsListInstrumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof instrumentsListInstruments>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof instrumentsListInstruments>>,
+          TError,
+          Awaited<ReturnType<typeof instrumentsListInstruments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Instruments */
+export function useInstrumentsListInstruments<TData = Awaited<ReturnType<typeof instrumentsListInstruments>>, TError = ErrorType<HTTPValidationError>>(
+ params?: InstrumentsListInstrumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof instrumentsListInstruments>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Instruments */
+export function useInstrumentsListInstruments<TData = Awaited<ReturnType<typeof instrumentsListInstruments>>, TError = ErrorType<HTTPValidationError>>(
+ params?: InstrumentsListInstrumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof instrumentsListInstruments>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getInstrumentsListInstrumentsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Create Instrument
+ */
+export const instrumentsCreateInstrument = (
+    instrumentCreateBody: BodyType<InstrumentCreateBody>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeInstrumentDetailOut>(
+      {url: `/api/v1/intelbook/instruments`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: instrumentCreateBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getInstrumentsCreateInstrumentMutationKey = () => ['instrumentsCreateInstrument'] as const;
+
+export const getInstrumentsCreateInstrumentMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof instrumentsCreateInstrument>>, TError,InstrumentsCreateInstrumentMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof instrumentsCreateInstrument>>, TError,InstrumentsCreateInstrumentMutationVariables, TContext> => {
+
+const mutationKey = getInstrumentsCreateInstrumentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof instrumentsCreateInstrument>>, InstrumentsCreateInstrumentMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  instrumentsCreateInstrument(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type InstrumentsCreateInstrumentMutationResult = NonNullable<Awaited<ReturnType<typeof instrumentsCreateInstrument>>>
+    export type InstrumentsCreateInstrumentMutationBody = BodyType<InstrumentCreateBody>
+    export type InstrumentsCreateInstrumentMutationError = ErrorType<HTTPValidationError>
+    export type InstrumentsCreateInstrumentMutationVariables = {data: BodyType<InstrumentCreateBody>}
+
+    /** @summary Create Instrument */
+export const useInstrumentsCreateInstrument = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof instrumentsCreateInstrument>>, TError,InstrumentsCreateInstrumentMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof instrumentsCreateInstrument>>,
+        TError,
+        InstrumentsCreateInstrumentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getInstrumentsCreateInstrumentMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary Get Instrument
+ */
+export const instrumentsGetInstrument = (
+    instrumentId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeInstrumentDetailOut>(
+      {url: `/api/v1/intelbook/instruments/${instrumentId}`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getInstrumentsGetInstrumentQueryKey = (instrumentId: string,) => {
+    return [
+    `/api/v1/intelbook/instruments/${instrumentId}`
+    ] as const;
+    }
+
+
+export const getInstrumentsGetInstrumentQueryOptions = <TData = Awaited<ReturnType<typeof instrumentsGetInstrument>>, TError = ErrorType<HTTPValidationError>>(instrumentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof instrumentsGetInstrument>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getInstrumentsGetInstrumentQueryKey(instrumentId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof instrumentsGetInstrument>>> = ({ signal }) => instrumentsGetInstrument(instrumentId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: instrumentId !== null && instrumentId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof instrumentsGetInstrument>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type InstrumentsGetInstrumentQueryResult = NonNullable<Awaited<ReturnType<typeof instrumentsGetInstrument>>>
+export type InstrumentsGetInstrumentQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary Get Instrument */
+export function useInstrumentsGetInstrument<TData = Awaited<ReturnType<typeof instrumentsGetInstrument>>, TError = ErrorType<HTTPValidationError>>(
+ instrumentId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof instrumentsGetInstrument>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof instrumentsGetInstrument>>,
+          TError,
+          Awaited<ReturnType<typeof instrumentsGetInstrument>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Instrument */
+export function useInstrumentsGetInstrument<TData = Awaited<ReturnType<typeof instrumentsGetInstrument>>, TError = ErrorType<HTTPValidationError>>(
+ instrumentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof instrumentsGetInstrument>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof instrumentsGetInstrument>>,
+          TError,
+          Awaited<ReturnType<typeof instrumentsGetInstrument>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Instrument */
+export function useInstrumentsGetInstrument<TData = Awaited<ReturnType<typeof instrumentsGetInstrument>>, TError = ErrorType<HTTPValidationError>>(
+ instrumentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof instrumentsGetInstrument>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Instrument */
+export function useInstrumentsGetInstrument<TData = Awaited<ReturnType<typeof instrumentsGetInstrument>>, TError = ErrorType<HTTPValidationError>>(
+ instrumentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof instrumentsGetInstrument>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getInstrumentsGetInstrumentQueryOptions(instrumentId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Update Instrument
+ */
+export const instrumentsUpdateInstrument = (
+    instrumentId: string,
+    instrumentUpdateBody: BodyType<InstrumentUpdateBody>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeInstrumentDetailOut>(
+      {url: `/api/v1/intelbook/instruments/${instrumentId}`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: instrumentUpdateBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getInstrumentsUpdateInstrumentMutationKey = () => ['instrumentsUpdateInstrument'] as const;
+
+export const getInstrumentsUpdateInstrumentMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof instrumentsUpdateInstrument>>, TError,InstrumentsUpdateInstrumentMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof instrumentsUpdateInstrument>>, TError,InstrumentsUpdateInstrumentMutationVariables, TContext> => {
+
+const mutationKey = getInstrumentsUpdateInstrumentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof instrumentsUpdateInstrument>>, InstrumentsUpdateInstrumentMutationVariables> = (props) => {
+          const {instrumentId,data} = props ?? {};
+
+          return  instrumentsUpdateInstrument(instrumentId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type InstrumentsUpdateInstrumentMutationResult = NonNullable<Awaited<ReturnType<typeof instrumentsUpdateInstrument>>>
+    export type InstrumentsUpdateInstrumentMutationBody = BodyType<InstrumentUpdateBody>
+    export type InstrumentsUpdateInstrumentMutationError = ErrorType<HTTPValidationError>
+    export type InstrumentsUpdateInstrumentMutationVariables = {instrumentId: string;data: BodyType<InstrumentUpdateBody>}
+
+    /** @summary Update Instrument */
+export const useInstrumentsUpdateInstrument = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof instrumentsUpdateInstrument>>, TError,InstrumentsUpdateInstrumentMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof instrumentsUpdateInstrument>>,
+        TError,
+        InstrumentsUpdateInstrumentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getInstrumentsUpdateInstrumentMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary List Aliases
+ */
+export const instrumentsListAliases = (
+    instrumentId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListInstrumentAliasOut>(
+      {url: `/api/v1/intelbook/instruments/${instrumentId}/aliases`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getInstrumentsListAliasesQueryKey = (instrumentId: string,) => {
+    return [
+    `/api/v1/intelbook/instruments/${instrumentId}/aliases`
+    ] as const;
+    }
+
+
+export const getInstrumentsListAliasesQueryOptions = <TData = Awaited<ReturnType<typeof instrumentsListAliases>>, TError = ErrorType<HTTPValidationError>>(instrumentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof instrumentsListAliases>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getInstrumentsListAliasesQueryKey(instrumentId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof instrumentsListAliases>>> = ({ signal }) => instrumentsListAliases(instrumentId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: instrumentId !== null && instrumentId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof instrumentsListAliases>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type InstrumentsListAliasesQueryResult = NonNullable<Awaited<ReturnType<typeof instrumentsListAliases>>>
+export type InstrumentsListAliasesQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary List Aliases */
+export function useInstrumentsListAliases<TData = Awaited<ReturnType<typeof instrumentsListAliases>>, TError = ErrorType<HTTPValidationError>>(
+ instrumentId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof instrumentsListAliases>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof instrumentsListAliases>>,
+          TError,
+          Awaited<ReturnType<typeof instrumentsListAliases>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Aliases */
+export function useInstrumentsListAliases<TData = Awaited<ReturnType<typeof instrumentsListAliases>>, TError = ErrorType<HTTPValidationError>>(
+ instrumentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof instrumentsListAliases>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof instrumentsListAliases>>,
+          TError,
+          Awaited<ReturnType<typeof instrumentsListAliases>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Aliases */
+export function useInstrumentsListAliases<TData = Awaited<ReturnType<typeof instrumentsListAliases>>, TError = ErrorType<HTTPValidationError>>(
+ instrumentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof instrumentsListAliases>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Aliases */
+export function useInstrumentsListAliases<TData = Awaited<ReturnType<typeof instrumentsListAliases>>, TError = ErrorType<HTTPValidationError>>(
+ instrumentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof instrumentsListAliases>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getInstrumentsListAliasesQueryOptions(instrumentId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Add Alias
+ */
+export const instrumentsAddAlias = (
+    instrumentId: string,
+    aliasBody: BodyType<AliasBody>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeInstrumentAliasOut>(
+      {url: `/api/v1/intelbook/instruments/${instrumentId}/aliases`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: aliasBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getInstrumentsAddAliasMutationKey = () => ['instrumentsAddAlias'] as const;
+
+export const getInstrumentsAddAliasMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof instrumentsAddAlias>>, TError,InstrumentsAddAliasMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof instrumentsAddAlias>>, TError,InstrumentsAddAliasMutationVariables, TContext> => {
+
+const mutationKey = getInstrumentsAddAliasMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof instrumentsAddAlias>>, InstrumentsAddAliasMutationVariables> = (props) => {
+          const {instrumentId,data} = props ?? {};
+
+          return  instrumentsAddAlias(instrumentId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type InstrumentsAddAliasMutationResult = NonNullable<Awaited<ReturnType<typeof instrumentsAddAlias>>>
+    export type InstrumentsAddAliasMutationBody = BodyType<AliasBody>
+    export type InstrumentsAddAliasMutationError = ErrorType<HTTPValidationError>
+    export type InstrumentsAddAliasMutationVariables = {instrumentId: string;data: BodyType<AliasBody>}
+
+    /** @summary Add Alias */
+export const useInstrumentsAddAlias = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof instrumentsAddAlias>>, TError,InstrumentsAddAliasMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof instrumentsAddAlias>>,
+        TError,
+        InstrumentsAddAliasMutationVariables,
+        TContext
+      > => {
+      return useMutation(getInstrumentsAddAliasMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary Delete Alias
+ */
+export const instrumentsDeleteAlias = (
+    instrumentId: string,
+    aliasId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeNoneType>(
+      {url: `/api/v1/intelbook/instruments/${instrumentId}/aliases/${aliasId}`, method: 'DELETE', signal
+    },
+      options);
+    }
+
+
+
+
+export const getInstrumentsDeleteAliasMutationKey = () => ['instrumentsDeleteAlias'] as const;
+
+export const getInstrumentsDeleteAliasMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof instrumentsDeleteAlias>>, TError,InstrumentsDeleteAliasMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof instrumentsDeleteAlias>>, TError,InstrumentsDeleteAliasMutationVariables, TContext> => {
+
+const mutationKey = getInstrumentsDeleteAliasMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof instrumentsDeleteAlias>>, InstrumentsDeleteAliasMutationVariables> = (props) => {
+          const {instrumentId,aliasId} = props ?? {};
+
+          return  instrumentsDeleteAlias(instrumentId,aliasId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type InstrumentsDeleteAliasMutationResult = NonNullable<Awaited<ReturnType<typeof instrumentsDeleteAlias>>>
+
+    export type InstrumentsDeleteAliasMutationError = ErrorType<HTTPValidationError>
+    export type InstrumentsDeleteAliasMutationVariables = {instrumentId: string;aliasId: string}
+
+    /** @summary Delete Alias */
+export const useInstrumentsDeleteAlias = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof instrumentsDeleteAlias>>, TError,InstrumentsDeleteAliasMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof instrumentsDeleteAlias>>,
+        TError,
+        InstrumentsDeleteAliasMutationVariables,
+        TContext
+      > => {
+      return useMutation(getInstrumentsDeleteAliasMutationOptions(options), queryClient);
+    }
+
+/**
+ * Merge this instrument into `targetId`. Returns the target.
+ * @summary Merge Instrument
+ */
+export const instrumentsMergeInstrument = (
+    instrumentId: string,
+    mergeBody: BodyType<MergeBody>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeInstrumentDetailOut>(
+      {url: `/api/v1/intelbook/instruments/${instrumentId}/merge`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: mergeBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getInstrumentsMergeInstrumentMutationKey = () => ['instrumentsMergeInstrument'] as const;
+
+export const getInstrumentsMergeInstrumentMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof instrumentsMergeInstrument>>, TError,InstrumentsMergeInstrumentMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof instrumentsMergeInstrument>>, TError,InstrumentsMergeInstrumentMutationVariables, TContext> => {
+
+const mutationKey = getInstrumentsMergeInstrumentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof instrumentsMergeInstrument>>, InstrumentsMergeInstrumentMutationVariables> = (props) => {
+          const {instrumentId,data} = props ?? {};
+
+          return  instrumentsMergeInstrument(instrumentId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type InstrumentsMergeInstrumentMutationResult = NonNullable<Awaited<ReturnType<typeof instrumentsMergeInstrument>>>
+    export type InstrumentsMergeInstrumentMutationBody = BodyType<MergeBody>
+    export type InstrumentsMergeInstrumentMutationError = ErrorType<HTTPValidationError>
+    export type InstrumentsMergeInstrumentMutationVariables = {instrumentId: string;data: BodyType<MergeBody>}
+
+    /**
+ * Merge this instrument into `targetId`. Returns the target.
+ * @summary Merge Instrument
+ */
+export const useInstrumentsMergeInstrument = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof instrumentsMergeInstrument>>, TError,InstrumentsMergeInstrumentMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof instrumentsMergeInstrument>>,
+        TError,
+        InstrumentsMergeInstrumentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getInstrumentsMergeInstrumentMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary Delete Investment
+ */
+export const productsDeleteInvestment = (
+    investmentId: string,
+    productDeleteBody: BodyType<ProductDeleteBody>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeNoneType>(
+      {url: `/api/v1/intelbook/investments/${investmentId}`, method: 'DELETE',
+      headers: {'Content-Type': 'application/json', },
+      data: productDeleteBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getProductsDeleteInvestmentMutationKey = () => ['productsDeleteInvestment'] as const;
+
+export const getProductsDeleteInvestmentMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof productsDeleteInvestment>>, TError,ProductsDeleteInvestmentMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof productsDeleteInvestment>>, TError,ProductsDeleteInvestmentMutationVariables, TContext> => {
+
+const mutationKey = getProductsDeleteInvestmentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof productsDeleteInvestment>>, ProductsDeleteInvestmentMutationVariables> = (props) => {
+          const {investmentId,data} = props ?? {};
+
+          return  productsDeleteInvestment(investmentId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ProductsDeleteInvestmentMutationResult = NonNullable<Awaited<ReturnType<typeof productsDeleteInvestment>>>
+    export type ProductsDeleteInvestmentMutationBody = BodyType<ProductDeleteBody>
+    export type ProductsDeleteInvestmentMutationError = ErrorType<HTTPValidationError>
+    export type ProductsDeleteInvestmentMutationVariables = {investmentId: string;data: BodyType<ProductDeleteBody>}
+
+    /** @summary Delete Investment */
+export const useProductsDeleteInvestment = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof productsDeleteInvestment>>, TError,ProductsDeleteInvestmentMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof productsDeleteInvestment>>,
+        TError,
+        ProductsDeleteInvestmentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getProductsDeleteInvestmentMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary Update Investment
+ */
+export const productsUpdateInvestment = (
+    investmentId: string,
+    investmentUpdateBody: BodyType<InvestmentUpdateBody>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeInvestmentOut>(
+      {url: `/api/v1/intelbook/investments/${investmentId}`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: investmentUpdateBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getProductsUpdateInvestmentMutationKey = () => ['productsUpdateInvestment'] as const;
+
+export const getProductsUpdateInvestmentMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof productsUpdateInvestment>>, TError,ProductsUpdateInvestmentMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof productsUpdateInvestment>>, TError,ProductsUpdateInvestmentMutationVariables, TContext> => {
+
+const mutationKey = getProductsUpdateInvestmentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof productsUpdateInvestment>>, ProductsUpdateInvestmentMutationVariables> = (props) => {
+          const {investmentId,data} = props ?? {};
+
+          return  productsUpdateInvestment(investmentId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ProductsUpdateInvestmentMutationResult = NonNullable<Awaited<ReturnType<typeof productsUpdateInvestment>>>
+    export type ProductsUpdateInvestmentMutationBody = BodyType<InvestmentUpdateBody>
+    export type ProductsUpdateInvestmentMutationError = ErrorType<HTTPValidationError>
+    export type ProductsUpdateInvestmentMutationVariables = {investmentId: string;data: BodyType<InvestmentUpdateBody>}
+
+    /** @summary Update Investment */
+export const useProductsUpdateInvestment = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof productsUpdateInvestment>>, TError,ProductsUpdateInvestmentMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof productsUpdateInvestment>>,
+        TError,
+        ProductsUpdateInvestmentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getProductsUpdateInvestmentMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary List Products
+ */
+export const productsListProducts = (
+
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListProductOut>(
+      {url: `/api/v1/intelbook/products`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getProductsListProductsQueryKey = () => {
+    return [
+    `/api/v1/intelbook/products`
+    ] as const;
+    }
+
+
+export const getProductsListProductsQueryOptions = <TData = Awaited<ReturnType<typeof productsListProducts>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsListProducts>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getProductsListProductsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof productsListProducts>>> = ({ signal }) => productsListProducts(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof productsListProducts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ProductsListProductsQueryResult = NonNullable<Awaited<ReturnType<typeof productsListProducts>>>
+export type ProductsListProductsQueryError = ErrorType<unknown>
+
+
+/** @summary List Products */
+export function useProductsListProducts<TData = Awaited<ReturnType<typeof productsListProducts>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsListProducts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof productsListProducts>>,
+          TError,
+          Awaited<ReturnType<typeof productsListProducts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Products */
+export function useProductsListProducts<TData = Awaited<ReturnType<typeof productsListProducts>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsListProducts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof productsListProducts>>,
+          TError,
+          Awaited<ReturnType<typeof productsListProducts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Products */
+export function useProductsListProducts<TData = Awaited<ReturnType<typeof productsListProducts>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsListProducts>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Products */
+export function useProductsListProducts<TData = Awaited<ReturnType<typeof productsListProducts>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsListProducts>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getProductsListProductsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Create Product
+ */
+export const productsCreateProduct = (
+    productCreateBody: BodyType<ProductCreateBody>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeProductOut>(
+      {url: `/api/v1/intelbook/products`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: productCreateBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getProductsCreateProductMutationKey = () => ['productsCreateProduct'] as const;
+
+export const getProductsCreateProductMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof productsCreateProduct>>, TError,ProductsCreateProductMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof productsCreateProduct>>, TError,ProductsCreateProductMutationVariables, TContext> => {
+
+const mutationKey = getProductsCreateProductMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof productsCreateProduct>>, ProductsCreateProductMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  productsCreateProduct(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ProductsCreateProductMutationResult = NonNullable<Awaited<ReturnType<typeof productsCreateProduct>>>
+    export type ProductsCreateProductMutationBody = BodyType<ProductCreateBody>
+    export type ProductsCreateProductMutationError = ErrorType<HTTPValidationError>
+    export type ProductsCreateProductMutationVariables = {data: BodyType<ProductCreateBody>}
+
+    /** @summary Create Product */
+export const useProductsCreateProduct = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof productsCreateProduct>>, TError,ProductsCreateProductMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof productsCreateProduct>>,
+        TError,
+        ProductsCreateProductMutationVariables,
+        TContext
+      > => {
+      return useMutation(getProductsCreateProductMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary Delete Product
+ */
+export const productsDeleteProduct = (
+    productId: string,
+    productDeleteBody: BodyType<ProductDeleteBody>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeNoneType>(
+      {url: `/api/v1/intelbook/products/${productId}`, method: 'DELETE',
+      headers: {'Content-Type': 'application/json', },
+      data: productDeleteBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getProductsDeleteProductMutationKey = () => ['productsDeleteProduct'] as const;
+
+export const getProductsDeleteProductMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof productsDeleteProduct>>, TError,ProductsDeleteProductMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof productsDeleteProduct>>, TError,ProductsDeleteProductMutationVariables, TContext> => {
+
+const mutationKey = getProductsDeleteProductMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof productsDeleteProduct>>, ProductsDeleteProductMutationVariables> = (props) => {
+          const {productId,data} = props ?? {};
+
+          return  productsDeleteProduct(productId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ProductsDeleteProductMutationResult = NonNullable<Awaited<ReturnType<typeof productsDeleteProduct>>>
+    export type ProductsDeleteProductMutationBody = BodyType<ProductDeleteBody>
+    export type ProductsDeleteProductMutationError = ErrorType<HTTPValidationError>
+    export type ProductsDeleteProductMutationVariables = {productId: string;data: BodyType<ProductDeleteBody>}
+
+    /** @summary Delete Product */
+export const useProductsDeleteProduct = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof productsDeleteProduct>>, TError,ProductsDeleteProductMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof productsDeleteProduct>>,
+        TError,
+        ProductsDeleteProductMutationVariables,
+        TContext
+      > => {
+      return useMutation(getProductsDeleteProductMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary Get Product
+ */
+export const productsGetProduct = (
+    productId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeProductOut>(
+      {url: `/api/v1/intelbook/products/${productId}`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getProductsGetProductQueryKey = (productId: string,) => {
+    return [
+    `/api/v1/intelbook/products/${productId}`
+    ] as const;
+    }
+
+
+export const getProductsGetProductQueryOptions = <TData = Awaited<ReturnType<typeof productsGetProduct>>, TError = ErrorType<HTTPValidationError>>(productId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsGetProduct>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getProductsGetProductQueryKey(productId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof productsGetProduct>>> = ({ signal }) => productsGetProduct(productId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: productId !== null && productId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof productsGetProduct>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ProductsGetProductQueryResult = NonNullable<Awaited<ReturnType<typeof productsGetProduct>>>
+export type ProductsGetProductQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary Get Product */
+export function useProductsGetProduct<TData = Awaited<ReturnType<typeof productsGetProduct>>, TError = ErrorType<HTTPValidationError>>(
+ productId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsGetProduct>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof productsGetProduct>>,
+          TError,
+          Awaited<ReturnType<typeof productsGetProduct>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Product */
+export function useProductsGetProduct<TData = Awaited<ReturnType<typeof productsGetProduct>>, TError = ErrorType<HTTPValidationError>>(
+ productId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsGetProduct>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof productsGetProduct>>,
+          TError,
+          Awaited<ReturnType<typeof productsGetProduct>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Product */
+export function useProductsGetProduct<TData = Awaited<ReturnType<typeof productsGetProduct>>, TError = ErrorType<HTTPValidationError>>(
+ productId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsGetProduct>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Product */
+export function useProductsGetProduct<TData = Awaited<ReturnType<typeof productsGetProduct>>, TError = ErrorType<HTTPValidationError>>(
+ productId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsGetProduct>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getProductsGetProductQueryOptions(productId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Update Product
+ */
+export const productsUpdateProduct = (
+    productId: string,
+    productUpdateBody: BodyType<ProductUpdateBody>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeProductOut>(
+      {url: `/api/v1/intelbook/products/${productId}`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: productUpdateBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getProductsUpdateProductMutationKey = () => ['productsUpdateProduct'] as const;
+
+export const getProductsUpdateProductMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof productsUpdateProduct>>, TError,ProductsUpdateProductMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof productsUpdateProduct>>, TError,ProductsUpdateProductMutationVariables, TContext> => {
+
+const mutationKey = getProductsUpdateProductMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof productsUpdateProduct>>, ProductsUpdateProductMutationVariables> = (props) => {
+          const {productId,data} = props ?? {};
+
+          return  productsUpdateProduct(productId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ProductsUpdateProductMutationResult = NonNullable<Awaited<ReturnType<typeof productsUpdateProduct>>>
+    export type ProductsUpdateProductMutationBody = BodyType<ProductUpdateBody>
+    export type ProductsUpdateProductMutationError = ErrorType<HTTPValidationError>
+    export type ProductsUpdateProductMutationVariables = {productId: string;data: BodyType<ProductUpdateBody>}
+
+    /** @summary Update Product */
+export const useProductsUpdateProduct = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof productsUpdateProduct>>, TError,ProductsUpdateProductMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof productsUpdateProduct>>,
+        TError,
+        ProductsUpdateProductMutationVariables,
+        TContext
+      > => {
+      return useMutation(getProductsUpdateProductMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary List Product Fees
+ */
+export const productsListProductFees = (
+    productId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListFeeScheduleOut>(
+      {url: `/api/v1/intelbook/products/${productId}/fee-schedules`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getProductsListProductFeesQueryKey = (productId: string,) => {
+    return [
+    `/api/v1/intelbook/products/${productId}/fee-schedules`
+    ] as const;
+    }
+
+
+export const getProductsListProductFeesQueryOptions = <TData = Awaited<ReturnType<typeof productsListProductFees>>, TError = ErrorType<HTTPValidationError>>(productId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsListProductFees>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getProductsListProductFeesQueryKey(productId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof productsListProductFees>>> = ({ signal }) => productsListProductFees(productId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: productId !== null && productId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof productsListProductFees>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ProductsListProductFeesQueryResult = NonNullable<Awaited<ReturnType<typeof productsListProductFees>>>
+export type ProductsListProductFeesQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary List Product Fees */
+export function useProductsListProductFees<TData = Awaited<ReturnType<typeof productsListProductFees>>, TError = ErrorType<HTTPValidationError>>(
+ productId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsListProductFees>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof productsListProductFees>>,
+          TError,
+          Awaited<ReturnType<typeof productsListProductFees>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Product Fees */
+export function useProductsListProductFees<TData = Awaited<ReturnType<typeof productsListProductFees>>, TError = ErrorType<HTTPValidationError>>(
+ productId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsListProductFees>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof productsListProductFees>>,
+          TError,
+          Awaited<ReturnType<typeof productsListProductFees>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Product Fees */
+export function useProductsListProductFees<TData = Awaited<ReturnType<typeof productsListProductFees>>, TError = ErrorType<HTTPValidationError>>(
+ productId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsListProductFees>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Product Fees */
+export function useProductsListProductFees<TData = Awaited<ReturnType<typeof productsListProductFees>>, TError = ErrorType<HTTPValidationError>>(
+ productId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsListProductFees>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getProductsListProductFeesQueryOptions(productId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Add Product Fees
+ */
+export const productsAddProductFees = (
+    productId: string,
+    feeBody: BodyType<FeeBody>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeFeeScheduleOut>(
+      {url: `/api/v1/intelbook/products/${productId}/fee-schedules`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: feeBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getProductsAddProductFeesMutationKey = () => ['productsAddProductFees'] as const;
+
+export const getProductsAddProductFeesMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof productsAddProductFees>>, TError,ProductsAddProductFeesMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof productsAddProductFees>>, TError,ProductsAddProductFeesMutationVariables, TContext> => {
+
+const mutationKey = getProductsAddProductFeesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof productsAddProductFees>>, ProductsAddProductFeesMutationVariables> = (props) => {
+          const {productId,data} = props ?? {};
+
+          return  productsAddProductFees(productId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ProductsAddProductFeesMutationResult = NonNullable<Awaited<ReturnType<typeof productsAddProductFees>>>
+    export type ProductsAddProductFeesMutationBody = BodyType<FeeBody>
+    export type ProductsAddProductFeesMutationError = ErrorType<HTTPValidationError>
+    export type ProductsAddProductFeesMutationVariables = {productId: string;data: BodyType<FeeBody>}
+
+    /** @summary Add Product Fees */
+export const useProductsAddProductFees = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof productsAddProductFees>>, TError,ProductsAddProductFeesMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof productsAddProductFees>>,
+        TError,
+        ProductsAddProductFeesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getProductsAddProductFeesMutationOptions(options), queryClient);
     }
 

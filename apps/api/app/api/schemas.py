@@ -185,6 +185,8 @@ class AccountOut(OutModel):
     holder_id: str
     holder_code: str
     holder_name: str
+    product_id: str | None
+    product_name: str | None
     account_code: str
     label: str | None
     account_type: str
@@ -203,3 +205,100 @@ class AccountOut(OutModel):
     data_version: int
     created_at: datetime
     updated_at: datetime | None
+
+
+class ProductOut(OutModel):
+    id: str
+    name: str
+    business_line: str
+    product_type: str
+    manager: str | None
+    mandate: str | None
+    currency: str
+    inception_date: date | None
+    status: str
+    account_count: int
+    investment_count: int
+    data_version: int
+    created_at: datetime
+    updated_at: datetime | None
+
+
+class InvestmentOut(OutModel):
+    id: str
+    account_id: str
+    account_code: str
+    client_id: str
+    product_id: str
+    product_name: str
+    start_date: date
+    end_date: date | None
+    committed_amount: str | None
+    subscribed_amount: str | None
+    currency: str
+    status: str
+    data_version: int
+    created_at: datetime
+    updated_at: datetime | None
+
+
+class FeeScheduleOut(OutModel):
+    id: str
+    scope: str
+    scope_id: str
+    fee_party: str
+    operation_fee_pct: str | None
+    management_fee_pct: str | None
+    performance_fee_pct: str | None
+    hurdle_pct: str | None
+    high_water_mark: bool
+    catch_up: bool
+    crystallisation: str | None
+    effective_from: date
+    effective_to: date | None
+    is_current: bool
+    approved: bool
+    notes: str | None
+    created_at: datetime
+
+
+class InstrumentOut(OutModel):
+    id: str
+    isin: str | None
+    name: str
+    short_name: str | None
+    asset_class: str
+    sub_class: str | None
+    nse_symbol: str | None
+    bse_code: str | None
+    amfi_code: str | None
+    ticker: str | None
+    exchange: str | None
+    country: str
+    currency: str
+    sector: str | None
+    crest_sector: str | None
+    mf_category: str | None
+    plan: str | None
+    option: str | None
+    expense_ratio: str | None
+    status: str
+    merged_into_id: str | None
+    merged_into_name: str | None
+    verified_at: datetime | None
+    source: str | None
+    data_version: int
+    created_at: datetime
+    updated_at: datetime | None
+
+
+class InstrumentAliasOut(OutModel):
+    id: str
+    alias: str
+    alias_type: str
+    confirmed: bool
+    created_at: datetime
+
+
+class InstrumentDetailOut(InstrumentOut):
+    aliases: list[InstrumentAliasOut]

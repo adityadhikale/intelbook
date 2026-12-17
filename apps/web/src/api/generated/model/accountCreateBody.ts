@@ -29,6 +29,7 @@ export interface AccountCreateBody {
   label?: string | null;
   notes?: string | null;
   openedOn?: string | null;
+  productId?: string | null;
   /**
      * @minLength 1
      * @maxLength 200

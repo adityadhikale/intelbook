@@ -2,8 +2,7 @@
 
 Client → Holder → Account. The Account Code is unique within the client for good (a deleted
 account keeps its code). The holder must belong to the same client: a composite foreign key
-makes the database refuse anything else. The product link (product_id) joins when the
-products table exists.
+makes the database refuse anything else. A PMS account links to its product.
 """
 
 from __future__ import annotations
@@ -67,6 +66,11 @@ class Account(StandardColumns, Base):
             postgresql_where=text("is_deleted = false"),
         ),
         Index(
+            "ix_ib_accounts_product_id",
+            "product_id",
+            postgresql_where=text("is_deleted = false"),
+        ),
+        Index(
             "ix_ib_accounts_holder_id",
             "holder_id",
             postgresql_where=text("is_deleted = false"),
@@ -87,6 +91,9 @@ class Account(StandardColumns, Base):
     dp_id: Mapped[str | None] = mapped_column(Text)
     currency: Mapped[str] = mapped_column(Text, server_default=text("'INR'"))
     is_advised: Mapped[bool] = mapped_column(Boolean)
+    product_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("ib_products.id")
+    )
     sleeve: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(Text, server_default=text("'active'"))
     opened_on: Mapped[date | None] = mapped_column(Date)

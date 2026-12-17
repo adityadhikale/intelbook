@@ -11,6 +11,8 @@ Commands:
   export-openapi Write the OpenAPI schema for the web app's generated client.
   template-blank Write a blank Excel template (--out FILE or folder, optional --client-code).
   template-docs  Write docs/template-spec.md from the template spec JSON.
+  load-instruments  Load the instrument master from a file you supply (--source nse|bse|amfi
+                 --file PATH). Reads the file from disk; downloads nothing. Safe to repeat.
 """
 
 from __future__ import annotations
@@ -32,6 +34,8 @@ from app.db.session import session_factory
 from app.services.audit import ChainReport, record_verification, verify_chain
 from app.services.auth import AuthServices, bootstrap_admin
 from app.services.email import ConsoleEmailSender
+from app.services.instrument_seed import PARSERS, load_records, read_text
+from app.services.instrument_seed import SOURCES as SEED_SOURCES
 from app.template.spec import TemplateSpecError
 
 
@@ -121,6 +125,29 @@ async def _create_admin(email: str, full_name: str) -> str:
             return await bootstrap_admin(db, services, email, full_name)
     finally:
         await engine.dispose()
+
+
+async def _load_instruments(source: str, path: Path) -> dict[str, object]:
+    settings = get_settings()
+    if not settings.database_url:
+        raise SystemExit("Missing settings: IB_DATABASE_URL")
+    records = PARSERS[source](read_text(path))
+    engine = create_async_engine(settings.database_url, pool_size=1, max_overflow=0)
+    try:
+        async with session_factory(engine)() as db:
+            report = await load_records(db, source, records)
+        return report.summary()
+    finally:
+        await engine.dispose()
+
+
+def _load_instruments_command(args: argparse.Namespace) -> int:
+    path = Path(args.file)
+    if not path.is_file():
+        print("The file was not found.", file=sys.stderr)
+        return EXIT_SETTINGS
+    print(json.dumps(asyncio.run(_load_instruments(args.source, path))))
+    return 0
 
 
 def _create_admin_command(args: argparse.Namespace) -> int:
@@ -229,6 +256,11 @@ def main(argv: list[str] | None = None) -> int:
     docs = sub.add_parser("template-docs", help="Write the template spec as Markdown")
     docs.add_argument("--out", required=True, help="Output .md file")
     docs.add_argument("--version", default="IB-T1.0", help="Template version")
+    load = sub.add_parser(
+        "load-instruments", help="Load the instrument master from a file (reads it from disk)"
+    )
+    load.add_argument("--source", required=True, choices=SEED_SOURCES)
+    load.add_argument("--file", required=True, help="The NSE, BSE or AMFI file you downloaded")
     args = parser.parse_args(argv)
     commands = {
         "bootstrap-db": _bootstrap_db,
@@ -237,6 +269,7 @@ def main(argv: list[str] | None = None) -> int:
         "export-openapi": _export_openapi_command,
         "template-blank": _template_blank_command,
         "template-docs": _template_docs_command,
+        "load-instruments": _load_instruments_command,
     }
     try:
         return commands[args.command](args)

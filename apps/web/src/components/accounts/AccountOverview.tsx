@@ -1,13 +1,14 @@
 "use client";
 
-// Account page (PLAN.md §15 screen 6): the account's details. Holdings, snapshots and fee terms
-// join in later slices. Analyst and Admin edit; a Viewer sees the External Ref masked.
+// Account page (PLAN.md §15 screen 6): the account's details, its client investments and fee
+// terms. Holdings and snapshots join in later slices. Analyst and Admin edit; a Viewer sees the External Ref masked.
 import { ArrowLeft, Pencil } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
 import { useAccountsGetAccount } from "@/api/generated/intelbook";
 import { AccountDialog } from "@/components/accounts/AccountDialog";
+import { InvestmentsSection } from "@/components/investments/InvestmentsSection";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -81,6 +82,13 @@ export function AccountOverview({ clientId, accountId }: { clientId: string; acc
           </Detail>
           <Detail term="Type">{label(ACCOUNT_TYPE_LABEL, a.accountType)}</Detail>
           <Detail term="Provider">{a.provider}</Detail>
+          <Detail term="Product">
+            {a.productId ? (
+              <Link href={`/products/${a.productId}`} className="hover:underline">{a.productName}</Link>
+            ) : (
+              "—"
+            )}
+          </Detail>
           <Detail term="Currency">{a.currency}</Detail>
           <Detail term="External Ref"><span className="font-mono tabular-nums">{a.externalRef ?? "—"}</span></Detail>
           <Detail term="Depository">{a.depository ?? "—"}</Detail>
@@ -95,6 +103,8 @@ export function AccountOverview({ clientId, accountId }: { clientId: string; acc
           </div>
         </dl>
       </section>
+
+      <InvestmentsSection accountId={accountId} />
 
       <section className="grid gap-2" aria-label="Holdings">
         <h2 className="text-base font-semibold">Holdings</h2>

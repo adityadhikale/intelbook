@@ -25,6 +25,8 @@ export interface AccountOut {
   label: string | null;
   notes: string | null;
   openedOn: string | null;
+  productId: string | null;
+  productName: string | null;
   provider: string;
   sleeve: string | null;
   status: string;

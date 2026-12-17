@@ -15,6 +15,7 @@ import {
   getAccountsGetAccountQueryKey,
   getAccountsListAccountsQueryKey,
   useHoldersListHolders,
+  useProductsListProducts,
 } from "@/api/generated/intelbook";
 import type {
   AccountCreateBody,
@@ -50,8 +51,9 @@ const schema = z
     accountCode: z
       .string()
       .transform((v) => v.trim().toUpperCase())
-      .refine((v) => ACCOUNT_CODE_PATTERN.test(v), "2 to 20 letters, digits or hyphens, e.g. RISHI-DMT-ZER."),
+      .refine((v) => ACCOUNT_CODE_PATTERN.test(v), "2 to 20 letters, digits or hyphens, e.g. SHAH-DMT-ZER."),
     holderId: z.string().min(1, "Choose the holder."),
+    productId: z.string(),
     accountType: z.string().min(1, "Choose the account type."),
     provider: z.string().trim().min(1, "Enter the provider, e.g. Zerodha.").max(200, "Keep this under 200 characters."),
     label: z.string().max(200, "Keep this under 200 characters."),
@@ -70,6 +72,9 @@ const schema = z
     notes: z.string().max(2000, "Keep notes under 2,000 characters."),
   })
   .superRefine((v, ctx) => {
+    if (v.accountType === "pms" && v.productId === NONE) {
+      ctx.addIssue({ code: "custom", path: ["productId"], message: "Choose the PMS product." });
+    }
     const today = todayInIndia();
     if (v.openedOn > today && v.openedOn) {
       ctx.addIssue({ code: "custom", path: ["openedOn"], message: "The opening date cannot be in the future." });
@@ -93,6 +98,7 @@ function defaults(account?: AccountOut, holderId?: string): Values {
   return {
     accountCode: account?.accountCode ?? "",
     holderId: account?.holderId ?? holderId ?? "",
+    productId: account?.productId ?? NONE,
     accountType: account?.accountType ?? "demat",
     provider: account?.provider ?? "",
     label: account?.label ?? "",
@@ -115,6 +121,7 @@ export function toAccountCreateBody(v: Clean): AccountCreateBody {
   return {
     accountCode: v.accountCode,
     holderId: v.holderId,
+    productId: v.productId === NONE ? null : v.productId,
     accountType: v.accountType as AccountCreateBody["accountType"],
     provider: v.provider,
     label: orNull(v.label),
@@ -156,6 +163,7 @@ export function AccountDialog({
   const queryClient = useQueryClient();
   const editing = Boolean(account);
   const holders = useHoldersListHolders(clientId, { query: { enabled: open } });
+  const products = useProductsListProducts({ query: { enabled: open } });
   const form = useForm<Values, unknown, Clean>({
     resolver: zodResolver(schema),
     defaultValues: defaults(account, holderId),
@@ -181,6 +189,7 @@ export function AccountDialog({
     onSuccess: (r) => {
       void queryClient.invalidateQueries({ queryKey: getAccountsListAccountsQueryKey(clientId) });
       void queryClient.invalidateQueries({ queryKey: getAccountsGetAccountQueryKey(r.data.id) });
+      void queryClient.invalidateQueries({ queryKey: ["/api/v1/intelbook/products"] }); // use counts
     },
   });
 
@@ -205,7 +214,7 @@ export function AccountDialog({
   );
 
   const select = (
-    name: "holderId" | "accountType" | "depository" | "isAdvised" | "status",
+    name: "holderId" | "productId" | "accountType" | "depository" | "isAdvised" | "status",
     id: string,
     text: string,
     options: [string, string][],
@@ -238,6 +247,13 @@ export function AccountDialog({
     h.id,
     `${h.holderCode} · ${h.name}`,
   ]);
+  // A closed product stays listed when this account already uses it.
+  const productOptions: [string, string][] = [
+    [NONE, "No product"],
+    ...(products.data?.data ?? [])
+      .filter((p) => p.status === "active" || p.id === account?.productId)
+      .map((p): [string, string] => [p.id, p.name]),
+  ];
   const apiError = save.isError ? toApiError(save.error) : null;
   return (
     <Dialog open={open} onOpenChange={close}>
@@ -251,15 +267,16 @@ export function AccountDialog({
         <form id="account-form" className="grid gap-4" noValidate onSubmit={submit}>
           <FormError message={apiError?.message ?? null} />
           <div className="grid gap-x-4 gap-y-3 sm:grid-cols-3">
-            <FormField id="account-code" label="Account Code" autoComplete="off" placeholder="e.g. RISHI-DMT-ZER"
+            <FormField id="account-code" label="Account Code" autoComplete="off" placeholder="e.g. SHAH-DMT-ZER"
               disabled={editing} hint={editing ? "Changed only by an Admin." : undefined}
               error={errors.accountCode?.message} {...form.register("accountCode")} />
             {select("holderId", "account-holder", "Holder", holderOptions, errors.holderId?.message)}
             {select("accountType", "account-type", "Account type", Object.entries(ACCOUNT_TYPE_LABEL))}
+            {select("productId", "account-product", "Product (PMS accounts)", productOptions, errors.productId?.message)}
             <FormField id="account-provider" label="Provider" autoComplete="off" placeholder="e.g. Zerodha"
               error={errors.provider?.message} {...form.register("provider")} />
             <FormField id="account-label" label="Label (optional)" autoComplete="off"
-              placeholder="e.g. Rishi, Zerodha demat" error={errors.label?.message} {...form.register("label")} />
+              placeholder="e.g. Zerodha demat" error={errors.label?.message} {...form.register("label")} />
             <FormField id="account-ref" label="External Ref (optional)" autoComplete="off"
               placeholder="DP ID + client ID, folio, OFIN" error={errors.externalRef?.message}
               {...form.register("externalRef")} />
