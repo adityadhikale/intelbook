@@ -198,6 +198,7 @@ describe("Client overview", () => {
     signedInAs("viewer");
     server.on("GET /clients/c1", [200, ok(client)]);
     server.on("GET /clients/c1/holders", [200, ok([])]);
+    server.on("GET /clients/c1/accounts", [200, ok([])]);
     renderPage("c1");
     expect(await screen.findByRole("heading", { name: "Dummy Family Office" })).toBeInTheDocument();
     expect(screen.getByText("CCL-000001")).toBeInTheDocument();

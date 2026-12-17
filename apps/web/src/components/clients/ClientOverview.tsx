@@ -7,6 +7,7 @@ import Link from "next/link";
 
 import { useClientsGetClient } from "@/api/generated/intelbook";
 import { BusinessLineBadges, ClientStatusBadge } from "@/components/clients/ClientBadges";
+import { AccountsSection } from "@/components/accounts/AccountsSection";
 import { HoldersSection } from "@/components/holders/HoldersSection";
 import { CLIENT_TYPE_LABEL, label, RISK_PROFILE_LABEL } from "@/lib/clients";
 import { formatDate, formatDateTime } from "@/lib/format";
@@ -20,15 +21,6 @@ function Detail({ term, children }: { term: string; children: React.ReactNode })
       <dt className="text-xs text-muted-foreground">{term}</dt>
       <dd className="text-sm">{children}</dd>
     </div>
-  );
-}
-
-function Empty({ title, text }: { title: string; text: string }) {
-  return (
-    <section className="grid gap-2" aria-label={title}>
-      <h2 className="text-base font-semibold">{title}</h2>
-      <p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">{text}</p>
-    </section>
   );
 }
 
@@ -92,7 +84,7 @@ export function ClientOverview({ id }: { id: string }) {
       </section>
 
       <HoldersSection clientId={c.id} />
-      <Empty title="Accounts" text="No accounts yet." />
+      <AccountsSection clientId={c.id} />
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { useHoldersGetHolder, useHoldersRevealPan } from "@/api/generated/intelbook";
+import { AccountsSection } from "@/components/accounts/AccountsSection";
 import { HolderDialog } from "@/components/holders/HolderDialog";
 import { Button } from "@/components/ui/button";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -128,10 +129,7 @@ export function HolderOverview({ clientId, holderId }: { clientId: string; holde
         </dl>
       </section>
 
-      <section className="grid gap-2" aria-label="Accounts">
-        <h2 className="text-base font-semibold">Accounts</h2>
-        <p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">No accounts yet.</p>
-      </section>
+      <AccountsSection clientId={clientId} holderId={holderId} />
 
       {can("edit_in_portal") ? (
         <HolderDialog open={editing} onOpenChange={setEditing} clientId={clientId} holder={h} />

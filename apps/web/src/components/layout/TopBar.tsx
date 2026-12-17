@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Fragment, useState, type FormEvent } from "react";
 
-import { useClientsGetClient, useHoldersGetHolder } from "@/api/generated/intelbook";
+import { useAccountsGetAccount, useClientsGetClient, useHoldersGetHolder } from "@/api/generated/intelbook";
 
 import { BrandMark } from "@/components/layout/BrandMark";
 import { MobileNav } from "@/components/layout/Sidebar";
@@ -36,6 +36,7 @@ const SECTION: Record<string, string> = {
   users: "Users",
   profile: "Profile",
   holders: "Holders",
+  accounts: "Accounts",
 };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -45,12 +46,17 @@ function Breadcrumb() {
   const parts = pathname.split("/").filter(Boolean);
   const clientId = parts[0] === "clients" && parts[1] && UUID.test(parts[1]) ? parts[1] : "";
   const holderId = clientId && parts[2] === "holders" && parts[3] && UUID.test(parts[3]) ? parts[3] : "";
+  const accountId =
+    clientId && parts[2] === "accounts" && parts[3] && UUID.test(parts[3]) ? parts[3] : "";
   const client = useClientsGetClient(clientId, {
     // The page itself reports a failure; the breadcrumb just falls back to "Client".
     query: { enabled: Boolean(clientId), meta: { silent: true } },
   });
   const holder = useHoldersGetHolder(holderId, {
     query: { enabled: Boolean(holderId), meta: { silent: true } },
+  });
+  const account = useAccountsGetAccount(accountId, {
+    query: { enabled: Boolean(accountId), meta: { silent: true } },
   });
   const crumbs = parts.map((part, i) => ({
     href: `/${parts.slice(0, i + 1).join("/")}`,
@@ -59,7 +65,9 @@ function Breadcrumb() {
         ? (client.data?.data?.clientCode ?? "Client")
         : part === holderId
           ? (holder.data?.data?.holderCode ?? "Holder")
-          : (SECTION[part] ?? part),
+          : part === accountId
+            ? (account.data?.data?.accountCode ?? "Account")
+            : (SECTION[part] ?? part),
   }));
   return (
     <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-2 text-[13px] font-medium md:flex">
@@ -69,7 +77,7 @@ function Breadcrumb() {
           <span aria-hidden="true" className="text-muted-foreground">/</span>
           {i === crumbs.length - 1 ? (
             <span aria-current="page" className="truncate tabular-nums">{crumb.text}</span>
-          ) : (SECTION[parts[i]] || parts[i] === clientId) && !["admin", "holders"].includes(parts[i]) ? (
+          ) : (SECTION[parts[i]] || parts[i] === clientId) && !["admin", "holders", "accounts"].includes(parts[i]) ? (
             <Link href={crumb.href} className="text-muted-foreground hover:text-foreground">{crumb.text}</Link>
           ) : (
             <span className="text-muted-foreground">{crumb.text}</span>

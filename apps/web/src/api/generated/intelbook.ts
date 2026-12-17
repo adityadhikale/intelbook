@@ -24,6 +24,9 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AccountCreateBody,
+  AccountDeleteBody,
+  AccountUpdateBody,
   ChangePasswordBody,
   ClientCreateBody,
   ClientDeleteBody,
@@ -32,11 +35,13 @@ import type {
   ConfirmBody,
   DeleteBody,
   EnrollBody,
+  EnvelopeAccountOut,
   EnvelopeAdminUserOut,
   EnvelopeClientOut,
   EnvelopeEnrollmentConfirmedOut,
   EnvelopeEnrollmentOut,
   EnvelopeHolderOut,
+  EnvelopeListAccountOut,
   EnvelopeListAdminUserOut,
   EnvelopeListClientOut,
   EnvelopeListHolderOut,
@@ -83,6 +88,233 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+/**
+ * @summary Delete Account
+ */
+export const accountsDeleteAccount = (
+    accountId: string,
+    accountDeleteBody: BodyType<AccountDeleteBody>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeNoneType>(
+      {url: `/api/v1/intelbook/accounts/${accountId}`, method: 'DELETE',
+      headers: {'Content-Type': 'application/json', },
+      data: accountDeleteBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAccountsDeleteAccountMutationKey = () => ['accountsDeleteAccount'] as const;
+
+export const getAccountsDeleteAccountMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof accountsDeleteAccount>>, TError,AccountsDeleteAccountMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof accountsDeleteAccount>>, TError,AccountsDeleteAccountMutationVariables, TContext> => {
+
+const mutationKey = getAccountsDeleteAccountMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof accountsDeleteAccount>>, AccountsDeleteAccountMutationVariables> = (props) => {
+          const {accountId,data} = props ?? {};
+
+          return  accountsDeleteAccount(accountId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AccountsDeleteAccountMutationResult = NonNullable<Awaited<ReturnType<typeof accountsDeleteAccount>>>
+    export type AccountsDeleteAccountMutationBody = BodyType<AccountDeleteBody>
+    export type AccountsDeleteAccountMutationError = ErrorType<HTTPValidationError>
+    export type AccountsDeleteAccountMutationVariables = {accountId: string;data: BodyType<AccountDeleteBody>}
+
+    /** @summary Delete Account */
+export const useAccountsDeleteAccount = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof accountsDeleteAccount>>, TError,AccountsDeleteAccountMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof accountsDeleteAccount>>,
+        TError,
+        AccountsDeleteAccountMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAccountsDeleteAccountMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary Get Account
+ */
+export const accountsGetAccount = (
+    accountId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeAccountOut>(
+      {url: `/api/v1/intelbook/accounts/${accountId}`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getAccountsGetAccountQueryKey = (accountId: string,) => {
+    return [
+    `/api/v1/intelbook/accounts/${accountId}`
+    ] as const;
+    }
+
+
+export const getAccountsGetAccountQueryOptions = <TData = Awaited<ReturnType<typeof accountsGetAccount>>, TError = ErrorType<HTTPValidationError>>(accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof accountsGetAccount>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAccountsGetAccountQueryKey(accountId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof accountsGetAccount>>> = ({ signal }) => accountsGetAccount(accountId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: accountId !== null && accountId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof accountsGetAccount>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AccountsGetAccountQueryResult = NonNullable<Awaited<ReturnType<typeof accountsGetAccount>>>
+export type AccountsGetAccountQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary Get Account */
+export function useAccountsGetAccount<TData = Awaited<ReturnType<typeof accountsGetAccount>>, TError = ErrorType<HTTPValidationError>>(
+ accountId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof accountsGetAccount>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof accountsGetAccount>>,
+          TError,
+          Awaited<ReturnType<typeof accountsGetAccount>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Account */
+export function useAccountsGetAccount<TData = Awaited<ReturnType<typeof accountsGetAccount>>, TError = ErrorType<HTTPValidationError>>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof accountsGetAccount>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof accountsGetAccount>>,
+          TError,
+          Awaited<ReturnType<typeof accountsGetAccount>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Account */
+export function useAccountsGetAccount<TData = Awaited<ReturnType<typeof accountsGetAccount>>, TError = ErrorType<HTTPValidationError>>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof accountsGetAccount>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Account */
+export function useAccountsGetAccount<TData = Awaited<ReturnType<typeof accountsGetAccount>>, TError = ErrorType<HTTPValidationError>>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof accountsGetAccount>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAccountsGetAccountQueryOptions(accountId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Update Account
+ */
+export const accountsUpdateAccount = (
+    accountId: string,
+    accountUpdateBody: BodyType<AccountUpdateBody>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeAccountOut>(
+      {url: `/api/v1/intelbook/accounts/${accountId}`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: accountUpdateBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAccountsUpdateAccountMutationKey = () => ['accountsUpdateAccount'] as const;
+
+export const getAccountsUpdateAccountMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof accountsUpdateAccount>>, TError,AccountsUpdateAccountMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof accountsUpdateAccount>>, TError,AccountsUpdateAccountMutationVariables, TContext> => {
+
+const mutationKey = getAccountsUpdateAccountMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof accountsUpdateAccount>>, AccountsUpdateAccountMutationVariables> = (props) => {
+          const {accountId,data} = props ?? {};
+
+          return  accountsUpdateAccount(accountId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AccountsUpdateAccountMutationResult = NonNullable<Awaited<ReturnType<typeof accountsUpdateAccount>>>
+    export type AccountsUpdateAccountMutationBody = BodyType<AccountUpdateBody>
+    export type AccountsUpdateAccountMutationError = ErrorType<HTTPValidationError>
+    export type AccountsUpdateAccountMutationVariables = {accountId: string;data: BodyType<AccountUpdateBody>}
+
+    /** @summary Update Account */
+export const useAccountsUpdateAccount = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof accountsUpdateAccount>>, TError,AccountsUpdateAccountMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof accountsUpdateAccount>>,
+        TError,
+        AccountsUpdateAccountMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAccountsUpdateAccountMutationOptions(options), queryClient);
+    }
 
 /**
  * @summary List Users
@@ -1951,6 +2183,166 @@ export const useClientsUpdateClient = <TError = ErrorType<HTTPValidationError>,
         TContext
       > => {
       return useMutation(getClientsUpdateClientMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary List Accounts
+ */
+export const accountsListAccounts = (
+    clientId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListAccountOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/accounts`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getAccountsListAccountsQueryKey = (clientId: string,) => {
+    return [
+    `/api/v1/intelbook/clients/${clientId}/accounts`
+    ] as const;
+    }
+
+
+export const getAccountsListAccountsQueryOptions = <TData = Awaited<ReturnType<typeof accountsListAccounts>>, TError = ErrorType<HTTPValidationError>>(clientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof accountsListAccounts>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAccountsListAccountsQueryKey(clientId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof accountsListAccounts>>> = ({ signal }) => accountsListAccounts(clientId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: clientId !== null && clientId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof accountsListAccounts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AccountsListAccountsQueryResult = NonNullable<Awaited<ReturnType<typeof accountsListAccounts>>>
+export type AccountsListAccountsQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary List Accounts */
+export function useAccountsListAccounts<TData = Awaited<ReturnType<typeof accountsListAccounts>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof accountsListAccounts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof accountsListAccounts>>,
+          TError,
+          Awaited<ReturnType<typeof accountsListAccounts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Accounts */
+export function useAccountsListAccounts<TData = Awaited<ReturnType<typeof accountsListAccounts>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof accountsListAccounts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof accountsListAccounts>>,
+          TError,
+          Awaited<ReturnType<typeof accountsListAccounts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Accounts */
+export function useAccountsListAccounts<TData = Awaited<ReturnType<typeof accountsListAccounts>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof accountsListAccounts>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Accounts */
+export function useAccountsListAccounts<TData = Awaited<ReturnType<typeof accountsListAccounts>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof accountsListAccounts>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAccountsListAccountsQueryOptions(clientId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Create Account
+ */
+export const accountsCreateAccount = (
+    clientId: string,
+    accountCreateBody: BodyType<AccountCreateBody>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeAccountOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/accounts`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: accountCreateBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAccountsCreateAccountMutationKey = () => ['accountsCreateAccount'] as const;
+
+export const getAccountsCreateAccountMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof accountsCreateAccount>>, TError,AccountsCreateAccountMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof accountsCreateAccount>>, TError,AccountsCreateAccountMutationVariables, TContext> => {
+
+const mutationKey = getAccountsCreateAccountMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof accountsCreateAccount>>, AccountsCreateAccountMutationVariables> = (props) => {
+          const {clientId,data} = props ?? {};
+
+          return  accountsCreateAccount(clientId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AccountsCreateAccountMutationResult = NonNullable<Awaited<ReturnType<typeof accountsCreateAccount>>>
+    export type AccountsCreateAccountMutationBody = BodyType<AccountCreateBody>
+    export type AccountsCreateAccountMutationError = ErrorType<HTTPValidationError>
+    export type AccountsCreateAccountMutationVariables = {clientId: string;data: BodyType<AccountCreateBody>}
+
+    /** @summary Create Account */
+export const useAccountsCreateAccount = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof accountsCreateAccount>>, TError,AccountsCreateAccountMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof accountsCreateAccount>>,
+        TError,
+        AccountsCreateAccountMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAccountsCreateAccountMutationOptions(options), queryClient);
     }
 
 /**

@@ -4,7 +4,7 @@
 // in full but never shown again: the page shows XXXXXX234F, and only an Admin can reveal it.
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -125,11 +125,14 @@ export function HolderDialog({
   const queryClient = useQueryClient();
   const editing = Boolean(holder);
   const form = useForm<Values, unknown, Clean>({ resolver: zodResolver(schema), defaultValues: defaults(holder) });
-  // Start from the holder as it is now each time the dialog opens.
   const { reset } = form;
+  // Start from the holder as it is when the dialog opens; a refetch while it is open must not
+  // wipe what the user has typed.
+  const latest = useRef(holder);
+  latest.current = holder;
   useEffect(() => {
-    if (open) reset(defaults(holder));
-  }, [open, holder, reset]);
+    if (open) reset(defaults(latest.current));
+  }, [open, reset]);
   const { errors } = form.formState;
 
   const save = useMutation({
