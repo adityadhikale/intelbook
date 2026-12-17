@@ -407,7 +407,7 @@ async def test_idle_session_cannot_refresh(client: TestClient, owner: asyncpg.Co
     user = await _seed("analyst")
     login(client, user)
     await owner.execute(
-        "UPDATE ib_sessions SET last_seen_at = now() - interval '31 minutes' WHERE user_id = $1",
+        "UPDATE ib_sessions SET last_seen_at = now() - interval '121 minutes' WHERE user_id = $1",
         user.id,
     )
     r = client.post(f"{BASE}/auth/refresh")
@@ -429,12 +429,12 @@ async def test_refreshing_alone_does_not_keep_a_session_alive(
     user = await _seed("analyst")
     login(client, user)
     await owner.execute(
-        "UPDATE ib_sessions SET last_seen_at = now() - interval '20 minutes' WHERE user_id = $1",
+        "UPDATE ib_sessions SET last_seen_at = now() - interval '100 minutes' WHERE user_id = $1",
         user.id,
     )
     assert client.post(f"{BASE}/auth/refresh").status_code == 200  # timer refresh, no activity
     await owner.execute(
-        "UPDATE ib_sessions SET last_seen_at = last_seen_at - interval '11 minutes' "
+        "UPDATE ib_sessions SET last_seen_at = last_seen_at - interval '21 minutes' "
         "WHERE user_id = $1", user.id,
     )  # fmt: skip
     r = client.post(f"{BASE}/auth/refresh")

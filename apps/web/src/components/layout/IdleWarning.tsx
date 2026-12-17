@@ -26,7 +26,7 @@ export function IdleWarning({
         <AlertDialogHeader>
           <AlertDialogTitle>Are you still there?</AlertDialogTitle>
           <AlertDialogDescription>
-            For security, IntelBook signs you out after 30 minutes without activity. You will be
+            For security, IntelBook signs you out after 2 hours without activity. You will be
             signed out in {secondsLeft ?? 0} seconds.
           </AlertDialogDescription>
         </AlertDialogHeader>

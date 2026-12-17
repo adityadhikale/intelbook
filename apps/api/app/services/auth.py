@@ -50,7 +50,7 @@ MAX_FAILED_LOGINS = 5
 LOCK_DURATION = timedelta(minutes=15)
 REFRESH_TTL = timedelta(days=7)
 ABSOLUTE_SESSION = timedelta(hours=12)
-DEFAULT_IDLE_MINUTES = 30
+DEFAULT_IDLE_MINUTES = 120
 INVITE_TTL = timedelta(hours=72)
 RESET_TTL = timedelta(hours=1)
 RECENT_MFA = timedelta(hours=12)

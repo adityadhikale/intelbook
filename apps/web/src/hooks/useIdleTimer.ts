@@ -1,13 +1,13 @@
 "use client";
 
-// Sign out after 30 minutes without interaction, with a 60-second warning (PLAN.md §19.4).
+// Sign out after 2 hours without interaction, with a 60-second warning (PLAN.md §19.4).
 // Activity in any IntelBook tab counts: the last activity time is shared through
 // localStorage (a timestamp only). While the user is active, the session is kept alive on
 // the server with an occasional API call, because the server's idle limit counts API
 // activity, not mouse movement.
 import { useCallback, useEffect, useRef, useState } from "react";
 
-export const IDLE_LIMIT_MS = 30 * 60_000;
+export const IDLE_LIMIT_MS = 120 * 60_000;
 export const WARNING_MS = 60_000;
 const KEEP_ALIVE_EVERY_MS = 5 * 60_000;
 const STORAGE_KEY = "intelbook-last-activity";

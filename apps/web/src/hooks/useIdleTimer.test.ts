@@ -17,7 +17,7 @@ function setup() {
 }
 
 describe("useIdleTimer", () => {
-  it("warns a minute before and signs out after 30 idle minutes", () => {
+  it("warns a minute before and signs out after 2 idle hours", () => {
     const { onIdle, hook } = setup();
     act(() => vi.advanceTimersByTime(IDLE_LIMIT_MS - WARNING_MS + 1000));
     expect(hook.result.current.secondsLeft).toBeGreaterThan(0);

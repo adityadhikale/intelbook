@@ -170,7 +170,7 @@ There are three roles. All users are created by an Admin inside IntelBook. **Def
 - **MFA**: TOTP (authenticator app) **mandatory for Admins**, available to everyone (recommended). Ten single-use recovery codes are issued at enrolment. Admins can reset another user's MFA (audited).
 - **Password reset**: there is no self-service "Forgot password" link. A user who forgets the password asks an Admin, who clicks **Send reset link** in Admin → Users; the emailed link expires in **1 hour**.
 - **Password policy**: minimum 12 characters, checked against a common-password list; stored as bcrypt (cost 12). Five failed logins lock the account for 15 minutes (audited `LOGIN_LOCKED`).
-- **Sessions**: access token 15 minutes; refresh token 7 days with rotation; **idle timeout 30 minutes** (no API activity → refresh refused); absolute session limit 12 hours.
+- **Sessions**: access token 15 minutes; refresh token 7 days with rotation; **idle timeout 2 hours** (no API activity → refresh refused); absolute session limit 12 hours.
 - **Per-client restriction** (`ib_user_client_access`) exists in the schema and is switched off at launch (setting `client_access_restriction_enabled = false`).
 
 ### 5.2 Personas
@@ -276,13 +276,13 @@ Each module states what it does, why, who uses it, its requirements, and success
 **Requirements.**
 - JWT signed HS256 with `IB_JWT_SECRET` from the secret store (Stage 1: Render environment variables; Stage 2: Azure Key Vault); header carries `kid` so the secret can be rotated. Claims: `sub` (user id), `sid` (session id), `role` (**UI hint only**), `iat`, `exp`.
 - **The backend never trusts the role claim.** On every request `get_current_user()` loads the user and session from the database (cached ≤ 30 s per process) and checks `is_active`, session not revoked and role. Role changes and deactivation therefore take effect within 30 seconds.
-- Refresh: `POST /auth/refresh` rotates the refresh token (old one invalidated; reuse of an old token revokes the whole session as a theft signal). Refused if `now − last_seen_at > 30 min` (idle) or `now − created_at > 12 h` (absolute).
+- Refresh: `POST /auth/refresh` rotates the refresh token (old one invalidated; reuse of an old token revokes the whole session as a theft signal). Refused if `now − last_seen_at > 2 h` (idle) or `now − created_at > 12 h` (absolute).
 - Frontend refreshes proactively 30 s before access-token expiry using one shared refresh promise (no parallel refresh race).
 - Logout: `POST /auth/logout` sets `ib_sessions.revoked_at`, clears the cookie.
 - Audit events: `LOGIN`, `LOGIN_FAIL`, `LOGIN_LOCKED`, `MFA_FAIL`, `LOGOUT`, `SESSION_EXPIRED`, `USER_INVITE`, `USER_ROLE_CHANGE`, `USER_DEACTIVATE`, `USER_REACTIVATE`, `USER_DELETE`, `PASSWORD_RESET_SENT`, `PASSWORD_SET`, `MFA_ENROLLED`, `MFA_RESET`.
 
 **Success.** User logs in, lands on Firm Home; tokens refresh silently while they work.
-**Failure.** Wrong email or password → 401 "Email or password is incorrect" (same message for both). Locked → 423 "Account locked for 15 minutes". Wrong MFA code → 401, counts towards lockout. Idle > 30 min → redirect to `/login?reason=expired` with "Your session expired". Deactivated → 401 and all sessions revoked.
+**Failure.** Wrong email or password → 401 "Email or password is incorrect" (same message for both). Locked → 423 "Account locked for 15 minutes". Wrong MFA code → 401, counts towards lockout. Idle > 2 h → redirect to `/login?reason=expired` with "Your session expired". Deactivated → 401 and all sessions revoked.
 
 ### M2 — Client Directory
 
@@ -1686,7 +1686,7 @@ ib_performance_cache    entity_type TEXT, entity_id UUID, period_code TEXT, as_o
 | boundary_tolerance_days | 7 | Returns |
 | upload_review_expiry_days | 14 | M4 |
 | upload_max_mb / upload_max_rows | 25 / 20000 | E-002 |
-| idle_timeout_minutes | 30 | M1 |
+| idle_timeout_minutes | 120 | M1 |
 | client_access_restriction_enabled | false | §16 |
 
 ### 18.11 Key indexes
@@ -1805,7 +1805,7 @@ intelbook/apps/web/
 3. On page load, the app calls `POST /auth/refresh` to restore the session (cookie), then `GET /auth/me` for user, role and permission list.
 4. `middleware.ts` redirects requests to `/(intelbook)/*` without the refresh cookie to `/login` (a convenience; the API is the real gate).
 5. The role and permission list from `/auth/me` drive UI gating; Viewer write controls are not rendered.
-6. `useIdleTimer` logs the user out after 30 minutes without interaction (matches the server idle timeout) with a 60-second warning dialog.
+6. `useIdleTimer` logs the user out after 2 hours without interaction (matches the server idle timeout) with a 60-second warning dialog.
 
 ### 19.5 State management rules
 
@@ -2105,7 +2105,7 @@ Rough figures for budgeting only; confirm current Supabase, Vercel and Render pr
 ## 22. Security and Data Privacy
 
 ### 22.1 Authentication and sessions
-As M1: invite-only, bcrypt, lockout, TOTP MFA mandatory for Admins, 15-minute access tokens in memory, rotating 7-day refresh tokens in HTTP-only Secure SameSite=Strict cookies, 30-minute idle and 12-hour absolute limits, server-side session revocation, role read from the database on every request.
+As M1: invite-only, bcrypt, lockout, TOTP MFA mandatory for Admins, 15-minute access tokens in memory, rotating 7-day refresh tokens in HTTP-only Secure SameSite=Strict cookies, 2-hour idle and 12-hour absolute limits, server-side session revocation, role read from the database on every request.
 
 ### 22.2 Authorisation
 Default-deny route dependencies (§16); Viewer masking in serializers; per-client restriction available; Admin actions need recent MFA (re-prompt if the last MFA was more than 12 hours ago) for: role changes, PAN reveal, restore, settings, merges.
