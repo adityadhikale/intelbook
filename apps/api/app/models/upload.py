@@ -100,6 +100,7 @@ class Upload(Base):
     discard_reason: Mapped[str | None] = mapped_column(Text)
     failure_detail: Mapped[str | None] = mapped_column(Text)
     data_version: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    run_no: Mapped[int] = mapped_column(Integer, server_default=text("1"))  # the current pass
 
 
 class UploadIssue(Base):
@@ -107,6 +108,7 @@ class UploadIssue(Base):
     __table_args__ = (
         CheckConstraint(f"level IN ({_in(ISSUE_LEVELS)})", name="level"),
         Index("ix_ib_upload_issues_upload_id", "upload_id"),
+        Index("ix_ib_upload_issues_upload_id_run_no", "upload_id", "run_no"),
         Index("ix_ib_upload_issues_change_id", "change_id"),
     )
 
@@ -120,6 +122,7 @@ class UploadIssue(Base):
     row_number: Mapped[int | None] = mapped_column(Integer)
     column_name: Mapped[str | None] = mapped_column(Text)
     message: Mapped[str] = mapped_column(Text)
+    run_no: Mapped[int] = mapped_column(Integer, server_default=text("1"))
     change_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("ib_upload_changes.id")
     )
@@ -134,7 +137,10 @@ class UploadBatch(Base):
     """One account on one as-of date, with its before and after totals."""
 
     __tablename__ = "ib_upload_batches"
-    __table_args__ = (Index("ix_ib_upload_batches_upload_id", "upload_id"),)
+    __table_args__ = (
+        Index("ix_ib_upload_batches_upload_id", "upload_id"),
+        Index("ix_ib_upload_batches_upload_id_run_no", "upload_id", "run_no"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
@@ -144,6 +150,7 @@ class UploadBatch(Base):
     account_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("ib_accounts.id")
     )
+    run_no: Mapped[int] = mapped_column(Integer, server_default=text("1"))
     account_code: Mapped[str | None] = mapped_column(Text)  # as the file names it
     as_of_date: Mapped[date | None] = mapped_column(Date)
     rows_parsed: Mapped[int] = mapped_column(Integer, server_default=text("0"))
@@ -165,6 +172,7 @@ class UploadChange(Base):
             f"match_method IS NULL OR match_method IN ({_in(MATCH_METHODS)})", name="match_method"
         ),
         Index("ix_ib_upload_changes_upload_id", "upload_id"),
+        Index("ix_ib_upload_changes_upload_id_run_no", "upload_id", "run_no"),
         Index("ix_ib_upload_changes_batch_id", "batch_id"),
         Index(
             "ix_ib_upload_changes_upload_id_sheet_name_change_type",
@@ -181,6 +189,7 @@ class UploadChange(Base):
     batch_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("ib_upload_batches.id")
     )
+    run_no: Mapped[int] = mapped_column(Integer, server_default=text("1"))
     sheet_name: Mapped[str] = mapped_column(Text)
     row_number: Mapped[int | None] = mapped_column(Integer)
     entity_type: Mapped[str] = mapped_column(Text)

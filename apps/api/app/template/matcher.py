@@ -35,8 +35,8 @@ from app.template.reader import Issue, Level, ReadResult, Row, shown
 from app.template.spec import Sheet
 from app.template.validate import ISIN_SHAPE
 
-MatchStatus = Literal["matched", "suggested", "candidates", "none"]
-Method = Literal["isin", "code", "alias", "fuzzy"]
+MatchStatus = Literal["matched", "suggested", "candidates", "none", "created"]
+Method = Literal["isin", "code", "alias", "fuzzy", "manual", "created"]
 MAX_CANDIDATES = 3
 ISIN_NAME_FLOOR = 60  # D-324: an ISIN whose instrument's name scores below this needs a look
 # Distinct names scored per file. A name costs about 8 ms against a pool of 40,000 instruments,
@@ -105,6 +105,14 @@ class LineMatch:
     instrument: Candidate | None = None
     score: Decimal | None = None
     candidates: tuple[Scored, ...] = ()
+
+
+@dataclass(frozen=True)
+class Override:
+    """A person's decision for one line: the instrument picked, or None to create a new one
+    (it is inserted as unverified at commit)."""
+
+    instrument: Candidate | None
 
 
 @dataclass
@@ -259,6 +267,7 @@ def match_lines(
     pool: Sequence[Candidate],
     thresholds: Thresholds,
     account_currency: Mapping[str, str],
+    overrides: Mapping[tuple[str, int], Override] | None = None,
 ) -> Outcome:
     """Match every line and run the checks that need the instrument."""
     spec = result.spec.spec if result.spec else None
@@ -269,6 +278,22 @@ def match_lines(
     skipped = 0
     for line in lines:
         classes = allowed.get(line.sheet, [])
+        decided = (overrides or {}).get((line.sheet, line.row))
+        if decided is not None:  # a person has decided: no suggestion, no question
+            picked = decided.instrument
+            outcome.matches.append(
+                LineMatch(
+                    line.sheet,
+                    line.row,
+                    "matched" if picked is not None else "created",
+                    "manual" if picked is not None else "created",
+                    picked,
+                )
+            )
+            if picked is not None:
+                _checks(line, picked, spec.sheets if spec else [], allowed, outcome)
+            _currency_check(line, account_currency, outcome)
+            continue
         hit = exact_match(line, index, classes)
         if hit is not None:
             method, instrument = hit

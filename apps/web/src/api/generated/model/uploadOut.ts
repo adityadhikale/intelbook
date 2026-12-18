@@ -20,6 +20,8 @@ export interface UploadOut {
   processedAt: string | null;
   removedCount: number;
   rowCount: number;
+  run: number;
+  staleOverridden: boolean;
   status: string;
   templateVersion: string | null;
   updatedCount: number;

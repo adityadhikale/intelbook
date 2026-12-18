@@ -1991,6 +1991,74 @@
         "title": "Envelope[Union[SignInOut, NoneType]]",
         "type": "object"
       },
+      "Envelope_UploadAcknowledgedOut_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/UploadAcknowledgedOut"
+          },
+          "isSuccess": {
+            "title": "Issuccess",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "required": [
+          "isSuccess",
+          "message",
+          "data"
+        ],
+        "title": "Envelope[UploadAcknowledgedOut]",
+        "type": "object"
+      },
+      "Envelope_UploadChangeOut_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/UploadChangeOut"
+          },
+          "isSuccess": {
+            "title": "Issuccess",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "required": [
+          "isSuccess",
+          "message",
+          "data"
+        ],
+        "title": "Envelope[UploadChangeOut]",
+        "type": "object"
+      },
       "Envelope_UploadOut_": {
         "properties": {
           "data": {
@@ -5568,6 +5636,33 @@
         "title": "UpdateBody",
         "type": "object"
       },
+      "UploadAcknowledgeIn": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "UploadAcknowledgeIn",
+        "type": "object"
+      },
+      "UploadAcknowledgedOut": {
+        "properties": {
+          "acknowledged": {
+            "title": "Acknowledged",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "acknowledged"
+        ],
+        "title": "UploadAcknowledgedOut",
+        "type": "object"
+      },
       "UploadBatchOut": {
         "description": "One account on one as-of date, with its totals before and after (in rupees).",
         "properties": {
@@ -5731,6 +5826,16 @@
             "title": "Changedfields",
             "type": "array"
           },
+          "decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UploadDecisionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -5833,9 +5938,66 @@
           "matchedInstrumentId",
           "matchMethod",
           "matchScore",
-          "candidates"
+          "candidates",
+          "decision"
         ],
         "title": "UploadChangeOut",
+        "type": "object"
+      },
+      "UploadDecisionIn": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "instrumentId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instrumentid"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "UploadDecisionIn",
+        "type": "object"
+      },
+      "UploadDecisionOut": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "applied": {
+            "title": "Applied",
+            "type": "boolean"
+          },
+          "instrumentId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instrumentid"
+          }
+        },
+        "required": [
+          "action",
+          "instrumentId",
+          "applied"
+        ],
+        "title": "UploadDecisionOut",
         "type": "object"
       },
       "UploadIssueCountsOut": {
@@ -6047,6 +6209,14 @@
             "title": "Rowcount",
             "type": "integer"
           },
+          "run": {
+            "title": "Run",
+            "type": "integer"
+          },
+          "staleOverridden": {
+            "title": "Staleoverridden",
+            "type": "boolean"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -6099,7 +6269,9 @@
           "uploadedAt",
           "processedAt",
           "failureDetail",
-          "dataVersion"
+          "dataVersion",
+          "run",
+          "staleOverridden"
         ],
         "title": "UploadOut",
         "type": "object"
@@ -6168,6 +6340,20 @@
           "missing"
         ],
         "title": "UploadSheetCountsOut",
+        "type": "object"
+      },
+      "UploadStaleOverrideIn": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "UploadStaleOverrideIn",
         "type": "object"
       },
       "UserOut": {
@@ -9536,6 +9722,45 @@
         ]
       }
     },
+    "/api/v1/intelbook/uploads/{upload_id}/error-file": {
+      "get": {
+        "operationId": "uploads_error_file",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Upload Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {}
+            },
+            "description": "The workbook with problems marked."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Error File",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
     "/api/v1/intelbook/uploads/{upload_id}/issues": {
       "get": {
         "operationId": "uploads_list_issues",
@@ -9574,6 +9799,221 @@
           }
         },
         "summary": "List Issues",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/api/v1/intelbook/uploads/{upload_id}/issues/acknowledge": {
+      "post": {
+        "description": "Acknowledge every warning of one code in one go.",
+        "operationId": "uploads_acknowledge_code",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Upload Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadAcknowledgeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_UploadAcknowledgedOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Acknowledge Code",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/api/v1/intelbook/uploads/{upload_id}/issues/{issue_id}/acknowledge": {
+      "post": {
+        "operationId": "uploads_acknowledge_issue",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Upload Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "issue_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Issue Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_UploadAcknowledgedOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Acknowledge Issue",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/api/v1/intelbook/uploads/{upload_id}/matches/{change_id}": {
+      "post": {
+        "description": "Pick the instrument for a line, or create a new one. It takes effect when the checks are\nrun again (`reprocess`).",
+        "operationId": "uploads_decide_match",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Upload Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Change Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadDecisionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_UploadChangeOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Match",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/api/v1/intelbook/uploads/{upload_id}/reprocess": {
+      "post": {
+        "description": "Run the checks again on the same file, keeping decisions and acknowledgements.",
+        "operationId": "uploads_reprocess",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Upload Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_UploadOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reprocess",
         "tags": [
           "uploads"
         ]
@@ -9618,6 +10058,59 @@
           }
         },
         "summary": "Get Review",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/api/v1/intelbook/uploads/{upload_id}/stale-override": {
+      "post": {
+        "operationId": "uploads_stale_override",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Upload Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadStaleOverrideIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_UploadOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stale Override",
         "tags": [
           "uploads"
         ]

@@ -11,6 +11,7 @@ import uuid
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import Response
 
 from app.api.deps import (
     AuthContext,
@@ -23,19 +24,26 @@ from app.api.deps import (
 from app.api.schemas import (
     OUT,
     Envelope,
+    UploadAcknowledgedOut,
+    UploadAcknowledgeIn,
     UploadChangeOut,
+    UploadDecisionIn,
     UploadIssueOut,
     UploadOut,
     UploadReviewOut,
+    UploadStaleOverrideIn,
 )
 from app.core.envelope import ok
 from app.core.errors import AppError
+from app.services import upload_actions as actions
 from app.services import uploads as service
 from app.storage.file_store import FileStore
 
 router = APIRouter(prefix="/uploads", tags=["uploads"])
 
 Writer = Annotated[AuthContext, require_role(Role.ANALYST)]
+Admin = Annotated[AuthContext, require_role(Role.ADMIN)]
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 Store = Annotated[FileStore, Depends(get_file_store)]
 
 
@@ -119,3 +127,99 @@ async def list_changes(
         db, upload_id, sheet=sheet, change_type=change_type, page=page, page_size=page_size
     )
     return ok(rows, meta={"page": page, "pageSize": page_size, "total": total})
+
+
+@router.post(
+    "/{upload_id}/issues/{issue_id}/acknowledge",
+    response_model=Envelope[UploadAcknowledgedOut],
+    **OUT,
+)
+async def acknowledge_issue(
+    upload_id: uuid.UUID, issue_id: uuid.UUID, request: Request, auth: Writer, db: DbSession
+) -> Any:
+    n = await actions.acknowledge(
+        db, request_info(request), auth, upload_id, issue_id=issue_id, code=None
+    )
+    return ok({"acknowledged": n}, "Warning acknowledged.")
+
+
+@router.post(
+    "/{upload_id}/issues/acknowledge", response_model=Envelope[UploadAcknowledgedOut], **OUT
+)
+async def acknowledge_code(
+    upload_id: uuid.UUID,
+    body: UploadAcknowledgeIn,
+    request: Request,
+    auth: Writer,
+    db: DbSession,
+) -> Any:
+    """Acknowledge every warning of one code in one go."""
+    n = await actions.acknowledge(
+        db, request_info(request), auth, upload_id, issue_id=None, code=body.code
+    )
+    return ok({"acknowledged": n}, "Warnings acknowledged.")
+
+
+@router.post("/{upload_id}/matches/{change_id}", response_model=Envelope[UploadChangeOut], **OUT)
+async def decide_match(
+    upload_id: uuid.UUID,
+    change_id: uuid.UUID,
+    body: UploadDecisionIn,
+    request: Request,
+    auth: Writer,
+    db: DbSession,
+) -> Any:
+    """Pick the instrument for a line, or create a new one. It takes effect when the checks are
+    run again (`reprocess`)."""
+    change = await actions.decide(
+        db,
+        request_info(request),
+        auth,
+        upload_id,
+        change_id,
+        action=body.action,
+        instrument_id=body.instrument_id,
+    )
+    rows, _ = await service.list_changes(
+        db, upload_id, sheet=None, change_type=None, page=1, page_size=1, change_id=change.id
+    )
+    return ok(rows[0], "Decision saved.")
+
+
+@router.post("/{upload_id}/stale-override", response_model=Envelope[UploadOut], **OUT)
+async def stale_override(
+    upload_id: uuid.UUID,
+    body: UploadStaleOverrideIn,
+    request: Request,
+    auth: Admin,
+    db: DbSession,
+) -> Any:
+    await actions.override_stale(db, request_info(request), auth, upload_id, body.reason)
+    return ok(service.upload_view(await service.get_upload(db, upload_id)), "Override recorded.")
+
+
+@router.post("/{upload_id}/reprocess", response_model=Envelope[UploadOut], **OUT)
+async def reprocess(upload_id: uuid.UUID, auth: Writer, db: DbSession) -> Any:
+    """Run the checks again on the same file, keeping decisions and acknowledgements."""
+    await actions.reprocess(db, upload_id)
+    return ok(service.upload_view(await service.get_upload(db, upload_id)), "Checks started.")
+
+
+@router.get(
+    "/{upload_id}/error-file",
+    response_class=Response,
+    responses={200: {"content": {XLSX: {}}, "description": "The workbook with problems marked."}},
+)
+async def error_file(
+    upload_id: uuid.UUID, request: Request, auth: Writer, db: DbSession, store: Store
+) -> Response:
+    name, content = await actions.error_file(db, store, request_info(request), auth, upload_id)
+    ascii_name = name.encode("ascii", "replace").decode().replace('"', "").replace("?", "_")
+    return Response(
+        content,
+        media_type=XLSX,
+        headers={
+            "Content-Disposition": f'attachment; filename="{ascii_name}"',
+            "Cache-Control": "no-store",
+        },
+    )

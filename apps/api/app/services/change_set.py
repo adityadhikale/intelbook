@@ -13,8 +13,9 @@ import asyncio
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -237,13 +238,29 @@ class Stored:
     by_issue: dict[int, uuid.UUID] = field(default_factory=dict)  # keyed by id(issue)
 
 
-async def store_change_set(db: AsyncSession, upload: Upload, change_set: ChangeSet) -> Stored:
-    """Write the batches and changes."""
+@dataclass(frozen=True)
+class SavedDecision:
+    """A decision carried into a new run: what was decided, by whom and when."""
+
+    decision: dict[str, Any]
+    decided_by: uuid.UUID | None
+    decided_at: datetime | None
+
+
+async def store_change_set(
+    db: AsyncSession,
+    upload: Upload,
+    change_set: ChangeSet,
+    decisions: Mapping[tuple[str, int], SavedDecision] | None = None,
+) -> Stored:
+    """Write the batches and changes of the upload's current run. Decisions saved against the
+    same row in the run before are carried over, as applied."""
     batch_ids: dict[tuple[str, date], uuid.UUID] = {}
     for batch in change_set.batches:
         row = UploadBatch(
             id=uuid.uuid4(),
             upload_id=upload.id,
+            run_no=upload.run_no,
             sheet_name="Holdings",
             account_id=batch.account_id,
             account_code=batch.account_code,
@@ -264,13 +281,17 @@ async def store_change_set(db: AsyncSession, upload: Upload, change_set: ChangeS
     counts = {"added": 0, "updated": 0, "removed": 0}
     for change in change_set.changes:
         match = change.match
-        picked = match is not None and match.status in ("matched", "suggested")
+        picked = match is not None and match.status in ("matched", "suggested", "created")
+        saved = (decisions or {}).get((change.sheet, change.row)) if change.row else None
+        if saved is not None and (match is None or match.method not in ("manual", "created")):
+            saved = None  # the choice could no longer be used: the line is asked about again
         row_id = uuid.uuid4()
         ids[id(change)] = row_id
         db.add(
             UploadChange(
                 id=row_id,
                 upload_id=upload.id,
+                run_no=upload.run_no,
                 batch_id=batch_ids.get((change.account_code, change.as_of_date)),
                 sheet_name=change.sheet,
                 row_number=change.row,
@@ -284,6 +305,9 @@ async def store_change_set(db: AsyncSession, upload: Upload, change_set: ChangeS
                 matched_instrument_id=match.instrument.id
                 if picked and match and match.instrument
                 else None,
+                decision={**saved.decision, "applied": True} if saved else None,
+                decided_by=saved.decided_by if saved else None,
+                decided_at=saved.decided_at if saved else None,
                 match_method=match.method if picked and match else None,
                 match_score=match.score if picked and match else None,
                 candidates=candidates_json(match.candidates)

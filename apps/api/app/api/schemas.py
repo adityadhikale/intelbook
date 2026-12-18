@@ -8,6 +8,7 @@ field the endpoint does not set is left out rather than sent as null.
 
 from __future__ import annotations
 
+import uuid
 from datetime import date, datetime
 from typing import Any
 
@@ -325,6 +326,8 @@ class UploadOut(OutModel):
     processed_at: str | None
     failure_detail: str | None
     data_version: int
+    run: int
+    stale_overridden: bool
 
 
 class UploadIssueOut(OutModel):
@@ -377,6 +380,12 @@ class UploadReviewOut(OutModel):
     issue_counts: UploadIssueCountsOut
 
 
+class UploadDecisionOut(OutModel):
+    action: str
+    instrument_id: str | None
+    applied: bool
+
+
 class UploadChangeOut(OutModel):
     id: str
     sheet_name: str
@@ -392,3 +401,21 @@ class UploadChangeOut(OutModel):
     match_method: str | None
     match_score: str | None
     candidates: list[dict[str, Any]] | None
+    decision: UploadDecisionOut | None
+
+
+class UploadDecisionIn(ApiModel):
+    action: str  # "pick" or "create"
+    instrument_id: uuid.UUID | None = None
+
+
+class UploadAcknowledgeIn(ApiModel):
+    code: str
+
+
+class UploadStaleOverrideIn(ApiModel):
+    reason: str
+
+
+class UploadAcknowledgedOut(OutModel):
+    acknowledged: int

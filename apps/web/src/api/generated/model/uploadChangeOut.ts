@@ -7,6 +7,7 @@
 import type { UploadChangeOutCandidates } from './uploadChangeOutCandidates';
 import type { UploadChangeOutNewValues } from './uploadChangeOutNewValues';
 import type { UploadChangeOutOldValues } from './uploadChangeOutOldValues';
+import type { UploadDecisionOut } from './uploadDecisionOut';
 
 export interface UploadChangeOut {
   accountCode: string | null;
@@ -14,6 +15,7 @@ export interface UploadChangeOut {
   candidates: UploadChangeOutCandidates;
   changeType: string;
   changedFields: string[];
+  decision: UploadDecisionOut | null;
   id: string;
   instrumentName: string | null;
   matchMethod: string | null;

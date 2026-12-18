@@ -138,10 +138,19 @@ class _Line:
     instrument: Candidate | None
 
     @property
+    def created(self) -> bool:
+        """The person chose to create a new instrument for this line."""
+        return self.instrument is None and self.match is not None and self.match.status == "created"
+
+    @property
+    def unresolved(self) -> bool:
+        return self.instrument is None and not self.created
+
+    @property
     def key(self) -> str:
         if self.instrument is not None:
             return str(self.instrument.id)
-        return f"unmatched:{self.sheet}:{self.row}"
+        return f"{'new' if self.created else 'unmatched'}:{self.sheet}:{self.row}"
 
 
 # --- values ----------------------------------------------------------------------------------
@@ -309,13 +318,13 @@ def _stage_group(
     seen: set[str] = {ln.key for ln in failed_lines if ln.instrument is not None}
     # While a row is not matched yet we cannot tell which held instrument it is, so nothing
     # is called removed; the change set is built again once the decisions are made (week 5).
-    pending = any(ln.instrument is None for ln in [*lines, *failed_lines])
+    pending = any(ln.unresolved for ln in [*lines, *failed_lines])
     counted, invested_sum, value_sum = 0, ZERO, ZERO
     has_invested = has_value = False
     for line in lines:
         quantity = line.values.get("quantity")
         old = prior.lines.get(line.instrument.id) if prior and line.instrument else None
-        if line.match is not None and line.match.status in ("matched", "suggested"):
+        if line.match is not None and line.match.status in ("matched", "suggested", "created"):
             batch.rows_matched += 1
         if quantity is not None and quantity == 0:  # a zero position is a sale, not a holding
             if old is not None:

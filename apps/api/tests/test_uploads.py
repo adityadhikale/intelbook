@@ -791,3 +791,139 @@ async def test_a_holding_of_a_merged_instrument_is_compared_as_the_survivor(
         )
     assert [c.change_type for c in found] == ["unchanged"]  # not added plus removed
     assert not [i for i in _issues(client, tokens, up["id"]) if i["code"] == "W-304"]
+
+
+async def test_a_person_decides_an_instrument_and_the_checks_run_again(
+    client: TestClient, tokens: Tokens, factory: async_sessionmaker[AsyncSession], files: Any
+) -> None:
+    tag = uuid.uuid4().hex[:6]
+    isin_a, isin_b = _valid_isin(uuid.uuid4().hex[:8]), _valid_isin(uuid.uuid4().hex[:8])
+    _instrument(client, tokens, name=f"Dec Alpha {tag} Ltd", isin=isin_a)
+    beta = _instrument(client, tokens, name=f"Dec Beta {tag} Ltd", isin=isin_b)
+    cid, _ = _new_client(client, tokens)
+    holder = {"holderCode": "H-D", "name": "Holder", "holderType": "individual"}
+    h = client.post(f"{BASE}/clients/{cid}/holders", json=holder, headers=tokens["analyst"])
+    acct = {
+        "accountCode": "ACC-D", "holderId": h.json()["data"]["id"], "accountType": "demat",
+        "provider": "Test Broker", "isAdvised": True,
+    }  # fmt: skip
+    client.post(f"{BASE}/clients/{cid}/accounts", json=acct, headers=tokens["analyst"])
+
+    wb = load_workbook(BytesIO(_download(client, tokens, cid)))
+    ws = wb["Equity"]
+    rows = [(f"Dec Alpha {tag}", isin_a), (f"Totally Unknown {tag} Corp", None)]
+    for offset, (name, isin) in enumerate(rows):
+        r = 2 + offset
+        ws[f"A{r}"], ws[f"B{r}"], ws[f"C{r}"], ws[f"D{r}"] = "ACC-D", date(2026, 12, 1), name, isin
+        ws[f"F{r}"], ws[f"G{r}"], ws[f"I{r}"], ws[f"K{r}"] = "Y", 5, 500, 600  # fmt: skip
+    ws["J2"] = 50  # 5 x 50 against 600: W-301, a warning to acknowledge
+    out = BytesIO()
+    wb.save(out)
+    up = _send(client, tokens, out.getvalue()).json()["data"]
+    await _process(factory, files, up["id"])
+    uid = up["id"]
+
+    def changes() -> list[dict[str, Any]]:
+        r = client.get(f"{BASE}/uploads/{uid}/changes", headers=tokens["analyst"])
+        assert r.status_code == 200, r.text
+        data: list[dict[str, Any]] = r.json()["data"]
+        return data
+
+    unknown = next(c for c in changes() if c["rowNumber"] == 3)
+    assert unknown["matchedInstrumentId"] is None and unknown["decision"] is None
+    before = _issues(client, tokens, uid)
+    warning = next(i for i in before if i["level"] == "warning" and i["code"] != "W-002")
+
+    # Acknowledging: one warning, then the rest of its code; errors and the stale check refuse.
+    url = f"{BASE}/uploads/{uid}/issues/{warning['id']}/acknowledge"
+    assert client.post(url, headers=tokens["viewer"]).status_code == 403
+    r = client.post(url, headers=tokens["analyst"])
+    assert r.status_code == 200 and r.json()["data"]["acknowledged"] == 1
+    again = client.post(url, headers=tokens["analyst"])
+    assert again.json()["data"]["acknowledged"] == 0  # nothing new, no second audit row
+    bulk = client.post(
+        f"{BASE}/uploads/{uid}/issues/acknowledge",
+        json={"code": warning["code"]},
+        headers=tokens["analyst"],
+    )
+    assert bulk.status_code == 200
+    stale = client.post(
+        f"{BASE}/uploads/{uid}/issues/acknowledge", json={"code": "W-002"},
+        headers=tokens["analyst"],
+    )  # fmt: skip
+    assert stale.status_code in (404, 422)
+    missing = client.post(
+        f"{BASE}/uploads/{uid}/issues/acknowledge", json={"code": "W-999"},
+        headers=tokens["analyst"],
+    )  # fmt: skip
+    assert missing.status_code == 404
+
+    # Deciding: pick an instrument. It is saved at once and takes effect on the next run.
+    pick = client.post(
+        f"{BASE}/uploads/{uid}/matches/{unknown['id']}",
+        json={"action": "pick", "instrumentId": beta["id"]},
+        headers=tokens["analyst"],
+    )
+    assert pick.status_code == 200, pick.text
+    assert pick.json()["data"]["decision"] == {
+        "action": "pick", "instrumentId": beta["id"], "applied": False,
+    }  # fmt: skip
+    bad = client.post(
+        f"{BASE}/uploads/{uid}/matches/{unknown['id']}", json={"action": "pick"},
+        headers=tokens["analyst"],
+    )  # fmt: skip
+    assert bad.status_code == 422
+    nope = client.post(
+        f"{BASE}/uploads/{uid}/matches/{unknown['id']}", json={"action": "shrug"},
+        headers=tokens["analyst"],
+    )  # fmt: skip
+    assert nope.status_code == 422
+
+    # Reprocessing: a new run; the decision is applied and the acknowledgement is kept.
+    r = client.post(f"{BASE}/uploads/{uid}/reprocess", headers=tokens["analyst"])
+    assert r.status_code == 200 and r.json()["data"]["run"] == 2
+    again = client.post(f"{BASE}/uploads/{uid}/reprocess", headers=tokens["analyst"])
+    assert again.status_code == 409  # already waiting to be checked
+    await _process(factory, files, uid)
+    decided = next(c for c in changes() if c["rowNumber"] == 3)
+    assert decided["matchedInstrumentId"] == beta["id"] and decided["matchMethod"] == "manual"
+    assert decided["decision"]["applied"] is True and decided["changeType"] == "added"
+    after = _issues(client, tokens, uid)
+    kept = [i for i in after if i["code"] == warning["code"] and i["message"] == warning["message"]]
+    assert kept and all(i["acknowledged"] for i in kept)
+    assert not any(i["code"] in ("D-321", "W-320") and i["rowNumber"] == 3 for i in after)
+    run2 = client.get(f"{BASE}/uploads/{uid}/review", headers=tokens["analyst"]).json()["data"]
+    assert sum(s["added"] for s in run2["sheets"]) == 2  # only the current run is counted
+
+    # A new instrument can be chosen instead.
+    c3 = next(c for c in changes() if c["rowNumber"] == 3)
+    made = client.post(
+        f"{BASE}/uploads/{uid}/matches/{c3['id']}", json={"action": "create"},
+        headers=tokens["analyst"],
+    )  # fmt: skip
+    assert made.status_code == 200
+    client.post(f"{BASE}/uploads/{uid}/reprocess", headers=tokens["analyst"])
+    await _process(factory, files, uid)
+    created = next(c for c in changes() if c["rowNumber"] == 3)
+    assert created["matchedInstrumentId"] is None and created["matchMethod"] == "created"
+    assert created["decision"] == {"action": "create", "instrumentId": None, "applied": True}
+    assert created["changeType"] == "added"
+
+    # The stale-file override is an Admin's, with a reason, and only for a stale file.
+    url = f"{BASE}/uploads/{uid}/stale-override"
+    assert client.post(url, json={"reason": "ok"}, headers=tokens["analyst"]).status_code == 403
+    r = client.post(url, json={"reason": "  "}, headers=tokens["admin"])
+    assert r.status_code in (409, 422)
+    assert client.post(url, json={"reason": "Seen"}, headers=tokens["admin"]).status_code == 409
+
+    # The file with the problems marked.
+    r = client.get(f"{BASE}/uploads/{uid}/error-file", headers=tokens["analyst"])
+    assert r.status_code == 200 and "problems marked" in r.headers["content-disposition"]
+    marked = load_workbook(BytesIO(r.content))
+    assert marked.properties.creator == "CREST"
+    shaded = {c.fill.start_color.rgb for c in marked["Equity"][2] if c.fill and c.fill.fill_type}
+    assert "00FFEB9C" in shaded  # the W-301 warning on row 2 is marked amber
+    assert any(c.comment for c in marked["Equity"][2])  # and says what is wrong
+    assert (
+        load_workbook(BytesIO(out.getvalue()))["Equity"]["A2"].fill.fill_type is None
+    )  # original untouched

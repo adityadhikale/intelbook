@@ -162,13 +162,13 @@ async def list_uploads(
 
 
 async def list_issues(db: AsyncSession, upload_id: uuid.UUID) -> list[UploadIssue]:
-    await get_upload(db, upload_id)
+    run = (await get_upload(db, upload_id)).upload.run_no
     order = {"error": 0, "decision": 1, "warning": 2, "info": 3}
     issues = (
         (
             await db.execute(
                 select(UploadIssue)
-                .where(UploadIssue.upload_id == upload_id)
+                .where(UploadIssue.upload_id == upload_id, UploadIssue.run_no == run)
                 .order_by(UploadIssue.created_at, UploadIssue.id)
             )
         )
@@ -201,6 +201,8 @@ def upload_view(row: UploadRow) -> dict[str, Any]:
         "processedAt": u.processed_at.isoformat() if u.processed_at else None,
         "failureDetail": u.failure_detail,
         "dataVersion": u.data_version,
+        "run": u.run_no,
+        "staleOverridden": u.stale_override_by is not None,
     }
 
 
@@ -225,19 +227,19 @@ def _money(value: Any) -> str | None:
 async def review(db: AsyncSession, upload_id: uuid.UUID) -> dict[str, Any]:
     """What the review screen shows at the top: totals per account, change counts per sheet
     and how many issues of each level there are (PLAN.md §10.3)."""
-    await get_upload(db, upload_id)
+    run = (await get_upload(db, upload_id)).upload.run_no
     batches = (
         await db.execute(
             select(UploadBatch, Account.label)
             .outerjoin(Account, Account.id == UploadBatch.account_id)
-            .where(UploadBatch.upload_id == upload_id)
+            .where(UploadBatch.upload_id == upload_id, UploadBatch.run_no == run)
             .order_by(UploadBatch.account_code, UploadBatch.as_of_date)
         )
     ).all()
     counts = (
         await db.execute(
             select(UploadChange.sheet_name, UploadChange.change_type, func.count())
-            .where(UploadChange.upload_id == upload_id)
+            .where(UploadChange.upload_id == upload_id, UploadChange.run_no == run)
             .group_by(UploadChange.sheet_name, UploadChange.change_type)
         )
     ).all()
@@ -248,7 +250,7 @@ async def review(db: AsyncSession, upload_id: uuid.UUID) -> dict[str, Any]:
     for level, n in (
         await db.execute(
             select(UploadIssue.level, func.count())
-            .where(UploadIssue.upload_id == upload_id)
+            .where(UploadIssue.upload_id == upload_id, UploadIssue.run_no == run)
             .group_by(UploadIssue.level)
         )
     ).all():
@@ -287,9 +289,12 @@ async def list_changes(
     change_type: str | None,
     page: int,
     page_size: int,
+    change_id: uuid.UUID | None = None,
 ) -> tuple[list[dict[str, Any]], int]:
-    await get_upload(db, upload_id)
-    where = [UploadChange.upload_id == upload_id]
+    run = (await get_upload(db, upload_id)).upload.run_no
+    where = [UploadChange.upload_id == upload_id, UploadChange.run_no == run]
+    if change_id is not None:
+        where.append(UploadChange.id == change_id)
     if sheet:
         where.append(UploadChange.sheet_name == sheet)
     if change_type:
@@ -318,6 +323,16 @@ async def list_changes(
     return [change_view(*r) for r in rows], int(total)
 
 
+def _decision_view(decision: dict[str, Any] | None) -> dict[str, Any] | None:
+    if not decision:
+        return None
+    return {
+        "action": decision.get("action"),
+        "instrumentId": decision.get("instrumentId"),
+        "applied": bool(decision.get("applied")),
+    }
+
+
 def change_view(
     change: UploadChange, account_code: str | None, as_of: Any, instrument_name: str | None
 ) -> dict[str, Any]:
@@ -339,4 +354,5 @@ def change_view(
         "matchMethod": change.match_method,
         "matchScore": _money(change.match_score),
         "candidates": change.candidates,
+        "decision": _decision_view(change.decision),
     }

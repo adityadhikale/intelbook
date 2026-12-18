@@ -16,17 +16,17 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta, timezone
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.models.account import Account
 from app.models.client import Client
 from app.models.holder import Holder
 from app.models.setting import Setting
-from app.models.upload import Upload, UploadIssue
+from app.models.upload import Upload, UploadChange, UploadIssue
 from app.models.user import User
 from app.services.audit import AuditEvent, write_audit
-from app.services.change_set import Stored, build_for_upload, store_change_set
+from app.services.change_set import SavedDecision, Stored, build_for_upload, store_change_set
 from app.services.instrument_matching import match_upload
 from app.storage.file_store import FileStore
 from app.template.changeset import ChangeSet
@@ -41,10 +41,13 @@ MAX_ISSUES = 1000
 IST = timezone(timedelta(hours=5, minutes=30))  # India has no daylight saving
 
 
-def _issue(upload_id: uuid.UUID, issue: Issue, level: str | None = None) -> UploadIssue:
+def _issue(
+    upload_id: uuid.UUID, issue: Issue, run_no: int = 1, level: str | None = None
+) -> UploadIssue:
     return UploadIssue(
         id=uuid.uuid4(),
         upload_id=upload_id,
+        run_no=run_no,
         code=issue.code,
         level=level or issue.level,
         sheet_name=issue.sheet,
@@ -52,6 +55,72 @@ def _issue(upload_id: uuid.UUID, issue: Issue, level: str | None = None) -> Uplo
         column_name=issue.column,
         message=issue.message,
     )
+
+
+@dataclass
+class Carry:
+    """What a person did in the run before, to be kept when the same file is checked again:
+    the instrument decisions (by sheet and row) and the warnings acknowledged."""
+
+    decisions: dict[tuple[str, int], SavedDecision] = field(default_factory=dict)
+    acks: dict[
+        tuple[str, str | None, int | None, str | None, str],
+        tuple[uuid.UUID | None, datetime | None],
+    ] = field(default_factory=dict)
+
+
+def issue_key(
+    code: str, sheet: str | None, row: int | None, column: str | None, message: str
+) -> tuple[str, str | None, int | None, str | None, str]:
+    return (code, sheet, row, column, message)
+
+
+async def _carry_over(
+    factory: async_sessionmaker[AsyncSession], upload_id: uuid.UUID, run_no: int
+) -> Carry:
+    carry = Carry()
+    if run_no <= 1:
+        return carry
+    async with factory() as db:
+        # The latest earlier run that stored anything: a run that failed stored nothing, and
+        # what the person did before it must not be lost.
+        earlier = [
+            (
+                await db.execute(
+                    select(func.max(model.run_no)).where(
+                        model.upload_id == upload_id, model.run_no < run_no
+                    )
+                )
+            ).scalar_one()
+            for model in (UploadChange, UploadIssue)
+        ]
+        previous = max((r for r in earlier if r is not None), default=None)
+        if previous is None:
+            return carry
+        changes = await db.execute(
+            select(UploadChange).where(
+                UploadChange.upload_id == upload_id,
+                UploadChange.run_no == previous,
+                UploadChange.decision.is_not(None),
+                UploadChange.row_number.is_not(None),
+            )
+        )
+        for change in changes.scalars():
+            if change.row_number is not None and change.decision is not None:
+                carry.decisions[(change.sheet_name, change.row_number)] = SavedDecision(
+                    change.decision, change.decided_by, change.decided_at
+                )
+        issues = await db.execute(
+            select(UploadIssue).where(
+                UploadIssue.upload_id == upload_id,
+                UploadIssue.run_no == previous,
+                UploadIssue.acknowledged_at.is_not(None),
+            )
+        )
+        for i in issues.scalars():
+            key = issue_key(i.code, i.sheet_name, i.row_number, i.column_name, i.message)
+            carry.acks[key] = (i.acknowledged_by, i.acknowledged_at)
+    return carry
 
 
 def capped(issues: list[Issue]) -> list[Issue]:
@@ -225,16 +294,18 @@ async def process_upload(
         upload.status = "processing"
         await db.commit()
         path = upload.storage_path
+        run_no = upload.run_no
     try:
+        carry = await _carry_over(factory, upload_id, run_no)
         data = await store.get(path)
         result = await asyncio.to_thread(read_workbook, data, load_spec)
-        analysed = await _analyse(factory, result)
+        analysed = await _analyse(factory, result, carry)
     except Exception as exc:
         logger.exception("Upload could not be read", extra={"upload_id": str(upload_id)})
         await _fail(factory, upload_id, f"{type(exc).__name__}")
         return
     try:
-        await _finish(factory, upload_id, result, analysed)
+        await _finish(factory, upload_id, result, analysed, carry)
     except Exception as exc:
         # Never leave an upload in `processing`: say it failed (nothing was committed).
         logger.exception("Upload could not be stored", extra={"upload_id": str(upload_id)})
@@ -247,7 +318,9 @@ class Analysis:
     change_set: ChangeSet = field(default_factory=ChangeSet)
 
 
-async def _analyse(factory: async_sessionmaker[AsyncSession], result: ReadResult) -> Analysis:
+async def _analyse(
+    factory: async_sessionmaker[AsyncSession], result: ReadResult, carry: Carry
+) -> Analysis:
     """The business rules, the instrument matching and the change set. This is the slow part, so
     it runs in its own read-only session: no row of the upload is locked while it works."""
     if not result.structure_ok:
@@ -257,7 +330,9 @@ async def _analyse(factory: async_sessionmaker[AsyncSession], result: ReadResult
         client_id = client.id if client is not None else None  # match_upload ends the transaction
         known = await _known_codes(db, client, result)
         issues = validate(result, known, today_in_india(), await _limits(db))
-        outcome = await match_upload(db, result, client)
+        outcome = await match_upload(
+            db, result, client, {k: v.decision for k, v in carry.decisions.items()}
+        )
         issues.extend(outcome.issues)
         change_set = await build_for_upload(db, result, client_id, outcome)
         issues.extend(change_set.issues)
@@ -269,6 +344,7 @@ async def _finish(
     upload_id: uuid.UUID,
     result: ReadResult,
     analysed: Analysis,
+    carry: Carry,
 ) -> None:
     async with factory() as db:
         upload = (
@@ -284,9 +360,18 @@ async def _finish(
         await _checks(db, upload, client, result, extra)
         extra.extend(analysed.issues)
         issues = capped([*result.issues, *extra])
-        stored = await store_change_set(db, upload, analysed.change_set) if client else Stored()
+        stored = (
+            await store_change_set(db, upload, analysed.change_set, carry.decisions)
+            if client
+            else Stored()
+        )
         for issue in issues:
-            row = _issue(upload_id, issue)
+            row = _issue(upload_id, issue, upload.run_no)
+            acked = carry.acks.get(
+                issue_key(issue.code, issue.sheet, issue.row, issue.column, issue.message)
+            )
+            if acked is not None:
+                row.acknowledged_by, row.acknowledged_at = acked
             row.change_id = stored.by_issue.get(id(issue))
             if row.change_id is None and issue.sheet is not None and issue.row is not None:
                 row.change_id = stored.by_row.get((issue.sheet, issue.row))
@@ -312,6 +397,7 @@ async def _finish(
                     "errors": upload.error_count,
                     "warnings": upload.warning_count,
                     "template_version": upload.template_version,
+                    "run": upload.run_no,
                 },
             ),
         )

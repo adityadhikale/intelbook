@@ -4,16 +4,17 @@
 // read it. Stops after 3 failed polls in a row and says so (with a retry); gives up waiting
 // after 5 minutes. Then shows what was found; the review screen joins in the next slice.
 import Link from "next/link";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
-import { useUploadsGetUpload, useUploadsListIssues } from "@/api/generated/intelbook";
-import type { UploadIssueOut } from "@/api/generated/model";
+import { useUploadsGetUpload, useUploadsListIssues, useUploadsReprocess } from "@/api/generated/intelbook";
+import { IssueList } from "@/components/uploads/IssueList";
 import { ReviewPanel } from "@/components/uploads/ReviewPanel";
 import { Steps } from "@/components/uploads/Steps";
 import { UploadStatusBadge } from "@/components/uploads/UploadStatusBadge";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/format";
+import { downloadErrorFile } from "@/lib/uploads";
 import { toApiError } from "@/services/api";
 
 export const POLL_MS = 3000;
@@ -21,37 +22,14 @@ export const GIVE_UP_AFTER_MS = 5 * 60_000;
 const MAX_FAILURES = 3;
 const WORKING = new Set(["uploaded", "processing"]);
 
-function where(issue: UploadIssueOut): string {
-  const parts = [issue.sheetName, issue.rowNumber ? `row ${issue.rowNumber}` : null];
-  return parts.filter(Boolean).join(", ");
-}
-
-function IssueList({ title, issues }: { title: string; issues: UploadIssueOut[] }) {
-  if (issues.length === 0) return null;
-  return (
-    <section aria-label={title} className="grid gap-2">
-      <h2 className="text-base font-semibold">
-        {title} <span className="font-normal text-muted-foreground tabular-nums">({issues.length})</span>
-      </h2>
-      <ul className="divide-y rounded-lg border">
-        {issues.map((i) => (
-          <li key={i.id} className="grid gap-0.5 px-3 py-2 text-sm">
-            <span>
-              <Badge variant="outline" className="mr-2 font-normal tabular-nums">{i.code}</Badge>
-              {i.message}
-            </span>
-            {where(i) ? <span className="text-xs text-muted-foreground">{where(i)}</span> : null}
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 export function UploadProgress({ id }: { id: string }) {
   const [failures, setFailures] = useState(0);
   const [timedOut, setTimedOut] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [decided, setDecided] = useState(false);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const reprocess = useUploadsReprocess();
   const started = useRef(Date.now());
   const query = useUploadsGetUpload(id, {
     query: {
@@ -81,6 +59,32 @@ export function UploadProgress({ id }: { id: string }) {
 
   const issues = useUploadsListIssues(id, { query: { enabled: Boolean(upload) && !working, meta: { silent: true } } });
   const all = issues.data?.data ?? [];
+
+  async function rerun() {
+    try {
+      await reprocess.mutateAsync({ uploadId: id });
+    } catch {
+      return; // shown below
+    }
+    setDecided(false);
+    started.current = Date.now();
+    setFailures(0);
+    setTimedOut(false);
+    setAttempt((n) => n + 1);
+    // The upload, its issues, review and changes all belong to a new run now.
+    await queryClient.invalidateQueries({
+      predicate: (q) => String(q.queryKey[0]).startsWith(`/api/v1/intelbook/uploads/${id}`),
+    });
+  }
+
+  async function markedFile() {
+    setFileError(null);
+    try {
+      await downloadErrorFile(id);
+    } catch (e) {
+      setFileError(toApiError(e).message);
+    }
+  }
 
   function retry() {
     started.current = Date.now();
@@ -166,14 +170,41 @@ export function UploadProgress({ id }: { id: string }) {
         ) : null}
       </section>
 
-      {upload.status === "review_required" ? <ReviewPanel uploadId={id} /> : null}
+      {upload.status === "review_required" && decided ? (
+        <div role="status" className="flex flex-wrap items-center gap-3 rounded-lg border bg-muted/40 p-3 text-sm">
+          <span>Your decisions are saved. Re-run the checks to apply them.</span>
+          <Button size="sm" disabled={reprocess.isPending} onClick={() => void rerun()}>Re-run checks</Button>
+        </div>
+      ) : null}
+      {reprocess.isError ? (
+        <p role="alert" className="text-sm text-destructive">{toApiError(reprocess.error).message}</p>
+      ) : null}
 
-      <IssueList title="Errors" issues={all.filter((i) => i.level === "error")} />
-      <IssueList title="Decisions needed" issues={all.filter((i) => i.level === "decision")} />
-      <IssueList title="Warnings" issues={all.filter((i) => i.level === "warning")} />
-      <IssueList title="Notes" issues={all.filter((i) => i.level === "info")} />
+      {upload.status === "review_required" ? <ReviewPanel uploadId={id} onDecided={() => setDecided(true)} /> : null}
 
+      {(() => {
+        const common = { uploadId: id, staleOverridden: upload.staleOverridden };
+        const review = upload.status === "review_required";
+        return (
+          <>
+            <IssueList title="Errors" issues={all.filter((i) => i.level === "error")} {...common} />
+            <IssueList title="Decisions needed" issues={all.filter((i) => i.level === "decision")} {...common} />
+            <IssueList title="Warnings" issues={all.filter((i) => i.level === "warning")} {...common} canAcknowledge={review} />
+            <IssueList title="Notes" issues={all.filter((i) => i.level === "info")} {...common} />
+          </>
+        );
+      })()}
+
+      {fileError ? <p role="alert" className="text-sm text-destructive">{fileError}</p> : null}
       <div className="flex flex-wrap gap-3">
+        {upload.status === "review_required" ? (
+          <>
+            <Button variant="outline" disabled={reprocess.isPending} onClick={() => void rerun()}>Re-run checks</Button>
+            {upload.errorCount + upload.warningCount > 0 ? (
+              <Button variant="outline" onClick={() => void markedFile()}>Download file with problems marked</Button>
+            ) : null}
+          </>
+        ) : null}
         <Button asChild variant="outline">
           <Link href="/uploads">Upload another file</Link>
         </Button>

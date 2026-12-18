@@ -13,6 +13,7 @@ import { UploadWizard } from "@/components/uploads/UploadWizard";
 import { fileNameFrom, fileProblem } from "@/lib/uploads";
 import { fail, fakeApi, ok, type FakeApi } from "@/test/fakeApi";
 import { renderWithClient } from "@/test/render";
+import { useAuthStore } from "@/stores/authStore";
 
 const upload = {
   id: "u1",
@@ -35,6 +36,8 @@ const upload = {
   processedAt: "2026-12-17T06:00:05Z",
   failureDetail: null,
   dataVersion: 1,
+  run: 1,
+  staleOverridden: false,
 };
 const issues = [
   { id: "i1", code: "E-102", level: "error", sheetName: "Accounts", rowNumber: null, columnName: null, message: "Sheet 'Accounts' is missing.", acknowledged: false },
@@ -56,7 +59,7 @@ const review = {
 const change = (over: Record<string, unknown>) => ({
   id: "c1", sheetName: "Equity", rowNumber: 2, accountCode: "ACC-1", asOfDate: "2026-12-01", changeType: "updated",
   instrumentName: "Alpha Ltd", oldValues: { quantity: "10", market_value: "1200" }, newValues: { quantity: "12", market_value: "1500" },
-  changedFields: ["quantity", "market_value"], matchedInstrumentId: "i-1", matchMethod: "isin", matchScore: "100", candidates: null, ...over,
+  changedFields: ["quantity", "market_value"], matchedInstrumentId: "i-1", matchMethod: "isin", matchScore: "100", candidates: null, decision: null, ...over,
 });
 
 let server: FakeApi;
@@ -305,5 +308,118 @@ describe("Upload progress", () => {
     server.on("GET /uploads/u1/issues", [200, ok([])]);
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText(/12 rows read/)).toBeInTheDocument();
+  });
+});
+
+function signedInAs(role: "analyst" | "admin") {
+  useAuthStore.getState().setMe({
+    id: "me", email: "me@crest.test", fullName: "Me", role, mfaEnabled: role === "admin",
+    sessionId: "s1", permissions: [],
+  });
+}
+const warn = (over: Record<string, unknown>) => ({
+  id: "w1", code: "W-301", level: "warning", sheetName: "Equity", rowNumber: 3, columnName: null,
+  message: "Equity row 3: Qty x Price differs from Market Value.", acknowledged: false, changeId: "c3", ...over,
+});
+
+describe("Review actions", () => {
+  beforeEach(() => {
+    server.on("GET /uploads/u1/review", [200, ok(review)]);
+  });
+
+  it("acknowledges a warning, and all warnings of one code", async () => {
+    signedInAs("analyst");
+    server.on("GET /uploads/u1", [200, ok({ ...upload, errorCount: 0 })]);
+    server.on("GET /uploads/u1/changes", [200, ok([])]);
+    server.on("GET /uploads/u1/issues", [200, ok([warn({}), warn({ id: "w2", rowNumber: 4 })])]);
+    server.on("POST /uploads/u1/issues/w1/acknowledge", [200, ok({ acknowledged: 1 })]);
+    server.on("POST /uploads/u1/issues/acknowledge", [200, ok({ acknowledged: 2 })]);
+    renderWithClient(<UploadProgress id="u1" />);
+    fireEvent.click(await screen.findByRole("checkbox", { name: /Acknowledge W-301, Equity, row 3/ }));
+    await waitFor(() => expect(server.calls.some((c) => c.path === "/uploads/u1/issues/w1/acknowledge")).toBe(true));
+    fireEvent.click(await screen.findByRole("button", { name: "Acknowledge all 2 of W-301" }));
+    await waitFor(() =>
+      expect(server.calls.find((c) => c.path === "/uploads/u1/issues/acknowledge")?.body).toEqual({ code: "W-301" }),
+    );
+  });
+
+  it("lets an Admin override a stale file with a reason, and tells an Analyst to ask", async () => {
+    const stale = warn({ id: "w9", code: "W-002", sheetName: null, rowNumber: null, message: "This file was downloaded before an update." });
+    server.on("GET /uploads/u1", [200, ok({ ...upload, errorCount: 0 })]);
+    server.on("GET /uploads/u1/changes", [200, ok([])]);
+    server.on("GET /uploads/u1/issues", [200, ok([stale])]);
+    server.on("POST /uploads/u1/stale-override", [200, ok({ ...upload, staleOverridden: true })]);
+    signedInAs("analyst");
+    const first = renderWithClient(<UploadProgress id="u1" />);
+    expect(await screen.findByText(/ask an Admin to override/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Override/ })).toBeNull();
+    first.unmount();
+
+    signedInAs("admin");
+    renderWithClient(<UploadProgress id="u1" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Override…" }));
+    const save = screen.getByRole("button", { name: "Override" });
+    expect(save).toBeDisabled(); // a reason is needed
+    fireEvent.change(screen.getByLabelText("Reason for the override"), { target: { value: "Client confirmed" } });
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(server.calls.find((c) => c.path === "/uploads/u1/stale-override")?.body).toEqual({ reason: "Client confirmed" }),
+    );
+  });
+
+  it("decides an instrument from the candidates and offers to re-run the checks", async () => {
+    signedInAs("analyst");
+    const unmatched = change({
+      id: "c3", rowNumber: 3, changeType: "added", instrumentName: "Mystery Co", matchedInstrumentId: null,
+      matchMethod: null, oldValues: null, newValues: { quantity: "5" }, changedFields: [],
+      candidates: [{ instrumentId: "i-9", name: "Mystery Corp Ltd", isin: "INE000000019", score: "84.0" }],
+    });
+    server.on("GET /uploads/u1", [200, ok({ ...upload, errorCount: 0 })]);
+    server.on("GET /uploads/u1/issues", [200, ok([])]);
+    server.on("GET /uploads/u1/changes", [200, ok([unmatched])]);
+    server.on("POST /uploads/u1/matches/c3", [200, ok({ ...unmatched, decision: { action: "pick", instrumentId: "i-9", applied: false } })]);
+    server.on("POST /uploads/u1/reprocess", [200, ok({ ...upload, status: "uploaded", run: 2 })]);
+    renderWithClient(<UploadProgress id="u1" />);
+    fireEvent.click(await screen.findByRole("button", { name: /Use Mystery Corp Ltd/ }));
+    await waitFor(() =>
+      expect(server.calls.find((c) => c.path === "/uploads/u1/matches/c3")?.body).toEqual({
+        action: "pick", instrumentId: "i-9",
+      }),
+    );
+    expect(await screen.findByText(/Your decisions are saved/)).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: "Re-run checks" })[0]);
+    await waitFor(() => expect(server.calls.some((c) => c.path === "/uploads/u1/reprocess")).toBe(true));
+    await waitFor(() => expect(screen.queryByText(/Your decisions are saved/)).toBeNull());
+  });
+
+  it("can create a new instrument instead", async () => {
+    signedInAs("analyst");
+    const unmatched = change({
+      id: "c3", rowNumber: 3, changeType: "added", instrumentName: "Mystery Co", matchedInstrumentId: null, matchMethod: null,
+    });
+    server.on("GET /uploads/u1", [200, ok({ ...upload, errorCount: 0 })]);
+    server.on("GET /uploads/u1/issues", [200, ok([])]);
+    server.on("GET /uploads/u1/changes", [200, ok([unmatched])]);
+    server.on("POST /uploads/u1/matches/c3", [200, ok(unmatched)]);
+    renderWithClient(<UploadProgress id="u1" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Create a new instrument" }));
+    await waitFor(() =>
+      expect(server.calls.find((c) => c.path === "/uploads/u1/matches/c3")?.body).toEqual({ action: "create" }),
+    );
+    expect(await screen.findByText(/A new instrument will be created/)).toBeInTheDocument();
+  });
+
+  it("downloads the file with the problems marked, and says when that fails", async () => {
+    signedInAs("analyst");
+    server.on("GET /uploads/u1", [200, ok(upload)]);
+    server.on("GET /uploads/u1/issues", [200, ok(issues)]);
+    server.on("GET /uploads/u1/changes", [200, ok([])]);
+    server.on("GET /uploads/u1/error-file", [200, new Blob(["x"])]);
+    renderWithClient(<UploadProgress id="u1" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Download file with problems marked" }));
+    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalled());
+    server.on("GET /uploads/u1/error-file", [409, fail("This upload is still being read.")]);
+    fireEvent.click(screen.getByRole("button", { name: "Download file with problems marked" }));
+    expect(await screen.findByText(/still being read/)).toBeInTheDocument();
   });
 });

@@ -69,6 +69,8 @@ import type {
   EnvelopeSignInOut,
   EnvelopeStatus,
   EnvelopeUnionSignInOutNoneType,
+  EnvelopeUploadAcknowledgedOut,
+  EnvelopeUploadChangeOut,
   EnvelopeUploadOut,
   EnvelopeUploadReviewOut,
   FeeBody,
@@ -92,6 +94,9 @@ import type {
   TemplatesDownloadForClientParams,
   TokenPasswordBody,
   UpdateBody,
+  UploadAcknowledgeIn,
+  UploadDecisionIn,
+  UploadStaleOverrideIn,
   UploadsListChangesParams,
   UploadsListUploadsParams,
   UploadsSubmitUploadParams
@@ -5207,6 +5212,99 @@ export function useUploadsListChanges<TData = Awaited<ReturnType<typeof uploadsL
 
 
 /**
+ * @summary Error File
+ */
+export const uploadsErrorFile = (
+    uploadId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<unknown>(
+      {url: `/api/v1/intelbook/uploads/${uploadId}/error-file`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getUploadsErrorFileQueryKey = (uploadId: string,) => {
+    return [
+    `/api/v1/intelbook/uploads/${uploadId}/error-file`
+    ] as const;
+    }
+
+
+export const getUploadsErrorFileQueryOptions = <TData = Awaited<ReturnType<typeof uploadsErrorFile>>, TError = ErrorType<HTTPValidationError>>(uploadId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof uploadsErrorFile>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getUploadsErrorFileQueryKey(uploadId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof uploadsErrorFile>>> = ({ signal }) => uploadsErrorFile(uploadId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: uploadId !== null && uploadId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof uploadsErrorFile>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type UploadsErrorFileQueryResult = NonNullable<Awaited<ReturnType<typeof uploadsErrorFile>>>
+export type UploadsErrorFileQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary Error File */
+export function useUploadsErrorFile<TData = Awaited<ReturnType<typeof uploadsErrorFile>>, TError = ErrorType<HTTPValidationError>>(
+ uploadId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof uploadsErrorFile>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof uploadsErrorFile>>,
+          TError,
+          Awaited<ReturnType<typeof uploadsErrorFile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Error File */
+export function useUploadsErrorFile<TData = Awaited<ReturnType<typeof uploadsErrorFile>>, TError = ErrorType<HTTPValidationError>>(
+ uploadId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof uploadsErrorFile>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof uploadsErrorFile>>,
+          TError,
+          Awaited<ReturnType<typeof uploadsErrorFile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Error File */
+export function useUploadsErrorFile<TData = Awaited<ReturnType<typeof uploadsErrorFile>>, TError = ErrorType<HTTPValidationError>>(
+ uploadId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof uploadsErrorFile>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Error File */
+export function useUploadsErrorFile<TData = Awaited<ReturnType<typeof uploadsErrorFile>>, TError = ErrorType<HTTPValidationError>>(
+ uploadId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof uploadsErrorFile>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getUploadsErrorFileQueryOptions(uploadId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
  * @summary List Issues
  */
 export const uploadsListIssues = (
@@ -5298,6 +5396,284 @@ export function useUploadsListIssues<TData = Awaited<ReturnType<typeof uploadsLi
 
 
 
+
+/**
+ * Acknowledge every warning of one code in one go.
+ * @summary Acknowledge Code
+ */
+export const uploadsAcknowledgeCode = (
+    uploadId: string,
+    uploadAcknowledgeIn: BodyType<UploadAcknowledgeIn>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeUploadAcknowledgedOut>(
+      {url: `/api/v1/intelbook/uploads/${uploadId}/issues/acknowledge`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: uploadAcknowledgeIn, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUploadsAcknowledgeCodeMutationKey = () => ['uploadsAcknowledgeCode'] as const;
+
+export const getUploadsAcknowledgeCodeMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadsAcknowledgeCode>>, TError,UploadsAcknowledgeCodeMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadsAcknowledgeCode>>, TError,UploadsAcknowledgeCodeMutationVariables, TContext> => {
+
+const mutationKey = getUploadsAcknowledgeCodeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadsAcknowledgeCode>>, UploadsAcknowledgeCodeMutationVariables> = (props) => {
+          const {uploadId,data} = props ?? {};
+
+          return  uploadsAcknowledgeCode(uploadId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadsAcknowledgeCodeMutationResult = NonNullable<Awaited<ReturnType<typeof uploadsAcknowledgeCode>>>
+    export type UploadsAcknowledgeCodeMutationBody = BodyType<UploadAcknowledgeIn>
+    export type UploadsAcknowledgeCodeMutationError = ErrorType<HTTPValidationError>
+    export type UploadsAcknowledgeCodeMutationVariables = {uploadId: string;data: BodyType<UploadAcknowledgeIn>}
+
+    /**
+ * Acknowledge every warning of one code in one go.
+ * @summary Acknowledge Code
+ */
+export const useUploadsAcknowledgeCode = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadsAcknowledgeCode>>, TError,UploadsAcknowledgeCodeMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof uploadsAcknowledgeCode>>,
+        TError,
+        UploadsAcknowledgeCodeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUploadsAcknowledgeCodeMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary Acknowledge Issue
+ */
+export const uploadsAcknowledgeIssue = (
+    uploadId: string,
+    issueId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeUploadAcknowledgedOut>(
+      {url: `/api/v1/intelbook/uploads/${uploadId}/issues/${issueId}/acknowledge`, method: 'POST', signal
+    },
+      options);
+    }
+
+
+
+
+export const getUploadsAcknowledgeIssueMutationKey = () => ['uploadsAcknowledgeIssue'] as const;
+
+export const getUploadsAcknowledgeIssueMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadsAcknowledgeIssue>>, TError,UploadsAcknowledgeIssueMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadsAcknowledgeIssue>>, TError,UploadsAcknowledgeIssueMutationVariables, TContext> => {
+
+const mutationKey = getUploadsAcknowledgeIssueMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadsAcknowledgeIssue>>, UploadsAcknowledgeIssueMutationVariables> = (props) => {
+          const {uploadId,issueId} = props ?? {};
+
+          return  uploadsAcknowledgeIssue(uploadId,issueId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadsAcknowledgeIssueMutationResult = NonNullable<Awaited<ReturnType<typeof uploadsAcknowledgeIssue>>>
+
+    export type UploadsAcknowledgeIssueMutationError = ErrorType<HTTPValidationError>
+    export type UploadsAcknowledgeIssueMutationVariables = {uploadId: string;issueId: string}
+
+    /** @summary Acknowledge Issue */
+export const useUploadsAcknowledgeIssue = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadsAcknowledgeIssue>>, TError,UploadsAcknowledgeIssueMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof uploadsAcknowledgeIssue>>,
+        TError,
+        UploadsAcknowledgeIssueMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUploadsAcknowledgeIssueMutationOptions(options), queryClient);
+    }
+
+/**
+ * Pick the instrument for a line, or create a new one. It takes effect when the checks are
+ * run again (`reprocess`).
+ * @summary Decide Match
+ */
+export const uploadsDecideMatch = (
+    uploadId: string,
+    changeId: string,
+    uploadDecisionIn: BodyType<UploadDecisionIn>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeUploadChangeOut>(
+      {url: `/api/v1/intelbook/uploads/${uploadId}/matches/${changeId}`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: uploadDecisionIn, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUploadsDecideMatchMutationKey = () => ['uploadsDecideMatch'] as const;
+
+export const getUploadsDecideMatchMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadsDecideMatch>>, TError,UploadsDecideMatchMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadsDecideMatch>>, TError,UploadsDecideMatchMutationVariables, TContext> => {
+
+const mutationKey = getUploadsDecideMatchMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadsDecideMatch>>, UploadsDecideMatchMutationVariables> = (props) => {
+          const {uploadId,changeId,data} = props ?? {};
+
+          return  uploadsDecideMatch(uploadId,changeId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadsDecideMatchMutationResult = NonNullable<Awaited<ReturnType<typeof uploadsDecideMatch>>>
+    export type UploadsDecideMatchMutationBody = BodyType<UploadDecisionIn>
+    export type UploadsDecideMatchMutationError = ErrorType<HTTPValidationError>
+    export type UploadsDecideMatchMutationVariables = {uploadId: string;changeId: string;data: BodyType<UploadDecisionIn>}
+
+    /**
+ * Pick the instrument for a line, or create a new one. It takes effect when the checks are
+ * run again (`reprocess`).
+ * @summary Decide Match
+ */
+export const useUploadsDecideMatch = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadsDecideMatch>>, TError,UploadsDecideMatchMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof uploadsDecideMatch>>,
+        TError,
+        UploadsDecideMatchMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUploadsDecideMatchMutationOptions(options), queryClient);
+    }
+
+/**
+ * Run the checks again on the same file, keeping decisions and acknowledgements.
+ * @summary Reprocess
+ */
+export const uploadsReprocess = (
+    uploadId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeUploadOut>(
+      {url: `/api/v1/intelbook/uploads/${uploadId}/reprocess`, method: 'POST', signal
+    },
+      options);
+    }
+
+
+
+
+export const getUploadsReprocessMutationKey = () => ['uploadsReprocess'] as const;
+
+export const getUploadsReprocessMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadsReprocess>>, TError,UploadsReprocessMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadsReprocess>>, TError,UploadsReprocessMutationVariables, TContext> => {
+
+const mutationKey = getUploadsReprocessMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadsReprocess>>, UploadsReprocessMutationVariables> = (props) => {
+          const {uploadId} = props ?? {};
+
+          return  uploadsReprocess(uploadId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadsReprocessMutationResult = NonNullable<Awaited<ReturnType<typeof uploadsReprocess>>>
+
+    export type UploadsReprocessMutationError = ErrorType<HTTPValidationError>
+    export type UploadsReprocessMutationVariables = {uploadId: string}
+
+    /**
+ * Run the checks again on the same file, keeping decisions and acknowledgements.
+ * @summary Reprocess
+ */
+export const useUploadsReprocess = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadsReprocess>>, TError,UploadsReprocessMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof uploadsReprocess>>,
+        TError,
+        UploadsReprocessMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUploadsReprocessMutationOptions(options), queryClient);
+    }
 
 /**
  * Totals per account (before and after), change counts per sheet, issue counts.
@@ -5404,4 +5780,71 @@ export function useUploadsGetReview<TData = Awaited<ReturnType<typeof uploadsGet
 
 
 
+
+/**
+ * @summary Stale Override
+ */
+export const uploadsStaleOverride = (
+    uploadId: string,
+    uploadStaleOverrideIn: BodyType<UploadStaleOverrideIn>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeUploadOut>(
+      {url: `/api/v1/intelbook/uploads/${uploadId}/stale-override`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: uploadStaleOverrideIn, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUploadsStaleOverrideMutationKey = () => ['uploadsStaleOverride'] as const;
+
+export const getUploadsStaleOverrideMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadsStaleOverride>>, TError,UploadsStaleOverrideMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadsStaleOverride>>, TError,UploadsStaleOverrideMutationVariables, TContext> => {
+
+const mutationKey = getUploadsStaleOverrideMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadsStaleOverride>>, UploadsStaleOverrideMutationVariables> = (props) => {
+          const {uploadId,data} = props ?? {};
+
+          return  uploadsStaleOverride(uploadId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadsStaleOverrideMutationResult = NonNullable<Awaited<ReturnType<typeof uploadsStaleOverride>>>
+    export type UploadsStaleOverrideMutationBody = BodyType<UploadStaleOverrideIn>
+    export type UploadsStaleOverrideMutationError = ErrorType<HTTPValidationError>
+    export type UploadsStaleOverrideMutationVariables = {uploadId: string;data: BodyType<UploadStaleOverrideIn>}
+
+    /** @summary Stale Override */
+export const useUploadsStaleOverride = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadsStaleOverride>>, TError,UploadsStaleOverrideMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof uploadsStaleOverride>>,
+        TError,
+        UploadsStaleOverrideMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUploadsStaleOverrideMutationOptions(options), queryClient);
+    }
 

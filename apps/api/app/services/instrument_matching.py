@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import uuid
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
 from sqlalchemy import or_, select
@@ -25,6 +25,7 @@ from app.template.matcher import (
     Index,
     Line,
     Outcome,
+    Override,
     Thresholds,
     Wanted,
     account_currencies,
@@ -231,7 +232,38 @@ async def _db_currencies(
     return found
 
 
-async def match_upload(db: AsyncSession, result: ReadResult, client: Client | None) -> Outcome:
+async def load_overrides(
+    db: AsyncSession, decisions: Mapping[tuple[str, int], Mapping[str, Any]]
+) -> dict[tuple[str, int], Override]:
+    """Turn saved decisions into overrides: the instrument picked (followed to the one its merge
+    ended in), or a new one to create. A pick that can no longer be used is left out, so the
+    line is matched again and asked about again."""
+    ids = {
+        uuid.UUID(str(d["instrumentId"]))
+        for d in decisions.values()
+        if d.get("action") == "pick" and d.get("instrumentId")
+    }
+    final: dict[uuid.UUID, Instrument] = {}
+    if ids:
+        rows = (await db.execute(select(Instrument).where(Instrument.id.in_(ids)))).scalars()
+        final = await ended_in(db, list(rows))
+    overrides: dict[tuple[str, int], Override] = {}
+    for key, decision in decisions.items():
+        if decision.get("action") == "create":
+            overrides[key] = Override(None)
+        elif decision.get("action") == "pick":
+            target = final.get(uuid.UUID(str(decision.get("instrumentId"))))
+            if target is not None:
+                overrides[key] = Override(_candidate(target))
+    return overrides
+
+
+async def match_upload(
+    db: AsyncSession,
+    result: ReadResult,
+    client: Client | None,
+    decisions: Mapping[tuple[str, int], Mapping[str, Any]] | None = None,
+) -> Outcome:
     """Match every holding line of the file and run the checks on what matched. The session is
     only read from, and its transaction is ended before the scoring starts, so no connection is
     held idle while the thread works."""
@@ -246,7 +278,10 @@ async def match_upload(db: AsyncSession, result: ReadResult, client: Client | No
             classes |= set(allowed.get(line.sheet, []))
     pool = await load_pool(db, classes)
     limits = await thresholds(db)
+    overrides = await load_overrides(db, decisions or {})
     # The file's own Accounts sheet wins over the database, as for every other code.
     currencies = {**await _db_currencies(db, client, lines), **account_currencies(result)}
     await db.rollback()
-    return await asyncio.to_thread(match_lines, result, lines, index, pool, limits, currencies)
+    return await asyncio.to_thread(
+        match_lines, result, lines, index, pool, limits, currencies, overrides
+    )

@@ -7,6 +7,7 @@ import { useState } from "react";
 
 import { useUploadsGetReview, useUploadsListChanges } from "@/api/generated/intelbook";
 import type { UploadBatchOut, UploadChangeOut, UploadSheetCountsOut } from "@/api/generated/model";
+import { MatchDecision } from "@/components/uploads/MatchDecision";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -140,7 +141,17 @@ function alsoChanged(change: UploadChangeOut): string | null {
   return parts.length > 0 ? `also changed: ${parts.join(", ")}` : null;
 }
 
-function ChangeTable({ uploadId, sheet, kind }: { uploadId: string; sheet: string; kind: Kind | null }) {
+function ChangeTable({
+  uploadId,
+  sheet,
+  kind,
+  onDecided,
+}: {
+  uploadId: string;
+  sheet: string;
+  kind: Kind | null;
+  onDecided: () => void;
+}) {
   const [page, setPage] = useState(1);
   const query = useUploadsListChanges(
     uploadId,
@@ -178,8 +189,11 @@ function ChangeTable({ uploadId, sheet, kind }: { uploadId: string; sheet: strin
                   {c.matchMethod === "fuzzy" ? (
                     <span className="ml-2 text-xs text-muted-foreground">suggested match</span>
                   ) : null}
-                  {!c.matchedInstrumentId && c.changeType !== "removed" ? (
+                  {!c.matchedInstrumentId && c.changeType !== "removed" && !c.decision ? (
                     <span className="ml-2 text-xs text-muted-foreground">not matched yet</span>
+                  ) : null}
+                  {c.rowNumber !== null && c.changeType !== "removed" && (!c.matchedInstrumentId || c.matchMethod === "fuzzy" || c.decision) ? (
+                    <MatchDecision uploadId={uploadId} change={c} onDecided={onDecided} />
                   ) : null}
                   {alsoChanged(c) ? <span className="block text-xs text-muted-foreground">{alsoChanged(c)}</span> : null}
                 </TableCell>
@@ -214,7 +228,15 @@ function ChangeTable({ uploadId, sheet, kind }: { uploadId: string; sheet: strin
 
 const tabId = (sheet: string) => `review-tab-${sheet.replace(/[^A-Za-z0-9]+/g, "-")}`;
 
-function Changes({ uploadId, sheets }: { uploadId: string; sheets: UploadSheetCountsOut[] }) {
+function Changes({
+  uploadId,
+  sheets,
+  onDecided,
+}: {
+  uploadId: string;
+  sheets: UploadSheetCountsOut[];
+  onDecided: () => void;
+}) {
   const [sheet, setSheet] = useState<string | null>(null);
   const [kind, setKind] = useState<Kind | null>(null);
   const current = sheets.find((s) => s.sheetName === sheet) ?? sheets[0];
@@ -283,13 +305,13 @@ function Changes({ uploadId, sheets }: { uploadId: string; sheets: UploadSheetCo
         ))}
       </div>
       <div role="tabpanel" id="review-panel" aria-labelledby={tabId(current.sheetName)}>
-        <ChangeTable key={`${current.sheetName}:${kind ?? "all"}`} uploadId={uploadId} sheet={current.sheetName} kind={kind} />
+        <ChangeTable key={`${current.sheetName}:${kind ?? "all"}`} uploadId={uploadId} sheet={current.sheetName} kind={kind} onDecided={onDecided} />
       </div>
     </section>
   );
 }
 
-export function ReviewPanel({ uploadId }: { uploadId: string }) {
+export function ReviewPanel({ uploadId, onDecided = () => {} }: { uploadId: string; onDecided?: () => void }) {
   const review = useUploadsGetReview(uploadId, { query: { meta: { silent: true } } });
   const data = review.data?.data;
   if (review.isLoading) return <p role="status" className="text-sm text-muted-foreground">Loading the review…</p>;
@@ -304,7 +326,7 @@ export function ReviewPanel({ uploadId }: { uploadId: string }) {
     <div className="grid gap-6">
       <Totals batches={data.batches} />
       {data.sheets.length > 0 ? (
-        <Changes uploadId={uploadId} sheets={data.sheets} />
+        <Changes uploadId={uploadId} sheets={data.sheets} onDecided={onDecided} />
       ) : (
         <p className="text-sm text-muted-foreground">This file has no holdings to compare.</p>
       )}

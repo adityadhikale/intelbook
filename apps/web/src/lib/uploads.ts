@@ -27,6 +27,17 @@ export function fileNameFrom(disposition: string | undefined, fallback: string):
   return match?.[1] ?? fallback;
 }
 
+function saveBlob(blob: Blob, name: string): void {
+  const href = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = href;
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(href), 10_000);
+}
+
 /** Downloads a template to the user's computer. Throws an ApiError on failure. */
 export async function downloadTemplate(mode: TemplateMode, clientId?: string): Promise<string> {
   const url = clientId ? `${API_PREFIX}/clients/${clientId}/template` : `${API_PREFIX}/template`;
@@ -36,14 +47,18 @@ export async function downloadTemplate(mode: TemplateMode, clientId?: string): P
     timeout: 120_000,
   });
   const name = fileNameFrom(response.headers["content-disposition"] as string | undefined, "IntelBook.xlsx");
-  const href = URL.createObjectURL(response.data);
-  const link = document.createElement("a");
-  link.href = href;
-  link.download = name;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(href), 10_000);
+  saveBlob(response.data, name);
+  return name;
+}
+
+/** Downloads the uploaded file with its errors and warnings marked. Throws an ApiError on failure. */
+export async function downloadErrorFile(uploadId: string): Promise<string> {
+  const response = await api.get<Blob>(`${API_PREFIX}/uploads/${uploadId}/error-file`, {
+    responseType: "blob",
+    timeout: 120_000,
+  });
+  const name = fileNameFrom(response.headers["content-disposition"] as string | undefined, "problems marked.xlsx");
+  saveBlob(response.data, name);
   return name;
 }
 
