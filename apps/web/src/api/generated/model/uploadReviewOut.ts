@@ -5,11 +5,13 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { UploadBatchOut } from './uploadBatchOut';
+import type { UploadBlockerOut } from './uploadBlockerOut';
 import type { UploadIssueCountsOut } from './uploadIssueCountsOut';
 import type { UploadSheetCountsOut } from './uploadSheetCountsOut';
 
 export interface UploadReviewOut {
   batches: UploadBatchOut[];
+  blockers: UploadBlockerOut[];
   issueCounts: UploadIssueCountsOut;
   sheets: UploadSheetCountsOut[];
 }

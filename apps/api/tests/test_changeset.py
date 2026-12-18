@@ -397,7 +397,7 @@ def test_an_unknown_advised_flag_is_not_a_change(blank: bytes) -> None:
     assert kinds(cs) == [("unchanged", "Equity")]
 
 
-def test_a_foreign_cash_line_without_a_rate_stays_out_of_the_rupee_totals(blank: bytes) -> None:
+def test_cash_amounts_are_rupees_whatever_the_currency_column_says(blank: bytes) -> None:
     def change(wb: Workbook) -> None:
         base(wb)
         put(wb, "Cash & Others", 2, account_code="A1", as_of_date=D1, instrument_name="USD cash",
@@ -406,7 +406,8 @@ def test_a_foreign_cash_line_without_a_rate_stays_out_of_the_rupee_totals(blank:
             cash_type="cash", invested=50, market_value=50, currency="INR")  # fmt: skip
 
     cs = build(read(blank, change), [hit("Cash & Others", 2, None), hit("Cash & Others", 3, None)])
-    assert cs.batches[0].value_after == Decimal(50)
+    # the Cash & Others amounts are rupee columns, so the totals add them as they are
+    assert cs.batches[0].value_after == Decimal(150)
 
 
 def test_a_value_too_big_for_the_database_does_not_stop_the_build(blank: bytes) -> None:

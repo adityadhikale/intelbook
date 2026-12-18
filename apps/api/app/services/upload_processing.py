@@ -327,6 +327,8 @@ async def process_upload(
 class Analysis:
     issues: list[Issue] = field(default_factory=list)
     change_set: ChangeSet = field(default_factory=ChangeSet)
+    # The client's data version when the analysis began: what the review is based on.
+    version: int | None = None
 
 
 async def _analyse(
@@ -339,6 +341,7 @@ async def _analyse(
     async with factory() as db:
         client = await _identify(db, result, [])  # E-104 is reported by _finish
         client_id = client.id if client is not None else None  # match_upload ends the transaction
+        version = client.data_version if client is not None else None
         known = await _known_codes(db, client, result)
         issues = validate(result, known, today_in_india(), await _limits(db))
         outcome = await match_upload(
@@ -347,7 +350,7 @@ async def _analyse(
         issues.extend(outcome.issues)
         change_set = await build_for_upload(db, result, client_id, outcome)
         issues.extend(change_set.issues)
-    return Analysis(issues, change_set)
+    return Analysis(issues, change_set, version)
 
 
 async def _finish(
@@ -367,7 +370,11 @@ async def _finish(
         client = await _identify(db, result, extra) if result.structure_ok else None
         if client is not None:
             upload.client_id = client.id
-            upload.processed_against_version = client.data_version
+            # The version the analysis read, not the one now: a commit that landed in between
+            # makes the review stale, and the commit then says so.
+            upload.processed_against_version = (
+                analysed.version if analysed.version is not None else client.data_version
+            )
         await _checks(db, upload, client, result, extra)
         extra.extend(analysed.issues)
         issues = capped([*result.issues, *extra])

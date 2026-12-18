@@ -1,0 +1,526 @@
+"""Committing and discarding an upload (PLAN.md §10.3, §10.5, §10.7).
+
+The commit is one transaction. It locks the client, checks that nothing changed since the
+review and that every condition of the review screen is met, then writes: new instruments
+(unverified), aliases for the decisions made, and one new snapshot version per account and
+date. It does not delete anything: a snapshot it replaces is marked superseded. The other
+sheets (Client, Holders, Accounts, Products & Fees, PMS Summary, Cash Flows) and the advisory
+sheets are not applied yet: while an upload has changes there, it cannot be committed.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import uuid
+from collections import defaultdict
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from decimal import Decimal
+from typing import Any
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.errors import AppError
+from app.models.account import Account
+from app.models.client import Client
+from app.models.holdings import HoldingLine, Snapshot
+from app.models.instrument import Instrument, InstrumentAlias
+from app.models.upload import Upload, UploadBatch, UploadChange, UploadIssue
+from app.services.audit import AuditEvent, write_audit
+from app.services.auth import AuthContext, RequestInfo
+from app.services.instrument_matching import ended_in
+from app.services.instruments import normalise_name
+from app.services.uploads import get_upload
+from app.storage.file_store import FileStore, FileStoreError
+from app.template.holdingline import CommitError, line_fields, new_instrument_fields
+from app.template.reader import Row, read_workbook
+from app.template.spec import LoadedSpec
+
+KEEP = ("added", "updated", "unchanged")  # the lines a new snapshot is made of
+STALE = "W-002"
+MAX_REASON = 500
+
+
+@dataclass(frozen=True)
+class Blocker:
+    code: str
+    message: str
+    count: int = 1
+
+    def view(self) -> dict[str, Any]:
+        return {"code": self.code, "message": self.message, "count": self.count}
+
+
+async def _count(db: AsyncSession, *where: Any) -> int:
+    return int((await db.execute(select(func.count()).where(*where))).scalar_one())
+
+
+async def blockers(db: AsyncSession, upload: Upload) -> list[Blocker]:
+    """Why the upload cannot be committed now (empty when it can), as the review screen
+    shows them. The commit checks the same list again under the client's lock."""
+    out: list[Blocker] = []
+    if upload.status != "review_required":
+        return [Blocker("status", "This upload is not waiting for review.")]
+    if upload.client_id is None:
+        return [Blocker("client", "No existing client was found for this file.")]
+    run = (UploadIssue.upload_id == upload.id, UploadIssue.run_no == upload.run_no)
+    errors = await _count(db, *run, UploadIssue.level == "error")
+    if errors:
+        out.append(Blocker("errors", f"{errors} error(s) must be fixed in the file.", errors))
+    decisions = await _count(db, *run, UploadIssue.level == "decision")
+    if decisions:
+        out.append(
+            Blocker("decisions", f"{decisions} instrument decision(s) are needed.", decisions)
+        )
+    waiting = await _count(
+        db,
+        UploadChange.upload_id == upload.id,
+        UploadChange.run_no == upload.run_no,
+        UploadChange.decision["applied"].as_boolean().is_(False),
+    )
+    if waiting:
+        out.append(Blocker("rerun", "Re-run the checks to apply your decisions.", waiting))
+    warnings = await _count(
+        db,
+        *run,
+        UploadIssue.level == "warning",
+        UploadIssue.code != STALE,
+        UploadIssue.acknowledged_at.is_(None),
+    )
+    if warnings:
+        out.append(Blocker("warnings", f"{warnings} warning(s) are not acknowledged.", warnings))
+    stale = await _count(db, *run, UploadIssue.code == STALE)
+    if stale and upload.stale_override_by is None:
+        out.append(Blocker("stale", "This file is out of date: re-download it, or ask an Admin."))
+    sheets = (
+        await db.execute(
+            select(UploadChange.sheet_name)
+            .where(
+                UploadChange.upload_id == upload.id,
+                UploadChange.run_no == upload.run_no,
+                UploadChange.entity_type != "holding_line",
+                (UploadChange.change_type.in_(("added", "updated")))
+                | ((UploadChange.change_type == "missing") & UploadChange.apply_missing.is_(True)),
+            )
+            .distinct()
+        )
+    ).scalars()
+    names = sorted(sheets)
+    if names:
+        out.append(
+            Blocker(
+                "other_sheets",
+                "Changes to " + ", ".join(names) + " cannot be committed yet.",
+                len(names),
+            )
+        )
+    new_accounts = await _count(
+        db,
+        UploadBatch.upload_id == upload.id,
+        UploadBatch.run_no == upload.run_no,
+        UploadBatch.account_id.is_(None),
+    )
+    if new_accounts:
+        out.append(
+            Blocker("new_account", "Holdings for an account that is not in IntelBook yet.", 1)
+        )
+    version = (
+        await db.execute(select(Client.data_version).where(Client.id == upload.client_id))
+    ).scalar_one()
+    if version != upload.processed_against_version:
+        out.append(Blocker("changed", "Data changed since this review. Re-run the checks."))
+    return out
+
+
+def _event(
+    kind: str,
+    entity: str,
+    entity_id: uuid.UUID | None,
+    upload: Upload,
+    ctx: RequestInfo,
+    auth: AuthContext,
+    after: dict[str, Any],
+    reason: str | None = None,
+) -> AuditEvent:
+    return AuditEvent(
+        event_type=kind,
+        entity_type=entity,
+        entity_id=entity_id,
+        client_id=upload.client_id,
+        batch_id=upload.id,
+        user_id=auth.user.id,
+        session_id=auth.session.id,
+        after_state=after,
+        reason=reason,
+        ip_address=ctx.ip_address,
+        user_agent=ctx.user_agent,
+        request_id=ctx.request_id,
+    )
+
+
+async def _lock(db: AsyncSession, upload_id: uuid.UUID) -> tuple[Upload, Client]:
+    """The client first, then the upload: the order every committer uses."""
+    first = (await get_upload(db, upload_id)).upload
+    if first.client_id is None:
+        raise AppError(409, "No existing client was found for this file.")
+    client = (
+        await db.execute(
+            select(Client)
+            .where(Client.id == first.client_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one()
+    upload = (
+        await db.execute(
+            select(Upload)
+            .where(Upload.id == upload_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one()
+    return upload, client
+
+
+async def commit(
+    db: AsyncSession,
+    store: FileStore,
+    load_spec: Callable[[str], LoadedSpec],
+    ctx: RequestInfo,
+    auth: AuthContext,
+    upload_id: uuid.UUID,
+) -> Upload:
+    upload, client = await _lock(db, upload_id)
+    found = await blockers(db, upload)
+    if found:
+        raise AppError(409, found[0].message, [{"code": b.code, "count": b.count} for b in found])
+    try:
+        data = await store.get(upload.storage_path)
+    except FileStoreError:
+        raise AppError(503, "The file could not be read. Try again shortly.") from None
+    result = await asyncio.to_thread(read_workbook, data, load_spec)
+    rows: dict[tuple[str, int], Row] = {
+        (sheet, r.number): r for sheet, found_rows in result.sheets.items() for r in found_rows
+    }
+    changes = list(
+        (
+            await db.execute(
+                select(UploadChange)
+                .where(
+                    UploadChange.upload_id == upload.id,
+                    UploadChange.run_no == upload.run_no,
+                    UploadChange.entity_type == "holding_line",
+                )
+                .order_by(UploadChange.sheet_name, UploadChange.row_number)
+            )
+        ).scalars()
+    )
+    batches = list(
+        (
+            await db.execute(
+                select(UploadBatch).where(
+                    UploadBatch.upload_id == upload.id, UploadBatch.run_no == upload.run_no
+                )
+            )
+        ).scalars()
+    )
+    now = datetime.now(UTC)
+    try:
+        written = await _apply(db, ctx, auth, upload, client, rows, changes, batches, now)
+    except CommitError as exc:
+        raise AppError(409, str(exc)) from None
+    client.data_version += 1
+    upload.status = "committed"
+    upload.committed_at, upload.committed_by = now, auth.user.id
+    upload.data_version += 1
+    await write_audit(
+        db, _event("UPLOAD_COMMITTED", "upload", upload.id, upload, ctx, auth, written)
+    )
+    await db.commit()
+    return upload
+
+
+async def _apply(
+    db: AsyncSession,
+    ctx: RequestInfo,
+    auth: AuthContext,
+    upload: Upload,
+    client: Client,
+    rows: dict[tuple[str, int], Row],
+    changes: list[UploadChange],
+    batches: list[UploadBatch],
+    now: datetime,
+) -> dict[str, Any]:
+    wanted = {c.matched_instrument_id for c in changes if c.matched_instrument_id}
+    survivors: dict[uuid.UUID, Instrument] = {}
+    if wanted:
+        found = (await db.execute(select(Instrument).where(Instrument.id.in_(wanted)))).scalars()
+        survivors = await ended_in(db, list(found))
+    created: dict[uuid.UUID, uuid.UUID] = {}  # change id -> new instrument id
+    aliases: list[tuple[str, uuid.UUID]] = []
+    made: dict[str, uuid.UUID] = {}
+    for change in changes:
+        if change.change_type not in KEEP:
+            continue
+        row = rows.get((change.sheet_name, change.row_number or 0))
+        if row is None:
+            raise CommitError(f"{change.sheet_name} row {change.row_number} is not in the file.")
+        decision = change.decision or {}
+        if decision.get("action") == "create":
+            fields = new_instrument_fields(change.sheet_name, row.values)
+            key = str(fields.get("isin") or normalise_name(str(fields["name"])))
+            if key in made:  # the same new instrument on two rows: one instrument
+                created[change.id] = made[key]
+                continue
+            if fields.get("isin"):
+                taken = (
+                    await db.execute(
+                        select(Instrument.id).where(
+                            Instrument.isin == fields["isin"], Instrument.is_deleted.is_(False)
+                        )
+                    )
+                ).first()
+                if taken is not None:
+                    raise CommitError(
+                        f"{change.sheet_name} row {change.row_number}: an instrument with ISIN "
+                        f"{fields['isin']} now exists. Re-run the checks."
+                    )
+            instrument = Instrument(id=uuid.uuid4(), created_by=auth.user.id, **fields)
+            db.add(instrument)
+            made[key] = instrument.id
+            created[change.id] = instrument.id
+            await write_audit(
+                db,
+                _event(
+                    "CREATE", "instrument", instrument.id, upload, ctx, auth,
+                    {"name": instrument.name, "status": "unverified", "source": "upload"},
+                ),
+            )  # fmt: skip
+            if (name := normalise_name(instrument.name)) != "":
+                aliases.append((name, instrument.id))
+        elif change.matched_instrument_id is None:
+            raise CommitError(f"{change.sheet_name} row {change.row_number} has no instrument.")
+        elif decision.get("action") == "pick":
+            target = survivors.get(change.matched_instrument_id)
+            raw = str(row.values.get("instrument_name") or "")
+            if target is not None and normalise_name(raw):
+                aliases.append((normalise_name(raw), target.id))
+    await db.flush()
+    saved_aliases = await _save_aliases(db, ctx, auth, upload, aliases)
+
+    by_batch: dict[uuid.UUID, list[UploadChange]] = defaultdict(list)
+    for change in changes:
+        if change.batch_id is not None:
+            by_batch[change.batch_id].append(change)
+    snapshots = 0
+    lines_written = 0
+    for batch in batches:
+        mine = by_batch.get(batch.id, [])
+        if batch.account_id is None:
+            raise CommitError(f"Account {batch.account_code} is not in IntelBook.")
+        account = await db.get(Account, batch.account_id)
+        if account is None or account.is_deleted or account.client_id != upload.client_id:
+            raise CommitError(f"Account {batch.account_code} is not available.")
+        wrote = await _snapshot(
+            db, ctx, auth, upload, client, account, batch, mine, rows, survivors, created, now
+        )
+        snapshots += 1 if wrote else 0
+        lines_written += wrote
+    return {
+        "snapshots": snapshots,
+        "lines": lines_written,
+        "instruments_created": len(created),
+        "aliases_added": saved_aliases,
+        "run": upload.run_no,
+    }
+
+
+async def _save_aliases(
+    db: AsyncSession,
+    ctx: RequestInfo,
+    auth: AuthContext,
+    upload: Upload,
+    wanted: list[tuple[str, uuid.UUID]],
+) -> int:
+    """An alias for each decision, so the same spelling matches next time. A spelling that
+    already belongs to an instrument is left as it is."""
+    added = 0
+    seen: set[str] = set()
+    for text, instrument_id in wanted:
+        if text in seen:
+            continue
+        seen.add(text)
+        exists = (
+            await db.execute(
+                select(InstrumentAlias.id).where(
+                    InstrumentAlias.alias_normalised == text,
+                    InstrumentAlias.alias_type == "name",
+                    InstrumentAlias.is_deleted.is_(False),
+                )
+            )
+        ).first()
+        if exists is not None:
+            continue
+        alias = InstrumentAlias(
+            id=uuid.uuid4(),
+            instrument_id=instrument_id,
+            alias_normalised=text,
+            alias_type="name",
+            confirmed_by=auth.user.id,
+            created_by=auth.user.id,
+        )
+        db.add(alias)
+        await db.flush()
+        await write_audit(
+            db,
+            _event(
+                "ALIAS_ADD", "instrument_alias", alias.id, upload, ctx, auth,
+                {"instrument_id": str(instrument_id), "alias": text},
+            ),
+        )  # fmt: skip
+        added += 1
+    return added
+
+
+async def _snapshot(
+    db: AsyncSession,
+    ctx: RequestInfo,
+    auth: AuthContext,
+    upload: Upload,
+    client: Client,
+    account: Account,
+    batch: UploadBatch,
+    changes: list[UploadChange],
+    rows: dict[tuple[str, int], Row],
+    survivors: dict[uuid.UUID, Instrument],
+    created: dict[uuid.UUID, uuid.UUID],
+    now: datetime,
+) -> int:
+    """One account on one date: a new version when something changed, version 1 when the date
+    is new. Returns the number of lines written (0 when nothing needed writing)."""
+    as_of = batch.as_of_date
+    if as_of is None:
+        raise CommitError(f"Account {batch.account_code} has no as-of date.")
+    same_date = (
+        await db.execute(
+            select(Snapshot).where(
+                Snapshot.account_id == account.id,
+                Snapshot.as_of_date == as_of,
+                Snapshot.status == "current",
+            )
+        )
+    ).scalar_one_or_none()
+    removed = any(c.change_type == "removed" for c in changes)
+    if same_date is not None and not removed and all(c.change_type == "unchanged" for c in changes):
+        return 0
+    highest = (
+        await db.execute(
+            select(func.max(Snapshot.version_num)).where(
+                Snapshot.account_id == account.id, Snapshot.as_of_date == as_of
+            )
+        )
+    ).scalar_one()
+    snapshot = Snapshot(
+        id=uuid.uuid4(),
+        account_id=account.id,
+        as_of_date=as_of,
+        version_num=(highest or 0) + 1,
+        status="current",
+        source="template",
+        upload_id=upload.id,
+        supersedes_id=same_date.id if same_date is not None else None,
+        committed_by=auth.user.id,
+        committed_at=now,
+        created_by=auth.user.id,
+    )
+    if same_date is not None:
+        same_date.status = "superseded"
+        await db.flush()  # one current snapshot per account and date
+    invested: Decimal | None = None
+    value = Decimal(0)
+    count = 0
+    db.add(snapshot)
+    await db.flush()
+    for change in changes:
+        if change.change_type not in KEEP:
+            continue
+        row = rows[(change.sheet_name, change.row_number or 0)]
+        instrument_id = created.get(change.id)
+        if instrument_id is None:
+            target = survivors.get(change.matched_instrument_id or uuid.UUID(int=0))
+            if target is None:
+                raise CommitError(
+                    f"{change.sheet_name} row {change.row_number}: the instrument is no longer "
+                    "available. Re-run the checks."
+                )
+            instrument_id = target.id
+        fields = line_fields(change.sheet_name, row.number, row.values, account.is_advised)
+        db.add(
+            HoldingLine(
+                id=uuid.uuid4(),
+                snapshot_id=snapshot.id,
+                instrument_id=instrument_id,
+                match_method=change.match_method,
+                match_score=change.match_score,
+                created_by=auth.user.id,
+                **fields,
+            )
+        )
+        if fields["invested_inr"] is not None:
+            invested = (invested or Decimal(0)) + fields["invested_inr"]
+        value += fields["market_value_inr"]
+        count += 1
+    snapshot.invested_inr, snapshot.market_value_inr, snapshot.line_count = invested, value, count
+    await db.flush()
+    await write_audit(
+        db,
+        _event(
+            "CREATE", "snapshot", snapshot.id, upload, ctx, auth,
+            {
+                "account": account.account_code,
+                "as_of_date": as_of.isoformat(),
+                "version": snapshot.version_num,
+                "supersedes": str(same_date.id) if same_date is not None else None,
+                "lines": count,
+                "invested_inr": format(invested, "f") if invested is not None else None,
+                "market_value_inr": format(value, "f"),
+            },
+        ),
+    )  # fmt: skip
+    return count
+
+
+async def discard(
+    db: AsyncSession,
+    ctx: RequestInfo,
+    auth: AuthContext,
+    upload_id: uuid.UUID,
+    reason: str | None,
+) -> Upload:
+    """Throw the upload away: nothing it staged is applied. Kept for the record."""
+    await get_upload(db, upload_id)
+    upload = (
+        await db.execute(
+            select(Upload)
+            .where(Upload.id == upload_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one()
+    if upload.status not in ("review_required", "failed"):
+        raise AppError(409, "This upload cannot be discarded now.")
+    why = (reason or "").strip() or None
+    if why is not None and len(why) > MAX_REASON:
+        raise AppError(422, f"Keep the reason under {MAX_REASON} characters.")
+    upload.status = "discarded"
+    upload.discarded_at, upload.discarded_by, upload.discard_reason = (
+        datetime.now(UTC), auth.user.id, why,
+    )  # fmt: skip
+    upload.data_version += 1
+    await write_audit(
+        db, _event("UPLOAD_DISCARDED", "upload", upload.id, upload, ctx, auth, {}, reason=why)
+    )
+    await db.commit()
+    return upload

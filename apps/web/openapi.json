@@ -5776,6 +5776,29 @@
         "title": "UploadBatchOut",
         "type": "object"
       },
+      "UploadBlockerOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "count"
+        ],
+        "title": "UploadBlockerOut",
+        "type": "object"
+      },
       "UploadChangeOut": {
         "properties": {
           "accountCode": {
@@ -6020,6 +6043,24 @@
           "applied"
         ],
         "title": "UploadDecisionOut",
+        "type": "object"
+      },
+      "UploadDiscardIn": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "title": "UploadDiscardIn",
         "type": "object"
       },
       "UploadIssueCountsOut": {
@@ -6321,6 +6362,13 @@
             "title": "Batches",
             "type": "array"
           },
+          "blockers": {
+            "items": {
+              "$ref": "#/components/schemas/UploadBlockerOut"
+            },
+            "title": "Blockers",
+            "type": "array"
+          },
           "issueCounts": {
             "$ref": "#/components/schemas/UploadIssueCountsOut"
           },
@@ -6335,7 +6383,8 @@
         "required": [
           "batches",
           "sheets",
-          "issueCounts"
+          "issueCounts",
+          "blockers"
         ],
         "title": "UploadReviewOut",
         "type": "object"
@@ -9753,6 +9802,103 @@
           }
         },
         "summary": "List Changes",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/api/v1/intelbook/uploads/{upload_id}/commit": {
+      "post": {
+        "description": "Apply the upload: one transaction, 409 when anything is not met or the data changed.",
+        "operationId": "uploads_commit_upload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Upload Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_UploadOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Commit Upload",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/api/v1/intelbook/uploads/{upload_id}/discard": {
+      "post": {
+        "operationId": "uploads_discard_upload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Upload Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadDiscardIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_UploadOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Discard Upload",
         "tags": [
           "uploads"
         ]

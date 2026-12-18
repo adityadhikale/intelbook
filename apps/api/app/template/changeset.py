@@ -206,7 +206,9 @@ def _parse(
     given_fx = _num(values.get("fx_rate"))
     fx = given_fx or Decimal(1)
     # A foreign amount with no rate cannot be put in rupees: it stays out of the INR totals.
-    in_rupees = given_fx is not None or currency == "INR"
+    in_rupees = given_fx is not None or currency == "INR" or sheet == "Cash & Others"
+    if sheet == "Cash & Others":
+        fx = Decimal(1)  # these amounts are rupees whatever the currency column says
     market = _num(values.get("market_value"))
     advised = values.get("is_advised")
     if not isinstance(advised, bool):

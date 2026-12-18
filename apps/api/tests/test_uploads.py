@@ -1021,3 +1021,183 @@ async def test_the_other_sheets_are_staged_and_missing_items_can_be_marked(
     assert not any(
         c["naturalKey"] == "h-e1" and c["changeType"] != "unchanged" for c in changes("Holders")
     )
+
+
+async def _clear_warnings(client: TestClient, tokens: Tokens, uid: str) -> None:
+    for code in {i["code"] for i in _issues(client, tokens, uid) if i["level"] == "warning"}:
+        if code != "W-002":
+            client.post(
+                f"{BASE}/uploads/{uid}/issues/acknowledge", json={"code": code},
+                headers=tokens["analyst"],
+            )  # fmt: skip
+
+
+async def test_an_upload_is_committed_as_new_snapshot_versions(
+    client: TestClient, tokens: Tokens, factory: async_sessionmaker[AsyncSession], files: Any
+) -> None:
+    from decimal import Decimal
+
+    from sqlalchemy import select
+
+    from app.models.audit import AuditLog
+    from app.models.client import Client
+    from app.models.holdings import HoldingLine, Snapshot
+    from app.models.instrument import Instrument, InstrumentAlias
+    from app.models.upload import Upload
+
+    tag = uuid.uuid4().hex[:6]
+    isin_a, isin_b, isin_g = (_valid_isin(uuid.uuid4().hex[:8]) for _ in range(3))
+    alpha = _instrument(client, tokens, name=f"Com Alpha {tag} Ltd", isin=isin_a)
+    beta = _instrument(client, tokens, name=f"Com Beta {tag} Ltd", isin=isin_b)
+    gamma = _instrument(client, tokens, name=f"Com Gamma {tag} Ltd", isin=isin_g)
+    cid, _ = _new_client(client, tokens)
+    holder = {"holderCode": "H-K", "name": "Holder", "holderType": "individual"}
+    h = client.post(f"{BASE}/clients/{cid}/holders", json=holder, headers=tokens["analyst"])
+    acct = {
+        "accountCode": "ACC-K", "holderId": h.json()["data"]["id"], "accountType": "demat",
+        "provider": "Test Broker", "isAdvised": True,
+    }  # fmt: skip
+    made = client.post(f"{BASE}/clients/{cid}/accounts", json=acct, headers=tokens["analyst"])
+    account_id = uuid.UUID(made.json()["data"]["id"])
+
+    def book(rows: list[tuple[str, str | None, int]]) -> bytes:
+        wb = load_workbook(BytesIO(_download(client, tokens, cid)))
+        ws = wb["Equity"]
+        for offset, (name, isin, qty) in enumerate(rows):
+            r = 2 + offset
+            ws[f"A{r}"], ws[f"B{r}"], ws[f"C{r}"], ws[f"D{r}"] = (
+                "ACC-K", date(2026, 12, 1), name, isin,
+            )  # fmt: skip
+            ws[f"F{r}"], ws[f"G{r}"], ws[f"I{r}"], ws[f"K{r}"] = "Y", qty, qty * 100, qty * 120
+        out = BytesIO()
+        wb.save(out)
+        return out.getvalue()
+
+    # --- first upload: both lines are new; the date is new, so this is version 1.
+    up = _send(client, tokens, book([(alpha["name"], isin_a, 10), (beta["name"], isin_b, 5)]))
+    uid = up.json()["data"]["id"]
+    await _process(factory, files, uid)
+    review = client.get(f"{BASE}/uploads/{uid}/review", headers=tokens["analyst"]).json()["data"]
+    assert review["blockers"] == [] or {b["code"] for b in review["blockers"]} == {"warnings"}
+    await _clear_warnings(client, tokens, uid)
+    url = f"{BASE}/uploads/{uid}/commit"
+    assert client.post(url, headers=tokens["viewer"]).status_code == 403
+    r = client.post(url, headers=tokens["analyst"])
+    assert r.status_code == 200, r.text
+    assert r.json()["data"]["status"] == "committed"
+    assert client.post(url, headers=tokens["analyst"]).status_code == 409  # only once
+    async with factory() as db:
+        snaps = list(
+            (await db.execute(select(Snapshot).where(Snapshot.account_id == account_id))).scalars()
+        )
+        assert [(s.version_num, s.status, s.line_count) for s in snaps] == [(1, "current", 2)]
+        assert snaps[0].invested_inr == Decimal(1500) and snaps[0].market_value_inr == Decimal(1800)
+        lines = (
+            (await db.execute(select(HoldingLine).where(HoldingLine.snapshot_id == snaps[0].id)))
+            .scalars()
+            .all()
+        )
+        assert {line.instrument_id for line in lines} == {
+            uuid.UUID(alpha["id"]),
+            uuid.UUID(beta["id"]),
+        }
+        committed = (
+            await db.execute(select(Upload).where(Upload.id == uuid.UUID(uid)))
+        ).scalar_one()
+        assert committed.committed_at is not None and committed.committed_by is not None
+        version = (
+            await db.execute(select(Client.data_version).where(Client.id == uuid.UUID(cid)))
+        ).scalar_one()
+        assert version == committed.processed_against_version + 1  # type: ignore[operator]
+        kinds = {
+            e.event_type
+            for e in (
+                await db.execute(select(AuditLog).where(AuditLog.client_id == uuid.UUID(cid)))
+            ).scalars()
+        }
+        assert {"UPLOAD_COMMITTED", "CREATE"} <= kinds
+
+    # --- a second upload for the same date: a new version; one line is created, one picked.
+    odd = f"Odd Spelling {tag} Holdings"
+    up = _send(
+        client,
+        tokens,
+        book([(alpha["name"], isin_a, 12), (f"Brand New {tag} Corp", None, 3), (odd, None, 2)]),
+        name="second.xlsx",
+    )
+    uid2 = up.json()["data"]["id"]
+    await _process(factory, files, uid2)
+    changes = client.get(
+        f"{BASE}/uploads/{uid2}/changes", params={"sheet": "Equity"}, headers=tokens["analyst"]
+    ).json()["data"]
+    new = next(c for c in changes if c["instrumentName"] == f"Brand New {tag} Corp")
+    odd_change = next(c for c in changes if c["instrumentName"] == odd)
+    client.post(
+        f"{BASE}/uploads/{uid2}/matches/{new['id']}",
+        json={"action": "create"},
+        headers=tokens["analyst"],
+    )
+    client.post(
+        f"{BASE}/uploads/{uid2}/matches/{odd_change['id']}",
+        json={"action": "pick", "instrumentId": gamma["id"]},
+        headers=tokens["analyst"],
+    )
+    blocked = client.post(f"{BASE}/uploads/{uid2}/commit", headers=tokens["analyst"])
+    assert blocked.status_code == 409  # the decisions are saved but not yet applied
+    assert "rerun" in {e["code"] for e in blocked.json().get("errors", [])}
+    client.post(f"{BASE}/uploads/{uid2}/reprocess", headers=tokens["analyst"])
+    await _process(factory, files, uid2)
+    await _clear_warnings(client, tokens, uid2)
+    r = client.post(f"{BASE}/uploads/{uid2}/commit", headers=tokens["analyst"])
+    assert r.status_code == 200, r.text
+    async with factory() as db:
+        snaps = list(
+            (
+                await db.execute(
+                    select(Snapshot)
+                    .where(Snapshot.account_id == account_id)
+                    .order_by(Snapshot.version_num)
+                )
+            ).scalars()
+        )
+        assert [(s.version_num, s.status) for s in snaps] == [(1, "superseded"), (2, "current")]
+        assert snaps[1].supersedes_id == snaps[0].id and snaps[1].line_count == 3
+        made_instrument = (
+            await db.execute(select(Instrument).where(Instrument.name == f"Brand New {tag} Corp"))
+        ).scalar_one()
+        assert (made_instrument.status, made_instrument.source) == ("unverified", "upload")
+        from app.services.instruments import normalise_name
+
+        alias = (
+            await db.execute(
+                select(InstrumentAlias).where(
+                    InstrumentAlias.alias_normalised == normalise_name(odd)
+                )
+            )
+        ).scalar_one()
+        assert alias.instrument_id == uuid.UUID(gamma["id"]) and alias.alias_type == "name"
+
+    # --- a third upload is discarded: nothing changes.
+    up = _send(client, tokens, book([(alpha["name"], isin_a, 99)]), name="third.xlsx")
+    uid3 = up.json()["data"]["id"]
+    await _process(factory, files, uid3)
+    r = client.post(
+        f"{BASE}/uploads/{uid3}/discard", json={"reason": "wrong file"}, headers=tokens["analyst"]
+    )
+    assert r.status_code == 200 and r.json()["data"]["status"] == "discarded"
+    assert (
+        client.post(
+            f"{BASE}/uploads/{uid3}/discard", json={}, headers=tokens["analyst"]
+        ).status_code
+        == 409
+    )
+    assert (
+        client.post(f"{BASE}/uploads/{uid3}/commit", headers=tokens["analyst"]).status_code == 409
+    )
+    async with factory() as db:
+        count = (
+            (await db.execute(select(Snapshot).where(Snapshot.account_id == account_id)))
+            .scalars()
+            .all()
+        )
+        assert len(count) == 2

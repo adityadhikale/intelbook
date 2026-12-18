@@ -374,10 +374,21 @@ class UploadIssueCountsOut(OutModel):
     info: int
 
 
+class UploadBlockerOut(OutModel):
+    code: str
+    message: str
+    count: int
+
+
+class UploadDiscardIn(ApiModel):
+    reason: str | None = None
+
+
 class UploadReviewOut(OutModel):
     batches: list[UploadBatchOut]
     sheets: list[UploadSheetCountsOut]
     issue_counts: UploadIssueCountsOut
+    blockers: list[UploadBlockerOut]
 
 
 class UploadDecisionOut(OutModel):

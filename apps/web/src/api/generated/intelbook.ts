@@ -96,6 +96,7 @@ import type {
   UpdateBody,
   UploadAcknowledgeIn,
   UploadDecisionIn,
+  UploadDiscardIn,
   UploadMissingIn,
   UploadStaleOverrideIn,
   UploadsListChangesParams,
@@ -5211,6 +5212,141 @@ export function useUploadsListChanges<TData = Awaited<ReturnType<typeof uploadsL
 
 
 
+
+/**
+ * Apply the upload: one transaction, 409 when anything is not met or the data changed.
+ * @summary Commit Upload
+ */
+export const uploadsCommitUpload = (
+    uploadId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeUploadOut>(
+      {url: `/api/v1/intelbook/uploads/${uploadId}/commit`, method: 'POST', signal
+    },
+      options);
+    }
+
+
+
+
+export const getUploadsCommitUploadMutationKey = () => ['uploadsCommitUpload'] as const;
+
+export const getUploadsCommitUploadMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadsCommitUpload>>, TError,UploadsCommitUploadMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadsCommitUpload>>, TError,UploadsCommitUploadMutationVariables, TContext> => {
+
+const mutationKey = getUploadsCommitUploadMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadsCommitUpload>>, UploadsCommitUploadMutationVariables> = (props) => {
+          const {uploadId} = props ?? {};
+
+          return  uploadsCommitUpload(uploadId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadsCommitUploadMutationResult = NonNullable<Awaited<ReturnType<typeof uploadsCommitUpload>>>
+
+    export type UploadsCommitUploadMutationError = ErrorType<HTTPValidationError>
+    export type UploadsCommitUploadMutationVariables = {uploadId: string}
+
+    /**
+ * Apply the upload: one transaction, 409 when anything is not met or the data changed.
+ * @summary Commit Upload
+ */
+export const useUploadsCommitUpload = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadsCommitUpload>>, TError,UploadsCommitUploadMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof uploadsCommitUpload>>,
+        TError,
+        UploadsCommitUploadMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUploadsCommitUploadMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary Discard Upload
+ */
+export const uploadsDiscardUpload = (
+    uploadId: string,
+    uploadDiscardIn: BodyType<UploadDiscardIn>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeUploadOut>(
+      {url: `/api/v1/intelbook/uploads/${uploadId}/discard`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: uploadDiscardIn, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUploadsDiscardUploadMutationKey = () => ['uploadsDiscardUpload'] as const;
+
+export const getUploadsDiscardUploadMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadsDiscardUpload>>, TError,UploadsDiscardUploadMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadsDiscardUpload>>, TError,UploadsDiscardUploadMutationVariables, TContext> => {
+
+const mutationKey = getUploadsDiscardUploadMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadsDiscardUpload>>, UploadsDiscardUploadMutationVariables> = (props) => {
+          const {uploadId,data} = props ?? {};
+
+          return  uploadsDiscardUpload(uploadId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadsDiscardUploadMutationResult = NonNullable<Awaited<ReturnType<typeof uploadsDiscardUpload>>>
+    export type UploadsDiscardUploadMutationBody = BodyType<UploadDiscardIn>
+    export type UploadsDiscardUploadMutationError = ErrorType<HTTPValidationError>
+    export type UploadsDiscardUploadMutationVariables = {uploadId: string;data: BodyType<UploadDiscardIn>}
+
+    /** @summary Discard Upload */
+export const useUploadsDiscardUpload = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadsDiscardUpload>>, TError,UploadsDiscardUploadMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof uploadsDiscardUpload>>,
+        TError,
+        UploadsDiscardUploadMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUploadsDiscardUploadMutationOptions(options), queryClient);
+    }
 
 /**
  * @summary Error File

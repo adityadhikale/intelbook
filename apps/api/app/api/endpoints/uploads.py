@@ -28,6 +28,7 @@ from app.api.schemas import (
     UploadAcknowledgeIn,
     UploadChangeOut,
     UploadDecisionIn,
+    UploadDiscardIn,
     UploadIssueOut,
     UploadMissingIn,
     UploadOut,
@@ -37,8 +38,10 @@ from app.api.schemas import (
 from app.core.envelope import ok
 from app.core.errors import AppError
 from app.services import upload_actions as actions
+from app.services import upload_commit as commits
 from app.services import uploads as service
 from app.storage.file_store import FileStore
+from app.template.spec import load_spec
 
 router = APIRouter(prefix="/uploads", tags=["uploads"])
 
@@ -110,7 +113,10 @@ async def list_issues(upload_id: uuid.UUID, auth: Writer, db: DbSession) -> Any:
 @router.get("/{upload_id}/review", response_model=Envelope[UploadReviewOut], **OUT)
 async def get_review(upload_id: uuid.UUID, auth: Writer, db: DbSession) -> Any:
     """Totals per account (before and after), change counts per sheet, issue counts."""
-    return ok(await service.review(db, upload_id))
+    data = await service.review(db, upload_id)
+    upload = (await service.get_upload(db, upload_id)).upload
+    data["blockers"] = [b.view() for b in await commits.blockers(db, upload)]
+    return ok(data)
 
 
 @router.get("/{upload_id}/changes", response_model=Envelope[list[UploadChangeOut]], **OUT)
@@ -240,3 +246,28 @@ async def error_file(
             "Cache-Control": "no-store",
         },
     )
+
+
+@router.post("/{upload_id}/commit", response_model=Envelope[UploadOut], **OUT)
+async def commit_upload(
+    upload_id: uuid.UUID, request: Request, auth: Writer, db: DbSession, store: Store
+) -> Any:
+    """Apply the upload: one transaction, 409 when anything is not met or the data changed."""
+    directory = request.app.state.settings.template_spec_dir
+    await commits.commit(
+        db,
+        store,
+        lambda version: load_spec(directory, version),
+        request_info(request),
+        auth,
+        upload_id,
+    )
+    return ok(service.upload_view(await service.get_upload(db, upload_id)), "Upload committed.")
+
+
+@router.post("/{upload_id}/discard", response_model=Envelope[UploadOut], **OUT)
+async def discard_upload(
+    upload_id: uuid.UUID, body: UploadDiscardIn, request: Request, auth: Writer, db: DbSession
+) -> Any:
+    await commits.discard(db, request_info(request), auth, upload_id, body.reason)
+    return ok(service.upload_view(await service.get_upload(db, upload_id)), "Upload discarded.")

@@ -55,6 +55,7 @@ const review = {
     { sheetName: "Mutual Funds", added: 0, updated: 0, unchanged: 2, removed: 0, missing: 0 },
   ],
   issueCounts: { error: 1, decision: 1, warning: 1, info: 1 },
+  blockers: [{ code: "errors", message: "1 error(s) must be fixed in the file.", count: 1 }],
 };
 const change = (over: Record<string, unknown>) => ({
   id: "c1", sheetName: "Equity", rowNumber: 2, accountCode: "ACC-1", asOfDate: "2026-12-01", changeType: "updated",
@@ -444,6 +445,49 @@ describe("Review actions", () => {
     fireEvent.click(box);
     await waitFor(() =>
       expect(server.calls.find((c) => c.path === "/uploads/u1/missing/h2")?.body).toEqual({ apply: true }),
+    );
+  });
+
+  it("shows what stands in the way of a commit, and commits when nothing does", async () => {
+    signedInAs("analyst");
+    server.on("GET /uploads/u1", [200, ok({ ...upload, errorCount: 0 })]);
+    server.on("GET /uploads/u1/issues", [200, ok([])]);
+    server.on("GET /uploads/u1/changes", [200, ok([])]);
+    server.on("GET /uploads/u1/review", [200, ok(review)]);
+    renderWithClient(<UploadProgress id="u1" />);
+    expect(await screen.findByText("1 error(s) must be fixed in the file.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Commit" })).toBeDisabled();
+  });
+
+  it("asks before committing, naming the client, and says when the server refuses", async () => {
+    signedInAs("analyst");
+    server.on("GET /uploads/u1", [200, ok({ ...upload, errorCount: 0 })]);
+    server.on("GET /uploads/u1/issues", [200, ok([])]);
+    server.on("GET /uploads/u1/changes", [200, ok([])]);
+    server.on("GET /uploads/u1/review", [200, ok({ ...review, blockers: [] })]);
+    server.on("POST /uploads/u1/commit", [409, fail("Data changed since this review. Re-run the checks.")]);
+    renderWithClient(<UploadProgress id="u1" />);
+    const commitButton = await screen.findByRole("button", { name: "Commit" });
+    await waitFor(() => expect(commitButton).toBeEnabled());
+    fireEvent.click(commitButton);
+    expect(await screen.findByText("Commit to Dummy Family (CCL-000001)?")).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: "Commit" }).at(-1) as HTMLElement);
+    expect(await screen.findByText(/Data changed since this review/)).toBeInTheDocument();
+  });
+
+  it("discards with an optional reason", async () => {
+    signedInAs("analyst");
+    server.on("GET /uploads/u1", [200, ok({ ...upload, errorCount: 0 })]);
+    server.on("GET /uploads/u1/issues", [200, ok([])]);
+    server.on("GET /uploads/u1/changes", [200, ok([])]);
+    server.on("GET /uploads/u1/review", [200, ok(review)]);
+    server.on("POST /uploads/u1/discard", [200, ok({ ...upload, status: "discarded" })]);
+    renderWithClient(<UploadProgress id="u1" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
+    fireEvent.change(await screen.findByLabelText("Reason (optional)"), { target: { value: "wrong file" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Discard" }).at(-1) as HTMLElement);
+    await waitFor(() =>
+      expect(server.calls.find((c) => c.path === "/uploads/u1/discard")?.body).toEqual({ reason: "wrong file" }),
     );
   });
 });

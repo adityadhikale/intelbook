@@ -8,6 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
 import { useUploadsGetUpload, useUploadsListIssues, useUploadsReprocess } from "@/api/generated/intelbook";
+import { CommitBar } from "@/components/uploads/CommitBar";
 import { IssueList } from "@/components/uploads/IssueList";
 import { ReviewPanel } from "@/components/uploads/ReviewPanel";
 import { Steps } from "@/components/uploads/Steps";
@@ -181,6 +182,11 @@ export function UploadProgress({ id }: { id: string }) {
       ) : null}
 
       {upload.status === "review_required" ? <ReviewPanel uploadId={id} onDecided={() => setDecided(true)} /> : null}
+      {upload.status === "review_required" && upload.clientId ? <CommitBar upload={upload} /> : null}
+      {upload.status === "committed" ? (
+        <p role="status" className="text-sm">This upload was committed{upload.clientName ? ` to ${upload.clientName}` : ""}.</p>
+      ) : null}
+      {upload.status === "discarded" ? <p role="status" className="text-sm">This upload was discarded.</p> : null}
 
       {(() => {
         const common = { uploadId: id, staleOverridden: upload.staleOverridden };
