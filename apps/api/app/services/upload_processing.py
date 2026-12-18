@@ -13,6 +13,7 @@ import asyncio
 import logging
 import uuid
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta, timezone
 
 from sqlalchemy import select
@@ -25,8 +26,10 @@ from app.models.setting import Setting
 from app.models.upload import Upload, UploadIssue
 from app.models.user import User
 from app.services.audit import AuditEvent, write_audit
+from app.services.change_set import Stored, build_for_upload, store_change_set
 from app.services.instrument_matching import match_upload
 from app.storage.file_store import FileStore
+from app.template.changeset import ChangeSet
 from app.template.reader import Issue, ReadResult, read_workbook
 from app.template.spec import LoadedSpec
 from app.template.validate import KnownCodes, Limits, referenced_codes, validate
@@ -238,24 +241,34 @@ async def process_upload(
         await _fail(factory, upload_id, type(exc).__name__)
 
 
-async def _analyse(factory: async_sessionmaker[AsyncSession], result: ReadResult) -> list[Issue]:
-    """The business rules and the instrument matching. This is the slow part, so it runs in
-    its own read-only session: no row of the upload is locked while it works."""
+@dataclass
+class Analysis:
+    issues: list[Issue] = field(default_factory=list)
+    change_set: ChangeSet = field(default_factory=ChangeSet)
+
+
+async def _analyse(factory: async_sessionmaker[AsyncSession], result: ReadResult) -> Analysis:
+    """The business rules, the instrument matching and the change set. This is the slow part, so
+    it runs in its own read-only session: no row of the upload is locked while it works."""
     if not result.structure_ok:
-        return []
+        return Analysis()
     async with factory() as db:
         client = await _identify(db, result, [])  # E-104 is reported by _finish
+        client_id = client.id if client is not None else None  # match_upload ends the transaction
         known = await _known_codes(db, client, result)
         issues = validate(result, known, today_in_india(), await _limits(db))
-        issues.extend((await match_upload(db, result, client)).issues)
-    return issues
+        outcome = await match_upload(db, result, client)
+        issues.extend(outcome.issues)
+        change_set = await build_for_upload(db, result, client_id, outcome)
+        issues.extend(change_set.issues)
+    return Analysis(issues, change_set)
 
 
 async def _finish(
     factory: async_sessionmaker[AsyncSession],
     upload_id: uuid.UUID,
     result: ReadResult,
-    analysed: list[Issue],
+    analysed: Analysis,
 ) -> None:
     async with factory() as db:
         upload = (
@@ -269,10 +282,15 @@ async def _finish(
             upload.client_id = client.id
             upload.processed_against_version = client.data_version
         await _checks(db, upload, client, result, extra)
-        extra.extend(analysed)
+        extra.extend(analysed.issues)
         issues = capped([*result.issues, *extra])
+        stored = await store_change_set(db, upload, analysed.change_set) if client else Stored()
         for issue in issues:
-            db.add(_issue(upload_id, issue))
+            row = _issue(upload_id, issue)
+            row.change_id = stored.by_issue.get(id(issue))
+            if row.change_id is None and issue.sheet is not None and issue.row is not None:
+                row.change_id = stored.by_row.get((issue.sheet, issue.row))
+            db.add(row)
         upload.template_version = result.meta.get("template_version") or None
         upload.row_count = result.row_count
         upload.error_count = sum(1 for i in issues if i.level == "error")

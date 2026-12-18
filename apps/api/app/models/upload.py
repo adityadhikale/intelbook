@@ -131,7 +131,7 @@ class UploadIssue(Base):
 
 
 class UploadBatch(Base):
-    """One group of rows (sheet, account, as-of date) with its before and after totals."""
+    """One account on one as-of date, with its before and after totals."""
 
     __tablename__ = "ib_upload_batches"
     __table_args__ = (Index("ix_ib_upload_batches_upload_id", "upload_id"),)
@@ -144,6 +144,7 @@ class UploadBatch(Base):
     account_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("ib_accounts.id")
     )
+    account_code: Mapped[str | None] = mapped_column(Text)  # as the file names it
     as_of_date: Mapped[date | None] = mapped_column(Date)
     rows_parsed: Mapped[int] = mapped_column(Integer, server_default=text("0"))
     rows_matched: Mapped[int] = mapped_column(Integer, server_default=text("0"))

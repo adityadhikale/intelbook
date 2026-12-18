@@ -53,7 +53,7 @@ def _candidate(i: Instrument) -> Candidate:
     )  # fmt: skip
 
 
-async def _ended_in(db: AsyncSession, found: Sequence[Instrument]) -> dict[uuid.UUID, Instrument]:
+async def ended_in(db: AsyncSession, found: Sequence[Instrument]) -> dict[uuid.UUID, Instrument]:
     """Each instrument, or the one its merge chain ends in. A chain that ends in a deleted
     instrument or loops is left out: such a line is then matched some other way or by hand."""
     known = {i.id: i for i in found}
@@ -130,7 +130,7 @@ async def load_index(db: AsyncSession, want: Wanted) -> Index:
             rows += list(
                 (await db.execute(select(Instrument).where(Instrument.id.in_(chunk_ids)))).scalars()
             )
-    ended = await _ended_in(db, rows)
+    ended = await ended_in(db, rows)
     # A live instrument is preferred to a merged one that carries the same ISIN or code.
     rows.sort(key=lambda i: (i.status == "merged", str(i.id)))
     by_isin: dict[str, Candidate] = {}

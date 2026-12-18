@@ -576,3 +576,176 @@ def test_matching_lookups_are_chunked() -> None:
     assert [len(c) for c in _chunks(values, SYMBOL_CHUNK)] == [SYMBOL_CHUNK, SYMBOL_CHUNK, 1]
     assert 3 * SYMBOL_CHUNK < 32_767 and CHUNK < 32_767
     assert _chunks(set()) == []
+
+
+async def test_the_change_set_is_staged_against_the_current_snapshot(
+    client: TestClient, tokens: Tokens, factory: async_sessionmaker[AsyncSession], files: Any
+) -> None:
+    from datetime import UTC, datetime
+    from decimal import Decimal
+
+    from sqlalchemy import select
+
+    from app.models.holdings import HoldingLine, Snapshot
+    from app.models.upload import Upload, UploadBatch, UploadChange, UploadIssue
+
+    tag = uuid.uuid4().hex[:6]
+    isin_a, isin_b = _valid_isin(uuid.uuid4().hex[:8]), _valid_isin(uuid.uuid4().hex[:8])
+    alpha = _instrument(client, tokens, name=f"Dbchg Alpha {tag} Ltd", isin=isin_a)
+    beta = _instrument(client, tokens, name=f"Dbchg Beta {tag} Ltd", isin=isin_b)
+    isin_g = _valid_isin(uuid.uuid4().hex[:8])
+    gamma = _instrument(client, tokens, name=f"Dbchg Gamma {tag} Ltd", isin=isin_g)
+    cid, _ = _new_client(client, tokens)
+    holder = {"holderCode": "H-C", "name": "Holder", "holderType": "individual"}
+    h = client.post(f"{BASE}/clients/{cid}/holders", json=holder, headers=tokens["analyst"])
+    acct = {
+        "accountCode": "ACC-C", "holderId": h.json()["data"]["id"], "accountType": "demat",
+        "provider": "Test Broker", "isAdvised": True,
+    }  # fmt: skip
+    made = client.post(f"{BASE}/clients/{cid}/accounts", json=acct, headers=tokens["analyst"])
+    account_id = uuid.UUID(made.json()["data"]["id"])
+
+    snapshot_id = uuid.uuid4()
+    async with factory() as db:  # a committed snapshot: the commit itself is week 5
+        db.add(Snapshot(
+            id=snapshot_id, account_id=account_id, as_of_date=date(2026, 11, 30), version_num=1,
+            status="current", source="migration", invested_inr=Decimal(2000),
+            market_value_inr=Decimal(2400), line_count=2, committed_at=datetime.now(UTC),
+        ))  # fmt: skip
+        await db.flush()
+        for instrument in (alpha, beta):
+            db.add(HoldingLine(
+                snapshot_id=snapshot_id, instrument_id=uuid.UUID(instrument["id"]),
+                quantity=Decimal(10), currency="INR", fx_rate=Decimal(1),
+                invested_native=Decimal(1000), market_value_native=Decimal(1200),
+                invested_inr=Decimal(1000), market_value_inr=Decimal(1200), is_advised=True,
+            ))  # fmt: skip
+        await db.commit()
+
+    wb = load_workbook(BytesIO(_download(client, tokens, cid)))
+    ws = wb["Equity"]
+    rows = [
+        (f"Dbchg Alpha {tag}", isin_a, 12, 1000, 1500),
+        (f"Dbchg Gamma {tag}", isin_g, 1, 100, 120),
+    ]
+    for offset, (name, isin, qty, invested, value) in enumerate(rows):
+        row = 2 + offset
+        ws[f"A{row}"], ws[f"B{row}"], ws[f"C{row}"], ws[f"D{row}"] = (
+            "ACC-C", date(2026, 12, 1), name, isin,
+        )  # fmt: skip
+        ws[f"F{row}"], ws[f"G{row}"], ws[f"I{row}"], ws[f"K{row}"] = "Y", qty, invested, value
+    ws["J3"] = 50  # 1 x 50 against 120: W-301, which belongs to the added row
+    out = BytesIO()
+    wb.save(out)
+    up = _send(client, tokens, out.getvalue()).json()["data"]
+    await _process(factory, files, up["id"])
+
+    async with factory() as db:
+        upload = (
+            await db.execute(select(Upload).where(Upload.id == uuid.UUID(up["id"])))
+        ).scalar_one()
+        assert upload.status == "review_required", upload.failure_detail
+        assert (upload.added_count, upload.updated_count, upload.removed_count) == (1, 1, 1)
+        (batch,) = (
+            await db.execute(select(UploadBatch).where(UploadBatch.upload_id == upload.id))
+        ).scalars()
+        assert (batch.account_code, batch.account_id, batch.as_of_date) == (
+            "ACC-C", account_id, date(2026, 12, 1),
+        )  # fmt: skip
+        assert (batch.invested_before, batch.value_before) == (Decimal(2000), Decimal(2400))
+        assert (batch.invested_after, batch.value_after) == (Decimal(1100), Decimal(1620))
+        assert (batch.rows_parsed, batch.rows_matched) == (2, 2)
+        changes = {
+            (c.change_type, c.row_number): c
+            for c in (
+                await db.execute(select(UploadChange).where(UploadChange.upload_id == upload.id))
+            ).scalars()
+        }
+        assert set(changes) == {("updated", 2), ("added", 3), ("removed", None)}
+        updated = changes[("updated", 2)]
+        assert updated.changed_fields == ["quantity", "market_value"]
+        assert (updated.matched_instrument_id, updated.match_method, updated.batch_id) == (
+            uuid.UUID(alpha["id"]), "isin", batch.id,
+        )  # fmt: skip
+        assert updated.target_id is not None and updated.old_values is not None
+        added = changes[("added", 3)]
+        assert added.matched_instrument_id == uuid.UUID(gamma["id"]) and added.target_id is None
+        assert changes[("removed", None)].natural_key == beta["id"]
+        issues = (
+            (await db.execute(select(UploadIssue).where(UploadIssue.upload_id == upload.id)))
+            .scalars()
+            .all()
+        )
+        by_code = {i.code: i for i in issues}
+        assert by_code["W-301"].change_id == added.id  # the issue points at its row
+        assert by_code["W-304"].change_id == changes[("removed", None)].id  # linked too
+
+
+async def test_a_holding_of_a_merged_instrument_is_compared_as_the_survivor(
+    client: TestClient, tokens: Tokens, factory: async_sessionmaker[AsyncSession], files: Any
+) -> None:
+    from datetime import UTC, datetime
+    from decimal import Decimal
+
+    from sqlalchemy import select
+
+    from app.models.holdings import HoldingLine, Snapshot
+    from app.models.upload import UploadChange
+
+    tag = uuid.uuid4().hex[:6]
+    isin_old, isin_new = _valid_isin(uuid.uuid4().hex[:8]), _valid_isin(uuid.uuid4().hex[:8])
+    old = _instrument(client, tokens, name=f"Dbmrg Old {tag} Ltd", isin=isin_old)
+    new = _instrument(client, tokens, name=f"Dbmrg New {tag} Ltd", isin=isin_new)
+    cid, _ = _new_client(client, tokens)
+    holder = {"holderCode": "H-G", "name": "Holder", "holderType": "individual"}
+    h = client.post(f"{BASE}/clients/{cid}/holders", json=holder, headers=tokens["analyst"])
+    acct = {
+        "accountCode": "ACC-G", "holderId": h.json()["data"]["id"], "accountType": "demat",
+        "provider": "Test Broker", "isAdvised": True,
+    }  # fmt: skip
+    made = client.post(f"{BASE}/clients/{cid}/accounts", json=acct, headers=tokens["analyst"])
+    snapshot_id = uuid.uuid4()
+    async with factory() as db:
+        db.add(Snapshot(
+            id=snapshot_id, account_id=uuid.UUID(made.json()["data"]["id"]),
+            as_of_date=date(2026, 11, 30), version_num=1, status="current", source="migration",
+            invested_inr=Decimal(1000), market_value_inr=Decimal(1200), line_count=1,
+            committed_at=datetime.now(UTC),
+        ))  # fmt: skip
+        await db.flush()
+        db.add(HoldingLine(
+            snapshot_id=snapshot_id, instrument_id=uuid.UUID(old["id"]), quantity=Decimal(10),
+            currency="INR", fx_rate=Decimal(1), invested_native=Decimal(1000),
+            market_value_native=Decimal(1200), invested_inr=Decimal(1000),
+            market_value_inr=Decimal(1200), is_advised=True,
+        ))  # fmt: skip
+        await db.commit()
+    merged = client.post(f"{BASE}/instruments/{old['id']}/merge", headers=tokens["admin"],
+                         json={"targetId": new["id"], "reason": "renamed"})  # fmt: skip
+    assert merged.status_code == 200, merged.text
+
+    wb = load_workbook(BytesIO(_download(client, tokens, cid)))
+    ws = wb["Equity"]
+    ws["A2"], ws["B2"], ws["C2"], ws["D2"] = (
+        "ACC-G",
+        date(2026, 12, 1),
+        f"Dbmrg New {tag}",
+        isin_new,
+    )
+    ws["F2"], ws["G2"], ws["I2"], ws["K2"] = "Y", 10, 1000, 1200
+    out = BytesIO()
+    wb.save(out)
+    up = _send(client, tokens, out.getvalue()).json()["data"]
+    await _process(factory, files, up["id"])
+    async with factory() as db:
+        found = (
+            (
+                await db.execute(
+                    select(UploadChange).where(UploadChange.upload_id == uuid.UUID(up["id"]))
+                )
+            )
+            .scalars()
+            .all()
+        )
+    assert [c.change_type for c in found] == ["unchanged"]  # not added plus removed
+    assert not [i for i in _issues(client, tokens, up["id"]) if i["code"] == "W-304"]

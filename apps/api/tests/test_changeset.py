@@ -1,0 +1,417 @@
+"""The staged change set for the holdings sheets (PLAN.md §10.5) and the checks that compare
+a file with the previous snapshot (§11.3). Pure tests, synthetic data."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import date
+from decimal import Decimal
+from io import BytesIO
+from typing import Any
+
+import pytest
+from openpyxl import Workbook, load_workbook
+
+from app.template.changeset import (
+    AccountInfo,
+    ChangeSet,
+    Prior,
+    PriorLine,
+    Tolerances,
+    build_change_set,
+)
+from app.template.matcher import Candidate, LineMatch
+from app.template.reader import ReadResult, read_workbook
+from app.template.writer import TemplateRequest, write_template
+from tests.test_template_validate import account, base, equity, holder, loader, put
+
+D1, D0 = date(2026, 12, 1), date(2026, 11, 1)
+ALPHA = Candidate(uuid.uuid4(), "Alpha Ltd", "equity", "active")
+BETA = Candidate(uuid.uuid4(), "Beta Ltd", "equity", "active")
+ADVISED = {"A1": AccountInfo(None, "H1", True), "A2": AccountInfo(None, "H1", True)}
+
+
+@pytest.fixture(scope="module")
+def blank() -> bytes:
+    return write_template(loader("IB-T1.0"), TemplateRequest(client_code="CCL-000001"))
+
+
+def read(blank: bytes, change: Any) -> ReadResult:
+    wb = load_workbook(BytesIO(blank))
+    client = wb["Client"]
+    client["B3"], client["B4"], client["B9"] = "Test Client", "family", "active"
+    change(wb)
+    out = BytesIO()
+    wb.save(out)
+    return read_workbook(out.getvalue(), loader)
+
+
+def hit(sheet: str, row: int, instrument: Candidate | None) -> LineMatch:
+    if instrument is None:
+        return LineMatch(sheet, row, "none")
+    return LineMatch(sheet, row, "matched", "isin", instrument, Decimal(100))
+
+
+def line(instrument: Candidate, **values: Any) -> PriorLine:
+    base_values: dict[str, Any] = {
+        "quantity": Decimal(10), "avg_cost": None, "price": None, "invested": Decimal(1000),
+        "market_value": Decimal(1200), "fx_rate": Decimal(1), "currency": "INR", "is_advised": True,
+    }  # fmt: skip
+    merged = {**base_values, **values}
+    value = merged["market_value"] * merged["fx_rate"]
+    return PriorLine(uuid.uuid4(), instrument.id, instrument.name, "Equity", merged, value, 1000)
+
+
+def prior(day: date, *lines: PriorLine, value: int | None = None) -> Prior:
+    total = Decimal(value) if value is not None else sum((ln.market_value_inr or 0) for ln in lines)
+    return Prior(
+        uuid.uuid4(), day, Decimal(1000), Decimal(total), {ln.instrument_id: ln for ln in lines}
+    )
+
+
+def build(
+    result: ReadResult,
+    matches: list[LineMatch],
+    priors: dict[tuple[str, date], Prior | None] | None = None,
+    tol: Tolerances | None = None,
+) -> ChangeSet:
+    return build_change_set(result, matches, ADVISED, priors or {}, tol or Tolerances())
+
+
+def kinds(cs: ChangeSet) -> list[tuple[str, str | None]]:
+    return [(c.change_type, c.sheet) for c in cs.changes]
+
+
+def codes(cs: ChangeSet) -> list[str]:
+    return [i.code for i in cs.issues]
+
+
+# --- added, updated, unchanged, removed ------------------------------------------------------
+
+
+def test_with_no_snapshot_every_line_is_added_and_totals_are_summed(blank: bytes) -> None:
+    def change(wb: Workbook) -> None:
+        base(wb)
+        equity(wb, 2, "Alpha Ltd")
+        equity(wb, 3, "Beta Ltd", invested=500, market_value=700)
+
+    cs = build(read(blank, change), [hit("Equity", 2, ALPHA), hit("Equity", 3, BETA)])
+    assert [c.change_type for c in cs.changes] == ["added", "added"]
+    (batch,) = cs.batches
+    assert (batch.account_code, batch.as_of_date, batch.rows_parsed, batch.rows_matched) == (
+        "A1", D1, 2, 2,
+    )  # fmt: skip
+    assert (batch.invested_before, batch.invested_after) == (None, Decimal(1500))
+    assert (batch.value_before, batch.value_after) == (None, Decimal(1900))
+    assert cs.changes[0].new_values is not None
+    assert cs.changes[0].new_values["market_value"] == "1200"
+    assert cs.changes[0].new_values["instrument_name"] == "Alpha Ltd"
+    assert cs.changes[0].natural_key == str(ALPHA.id)
+
+
+def test_a_line_that_is_not_matched_yet_is_added_with_no_target(blank: bytes) -> None:
+    def change(wb: Workbook) -> None:
+        base(wb)
+        equity(wb, 2, "Mystery Co")
+
+    cs = build(read(blank, change), [hit("Equity", 2, None)])
+    (c,) = cs.changes
+    assert (c.change_type, c.target_id, c.natural_key) == ("added", None, "unmatched:Equity:2")
+    assert cs.batches[0].rows_matched == 0
+    assert cs.batches[0].value_after == Decimal(1200)  # it still counts towards the total
+
+
+def test_unchanged_updated_and_removed_against_the_snapshot(blank: bytes) -> None:
+    def change(wb: Workbook) -> None:
+        base(wb)
+        equity(wb, 2, "Alpha Ltd")  # identical to the snapshot
+        equity(wb, 3, "Beta Ltd", quantity=12, market_value=1500)  # changed
+
+    gamma = Candidate(uuid.uuid4(), "Gamma Ltd", "equity", "active")
+    p = prior(D1, line(ALPHA), line(BETA), line(gamma))
+    cs = build(
+        read(blank, change), [hit("Equity", 2, ALPHA), hit("Equity", 3, BETA)], {("A1", D1): p}
+    )
+    assert [c.change_type for c in cs.changes] == ["unchanged", "updated", "removed"]
+    updated = cs.changes[1]
+    assert updated.changed_fields == ["quantity", "market_value"]
+    assert updated.old_values is not None and updated.old_values["quantity"] == "10"
+    assert updated.new_values is not None and updated.new_values["quantity"] == "12"
+    removed = cs.changes[2]
+    assert (removed.row, removed.target_id, removed.new_values) == (
+        None,
+        p.lines[gamma.id].id,
+        None,
+    )
+    (w304,) = [i for i in cs.issues if i.code == "W-304"]
+    assert w304.message == (
+        "A1: Gamma Ltd was in the 01-Dec-2026 snapshot and is not in this file "
+        "(will be shown as sold)."
+    )
+
+
+def test_differences_below_the_databases_precision_are_not_changes(blank: bytes) -> None:
+    def change(wb: Workbook) -> None:
+        base(wb)
+        equity(wb, 2, "Alpha Ltd", market_value=Decimal("1200.00004"))
+
+    p = prior(D1, line(ALPHA))
+    cs = build(read(blank, change), [hit("Equity", 2, ALPHA)], {("A1", D1): p})
+    assert kinds(cs) == [("unchanged", "Equity")]
+
+
+def test_a_zero_quantity_is_a_removal_when_held_and_nothing_when_not(blank: bytes) -> None:
+    def change(wb: Workbook) -> None:
+        base(wb)
+        equity(wb, 2, "Alpha Ltd", quantity=0, market_value=0, invested=0)
+        equity(wb, 3, "Beta Ltd", quantity=0, market_value=0, invested=0)
+
+    p = prior(D1, line(ALPHA))
+    cs = build(
+        read(blank, change), [hit("Equity", 2, ALPHA), hit("Equity", 3, BETA)], {("A1", D1): p}
+    )
+    assert [c.change_type for c in cs.changes] == ["removed"]
+    assert cs.changes[0].row == 2 and cs.changes[0].new_values is not None
+    assert "W-304" not in codes(cs)  # it is in the file, with nothing left
+    assert cs.batches[0].value_after == 0
+
+
+def test_an_earlier_snapshot_is_the_one_compared_with(blank: bytes) -> None:
+    def change(wb: Workbook) -> None:
+        base(wb)
+        equity(wb, 2, "Alpha Ltd", market_value=2000)
+
+    p = prior(D0, line(ALPHA, market_value=Decimal(1000)))
+    cs = build(read(blank, change), [hit("Equity", 2, ALPHA)], {("A1", D1): p})
+    assert kinds(cs) == [("updated", "Equity")]
+    assert cs.batches[0].value_before == Decimal(1000)
+    w303 = next(i for i in cs.issues if i.code == "W-303")
+    assert w303.message == "Equity row 2: Alpha Ltd value changed by 100.0% since 01-Nov-2026."
+
+
+def test_rows_with_a_bad_cell_are_counted_and_left_out(blank: bytes) -> None:
+    def change(wb: Workbook) -> None:
+        base(wb)
+        equity(wb, 2, "Alpha Ltd")
+        equity(wb, 3, "Beta Ltd", quantity="ten")
+
+    result = read(blank, change)
+    assert result.failed_cells
+    cs = build(result, [hit("Equity", 2, ALPHA), hit("Equity", 3, BETA)])
+    (batch,) = cs.batches
+    assert (batch.rows_parsed, batch.rows_failed, len(cs.changes)) == (2, 1, 1)
+
+
+# --- checks ----------------------------------------------------------------------------------
+
+
+def test_w301_quantity_times_price_against_value(blank: bytes) -> None:
+    def change(wb: Workbook) -> None:
+        base(wb)
+        equity(wb, 2, "Alpha Ltd", price=100)  # 10 x 100 = 1000 against 1200
+        equity(wb, 3, "Beta Ltd", price=Decimal("120.5"))  # 1205 against 1200: within 1%
+
+    cs = build(read(blank, change), [hit("Equity", 2, ALPHA), hit("Equity", 3, BETA)])
+    (w,) = [i for i in cs.issues if i.code == "W-301"]
+    assert (w.row, w.message) == (
+        2,
+        "Equity row 2: Qty × Price = 1,000.00 differs from Current Value 1,200.00 by 16.7%.",  # noqa: RUF001
+    )  # fmt: skip
+
+
+def test_w303_and_w305_value_moves(blank: bytes) -> None:
+    def change(wb: Workbook) -> None:
+        base(wb)
+        equity(wb, 2, "Alpha Ltd", market_value=1500)  # +25%
+        equity(wb, 3, "Beta Ltd", market_value=120_000_000)  # 100,000 x: lakh
+
+    p = prior(D1, line(ALPHA), line(BETA))
+    cs = build(
+        read(blank, change), [hit("Equity", 2, ALPHA), hit("Equity", 3, BETA)], {("A1", D1): p}
+    )
+    assert [(i.code, i.row) for i in cs.issues if i.code in ("W-303", "W-305")] == [
+        ("W-303", 2),
+        ("W-305", 3),
+    ]  # a lakh slip is not also called a move
+    assert next(i for i in cs.issues if i.code == "W-305").message == (
+        "Equity row 3: value looks like it was entered in lakh."
+    )
+
+
+def test_w305_catches_a_value_entered_100000_times_too_small(blank: bytes) -> None:
+    def change(wb: Workbook) -> None:
+        base(wb)
+        equity(wb, 2, "Alpha Ltd", market_value=Decimal("0.012"))
+
+    p = prior(D1, line(ALPHA, market_value=Decimal(1200)))
+    cs = build(read(blank, change), [hit("Equity", 2, ALPHA)], {("A1", D1): p})
+    assert "W-305" in codes(cs) and "W-303" not in codes(cs)
+
+
+def test_w307_account_total_move(blank: bytes) -> None:
+    def change(wb: Workbook) -> None:
+        base(wb)
+        equity(wb, 2, "Alpha Ltd", market_value=1500)
+
+    p = prior(D1, line(ALPHA, market_value=Decimal(1000)))
+    cs = build(read(blank, change), [hit("Equity", 2, ALPHA)], {("A1", D1): p})
+    assert "Account A1: total value changed by 50.0%." in [i.message for i in cs.issues]
+    tight = build(read(blank, change), [hit("Equity", 2, ALPHA)], {("A1", D1): p},
+                  Tolerances(account_move_pct=Decimal(60)))  # fmt: skip
+    assert "W-307" not in codes(tight)
+
+
+def test_w306_invested_zero_on_a_listed_line(blank: bytes) -> None:
+    def change(wb: Workbook) -> None:
+        base(wb)
+        equity(wb, 2, "Alpha Ltd", invested=0)
+        equity(wb, 3, "Beta Ltd", invested=0, is_listed="N")
+
+    cs = build(read(blank, change), [hit("Equity", 2, ALPHA), hit("Equity", 3, BETA)])
+    assert [(i.code, i.row) for i in cs.issues] == [("W-306", 2)]
+
+
+def test_i401_invested_is_worked_out_and_noted_once_per_sheet(blank: bytes) -> None:
+    def change(wb: Workbook) -> None:
+        base(wb)
+        for row, name in ((2, "Alpha Ltd"), (3, "Beta Ltd")):
+            put(wb, "Equity", row, account_code="A1", as_of_date=D1, instrument_name=name,
+                is_listed="Y", quantity=10, avg_cost=50, market_value=600)  # fmt: skip
+
+    cs = build(read(blank, change), [hit("Equity", 2, ALPHA), hit("Equity", 3, BETA)])
+    assert cs.batches[0].invested_after == Decimal(1000)  # 2 x 10 x 50
+    (i,) = [i for i in cs.issues if i.code == "I-401"]
+    assert (i.level, i.message) == (
+        "info",
+        "Equity: Invested was worked out as Qty × Avg Cost on 2 rows.",  # noqa: RUF001
+    )  # fmt: skip
+
+
+def test_w308_overlap_and_w309_average_cost(blank: bytes) -> None:
+    def change(wb: Workbook) -> None:
+        holder(wb, 2)
+        account(wb, 2, "A1")
+        account(wb, 3, "A2")
+        equity(wb, 2, "Alpha Ltd", avg_cost=100, invested=1000)
+        equity(wb, 3, "Alpha Ltd", account_code="A2", avg_cost=120, invested=1200)
+
+    cs = build(read(blank, change), [hit("Equity", 2, ALPHA), hit("Equity", 3, ALPHA)])
+    messages = {i.code: i.message for i in cs.issues}
+    assert messages["W-308"] == "Alpha Ltd is held in A1 and A2. Overlap is tracked."
+    assert (
+        messages["W-309"] == "Alpha Ltd: average cost differs between A1 (100.00) and A2 (120.00)."
+    )
+    assert len(cs.batches) == 2
+
+
+def test_w302_pms_tie_out(blank: bytes) -> None:
+    def change(wb: Workbook) -> None:
+        base(wb)
+        equity(wb, 2, "Alpha Ltd", market_value=500_000)
+        put(wb, "Cash & Others", 2, account_code="A1", as_of_date=D1, instrument_name="Cash",
+            cash_type="cash", invested=100_000, market_value=100_000, currency="INR")  # fmt: skip
+        put(wb, "PMS Summary", 2, account_code="A1", as_of_date=D1, total_value=650_000)
+
+    cs = build(read(blank, change), [hit("Equity", 2, ALPHA)])
+    (w,) = [i for i in cs.issues if i.code == "W-302"]
+    assert w.message == (
+        "Account A1: holdings total 600,000.00 differs from PMS Summary 650,000.00 by 50,000.00. "
+        "Check for double counting or missing cash lines."
+    )
+    close = build(read(blank, change), [hit("Equity", 2, ALPHA)],
+                  tol=Tolerances(pms_pct=Decimal(10)))  # fmt: skip
+    assert "W-302" not in codes(close)  # within 10%
+
+
+def test_the_tolerances_default_to_the_plans_values() -> None:
+    t = Tolerances()
+    assert (t.qty_price_pct, t.pms_pct, t.pms_abs_inr, t.value_move_pct, t.account_move_pct) == (
+        Decimal(1), Decimal("0.5"), Decimal(1000), Decimal(20), Decimal(30),
+    )  # fmt: skip
+
+
+# --- what the review found -------------------------------------------------------------------
+
+
+def test_nothing_is_called_removed_while_a_row_is_not_matched(blank: bytes) -> None:
+    def change(wb: Workbook) -> None:
+        base(wb)
+        equity(wb, 2, "Alpha Ltd")
+        equity(wb, 3, "Betta Limited")  # really Beta Ltd, but the matcher could not place it
+
+    p = prior(D1, line(ALPHA), line(BETA))
+    cs = build(
+        read(blank, change), [hit("Equity", 2, ALPHA), hit("Equity", 3, None)], {("A1", D1): p}
+    )
+    assert [c.change_type for c in cs.changes] == ["unchanged", "added"]
+    assert "W-304" not in codes(cs)
+
+
+def test_a_row_that_could_not_be_read_is_not_a_sale(blank: bytes) -> None:
+    def change(wb: Workbook) -> None:
+        base(wb)
+        equity(wb, 2, "Alpha Ltd")
+        equity(wb, 3, "Beta Ltd", quantity="ten")
+
+    p = prior(D1, line(ALPHA), line(BETA), value=100)
+    cs = build(
+        read(blank, change), [hit("Equity", 2, ALPHA), hit("Equity", 3, BETA)], {("A1", D1): p}
+    )
+    assert [c.change_type for c in cs.changes] == ["unchanged"]
+    assert "W-304" not in codes(cs) and "W-307" not in codes(cs)  # the totals are incomplete
+
+
+def test_w304_is_linked_to_the_removed_change(blank: bytes) -> None:
+    def change(wb: Workbook) -> None:
+        base(wb)
+        equity(wb, 2, "Alpha Ltd")
+
+    p = prior(D1, line(ALPHA), line(BETA))
+    cs = build(read(blank, change), [hit("Equity", 2, ALPHA)], {("A1", D1): p})
+    ((issue, removed),) = cs.links
+    assert issue.code == "W-304" and removed.change_type == "removed"
+    assert removed.natural_key == str(BETA.id)
+
+
+def test_a_closed_position_is_not_an_overlap(blank: bytes) -> None:
+    def change(wb: Workbook) -> None:
+        holder(wb, 2)
+        account(wb, 2, "A1")
+        account(wb, 3, "A2")
+        equity(wb, 2, "Alpha Ltd", quantity=0, market_value=0, invested=0)
+        equity(wb, 3, "Alpha Ltd", account_code="A2", avg_cost=120)
+
+    cs = build(read(blank, change), [hit("Equity", 2, ALPHA), hit("Equity", 3, ALPHA)])
+    assert "W-308" not in codes(cs) and "W-309" not in codes(cs)
+
+
+def test_an_unknown_advised_flag_is_not_a_change(blank: bytes) -> None:
+    def change(wb: Workbook) -> None:
+        base(wb)
+        equity(wb, 2, "Alpha Ltd")
+
+    p = prior(D1, line(ALPHA))
+    cs = build_change_set(read(blank, change), [hit("Equity", 2, ALPHA)], {}, {("A1", D1): p})
+    assert kinds(cs) == [("unchanged", "Equity")]
+
+
+def test_a_foreign_cash_line_without_a_rate_stays_out_of_the_rupee_totals(blank: bytes) -> None:
+    def change(wb: Workbook) -> None:
+        base(wb)
+        put(wb, "Cash & Others", 2, account_code="A1", as_of_date=D1, instrument_name="USD cash",
+            cash_type="cash", invested=100, market_value=100, currency="USD")  # fmt: skip
+        put(wb, "Cash & Others", 3, account_code="A1", as_of_date=D1, instrument_name="Cash",
+            cash_type="cash", invested=50, market_value=50, currency="INR")  # fmt: skip
+
+    cs = build(read(blank, change), [hit("Cash & Others", 2, None), hit("Cash & Others", 3, None)])
+    assert cs.batches[0].value_after == Decimal(50)
+
+
+def test_a_value_too_big_for_the_database_does_not_stop_the_build(blank: bytes) -> None:
+    def change(wb: Workbook) -> None:
+        base(wb)
+        equity(wb, 2, "Alpha Ltd", quantity=Decimal("1E+25"))
+
+    p = prior(D1, line(ALPHA))
+    cs = build(read(blank, change), [hit("Equity", 2, ALPHA)], {("A1", D1): p})
+    assert kinds(cs) == [("updated", "Equity")]
