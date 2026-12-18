@@ -1991,6 +1991,40 @@
         "title": "Envelope[Union[SignInOut, NoneType]]",
         "type": "object"
       },
+      "Envelope_UploadOut_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/UploadOut"
+          },
+          "isSuccess": {
+            "title": "Issuccess",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "required": [
+          "isSuccess",
+          "message",
+          "data"
+        ],
+        "title": "Envelope[UploadOut]",
+        "type": "object"
+      },
       "Envelope_list_AccountOut__": {
         "properties": {
           "data": {
@@ -2407,6 +2441,82 @@
           "data"
         ],
         "title": "Envelope[list[ProductOut]]",
+        "type": "object"
+      },
+      "Envelope_list_UploadIssueOut__": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/UploadIssueOut"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "isSuccess": {
+            "title": "Issuccess",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "required": [
+          "isSuccess",
+          "message",
+          "data"
+        ],
+        "title": "Envelope[list[UploadIssueOut]]",
+        "type": "object"
+      },
+      "Envelope_list_UploadOut__": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/UploadOut"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "isSuccess": {
+            "title": "Issuccess",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "required": [
+          "isSuccess",
+          "message",
+          "data"
+        ],
+        "title": "Envelope[list[UploadOut]]",
         "type": "object"
       },
       "FeeBody": {
@@ -5386,6 +5496,212 @@
         "title": "UpdateBody",
         "type": "object"
       },
+      "UploadIssueOut": {
+        "properties": {
+          "acknowledged": {
+            "title": "Acknowledged",
+            "type": "boolean"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "columnName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Columnname"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "level": {
+            "title": "Level",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "rowNumber": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rownumber"
+          },
+          "sheetName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sheetname"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "level",
+          "sheetName",
+          "rowNumber",
+          "columnName",
+          "message",
+          "acknowledged"
+        ],
+        "title": "UploadIssueOut",
+        "type": "object"
+      },
+      "UploadOut": {
+        "properties": {
+          "clientCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clientcode"
+          },
+          "clientId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clientid"
+          },
+          "clientName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clientname"
+          },
+          "dataVersion": {
+            "title": "Dataversion",
+            "type": "integer"
+          },
+          "errorCount": {
+            "title": "Errorcount",
+            "type": "integer"
+          },
+          "failureDetail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failuredetail"
+          },
+          "fileSize": {
+            "title": "Filesize",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "originalFilename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Originalfilename"
+          },
+          "processedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Processedat"
+          },
+          "rowCount": {
+            "title": "Rowcount",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "templateVersion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Templateversion"
+          },
+          "uploadedAt": {
+            "title": "Uploadedat",
+            "type": "string"
+          },
+          "uploadedBy": {
+            "title": "Uploadedby",
+            "type": "string"
+          },
+          "warningCount": {
+            "title": "Warningcount",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "clientId",
+          "clientCode",
+          "clientName",
+          "originalFilename",
+          "fileSize",
+          "status",
+          "templateVersion",
+          "rowCount",
+          "errorCount",
+          "warningCount",
+          "uploadedBy",
+          "uploadedAt",
+          "processedAt",
+          "failureDetail",
+          "dataVersion"
+        ],
+        "title": "UploadOut",
+        "type": "object"
+      },
       "UserOut": {
         "properties": {
           "email": {
@@ -7198,6 +7514,60 @@
         ]
       }
     },
+    "/api/v1/intelbook/clients/{client_id}/template": {
+      "get": {
+        "operationId": "templates_download_for_client",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "default": "blank",
+              "enum": [
+                "blank",
+                "current",
+                "next"
+              ],
+              "title": "Mode",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download For Client",
+        "tags": [
+          "templates"
+        ]
+      }
+    },
     "/api/v1/intelbook/health": {
       "get": {
         "operationId": "health_health",
@@ -8419,6 +8789,226 @@
         "summary": "Add Product Fees",
         "tags": [
           "products"
+        ]
+      }
+    },
+    "/api/v1/intelbook/template": {
+      "get": {
+        "description": "A blank template for a client that is not in IntelBook yet.",
+        "operationId": "templates_download_blank",
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {}
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Download Blank",
+        "tags": [
+          "templates"
+        ]
+      }
+    },
+    "/api/v1/intelbook/uploads": {
+      "get": {
+        "operationId": "uploads_list_uploads",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "client_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Client Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_list_UploadOut__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Uploads",
+        "tags": [
+          "uploads"
+        ]
+      },
+      "post": {
+        "description": "Send the .xlsx file as the request body.",
+        "operationId": "uploads_submit_upload",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "filename",
+            "required": true,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "title": "Filename",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_UploadOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit Upload",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/api/v1/intelbook/uploads/{upload_id}": {
+      "get": {
+        "operationId": "uploads_get_upload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Upload Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_UploadOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Upload",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/api/v1/intelbook/uploads/{upload_id}/issues": {
+      "get": {
+        "operationId": "uploads_list_issues",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Upload Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_list_UploadIssueOut__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Issues",
+        "tags": [
+          "uploads"
         ]
       }
     }

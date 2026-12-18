@@ -302,3 +302,33 @@ class InstrumentAliasOut(OutModel):
 
 class InstrumentDetailOut(InstrumentOut):
     aliases: list[InstrumentAliasOut]
+
+
+class UploadOut(OutModel):
+    id: str
+    client_id: str | None
+    client_code: str | None
+    client_name: str | None
+    original_filename: str | None
+    file_size: int
+    status: str
+    template_version: str | None
+    row_count: int
+    error_count: int
+    warning_count: int
+    uploaded_by: str
+    uploaded_at: str
+    processed_at: str | None
+    failure_detail: str | None
+    data_version: int
+
+
+class UploadIssueOut(OutModel):
+    id: str
+    code: str
+    level: str
+    sheet_name: str | None
+    row_number: int | None
+    column_name: str | None
+    message: str
+    acknowledged: bool

@@ -36,6 +36,8 @@ IB_TABLES = (
     "ib_fee_schedules",
     "ib_instruments",
     "ib_instrument_aliases",
+    "ib_uploads",
+    "ib_upload_issues",
     "ib_accounts",
     "ib_jobs",
     "ib_alembic_version",

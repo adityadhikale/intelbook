@@ -11,6 +11,8 @@ from app.api.endpoints import (
     holders,
     instruments,
     products,
+    templates,
+    uploads,
 )
 from app.router_paths import API_PREFIX
 
@@ -25,3 +27,5 @@ api_router.include_router(holders.router)
 api_router.include_router(accounts.router)
 api_router.include_router(products.router)
 api_router.include_router(instruments.router)
+api_router.include_router(templates.router)
+api_router.include_router(uploads.router)

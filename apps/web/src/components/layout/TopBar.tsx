@@ -45,6 +45,7 @@ const SECTION: Record<string, string> = {
   accounts: "Accounts",
   products: "Products",
   instruments: "Instruments",
+  uploads: "Upload",
 };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -87,7 +88,9 @@ function Breadcrumb() {
               ? (product.data?.data?.name ?? "Product")
               : part === instrumentId
                 ? (instrument.data?.data?.name ?? "Instrument")
-                : (SECTION[part] ?? part),
+                : parts[0] === "uploads" && i === 1 && UUID.test(part)
+                  ? "Upload"
+                  : (SECTION[part] ?? part),
   }));
   return (
     <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-2 text-[13px] font-medium md:flex">

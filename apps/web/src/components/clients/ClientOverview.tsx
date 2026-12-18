@@ -11,6 +11,8 @@ import { AccountsSection } from "@/components/accounts/AccountsSection";
 import { HoldersSection } from "@/components/holders/HoldersSection";
 import { CLIENT_TYPE_LABEL, label, RISK_PROFILE_LABEL } from "@/lib/clients";
 import { formatDate, formatDateTime } from "@/lib/format";
+import { TemplateMenu } from "@/components/uploads/TemplateMenu";
+import { usePermissions } from "@/hooks/usePermissions";
 import { toApiError } from "@/services/api";
 
 const KPIS = ["Advised net worth", "Invested", "P&L", "Return on cost"];
@@ -26,6 +28,7 @@ function Detail({ term, children }: { term: string; children: React.ReactNode })
 
 export function ClientOverview({ id }: { id: string }) {
   const query = useClientsGetClient(id, { query: { meta: { silent: true } } });
+  const { can } = usePermissions();
 
   if (query.isLoading) {
     return <p className="text-sm text-muted-foreground" role="status">Loading client…</p>;
@@ -51,10 +54,13 @@ export function ClientOverview({ id }: { id: string }) {
           <ArrowLeft className="size-4" />
           Clients
         </Link>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <h1 className="text-2xl font-semibold">{c.name}</h1>
-          <span className="tabular-nums text-muted-foreground">{c.clientCode}</span>
-          <ClientStatusBadge status={c.status} />
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <h1 className="text-2xl font-semibold">{c.name}</h1>
+            <span className="tabular-nums text-muted-foreground">{c.clientCode}</span>
+            <ClientStatusBadge status={c.status} />
+          </div>
+          {can("edit_in_portal") ? <TemplateMenu clientId={c.id} /> : null}
         </div>
         <BusinessLineBadges lines={c.businessLines} />
       </div>

@@ -8,6 +8,7 @@ from app.models.instrument import Instrument, InstrumentAlias
 from app.models.job import Job
 from app.models.product import ClientInvestment, FeeSchedule, Product
 from app.models.setting import Setting
+from app.models.upload import Upload, UploadIssue
 from app.models.user import User, UserSession
 
 __all__ = [
@@ -23,6 +24,8 @@ __all__ = [
     "Job",
     "Product",
     "Setting",
+    "Upload",
+    "UploadIssue",
     "User",
     "UserSession",
 ]

@@ -1,0 +1,211 @@
+"""Receiving an upload and reading it back (PLAN.md M4, §10.2 steps 1 to 3, §11.1).
+
+The request only checks the file, stores it unchanged and queues a job; the worker reads it
+(`upload_processing`). Admin and Analyst.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import uuid
+import zipfile
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from io import BytesIO
+from typing import Any
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.errors import AppError
+from app.models.client import Client
+from app.models.upload import Upload, UploadIssue
+from app.models.user import User
+from app.services import jobs
+from app.services.audit import AuditEvent, write_audit
+from app.services.auth import AuthContext, RequestInfo
+from app.storage.file_store import FileStore, FileStoreError
+
+MAX_BYTES = 25 * 1024 * 1024
+# A zip can claim a huge size from a small file: what it unpacks to is capped too.
+MAX_UNPACKED = 400 * 1024 * 1024
+ZIP_MAGIC = b"PK\x03\x04"
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+BUCKET = "ib-uploads"
+# The client is read from the file by the worker, so the file is stored before it is known.
+UNASSIGNED = "new"
+
+
+def _refuse(code: str, message: str, status: int = 400) -> AppError:
+    return AppError(status, message, [{"code": code, "detail": message}])
+
+
+def check_file(filename: str, data: bytes) -> None:
+    """Receive checks of §10.2 step 1: size, extension, magic bytes, zip content."""
+    if len(data) > MAX_BYTES:
+        raise _refuse("E-002", "File is too large (max 25 MB / 20,000 rows).", 413)
+    if not filename.lower().endswith(".xlsx") or not data.startswith(ZIP_MAGIC):
+        raise _refuse("E-001", "Only .xlsx files made from the IntelBook template can be uploaded.")
+    try:
+        with zipfile.ZipFile(BytesIO(data)) as archive:
+            names = {n.lower() for n in archive.namelist()}
+            unpacked = sum(i.file_size for i in archive.infolist())
+    except zipfile.BadZipFile:
+        raise _refuse(
+            "E-001", "Only .xlsx files made from the IntelBook template can be uploaded."
+        ) from None
+    if any(n.endswith("vbaproject.bin") for n in names):
+        raise _refuse("E-003", "Macro-enabled files are not accepted.")
+    if "xl/workbook.xml" not in names:
+        raise _refuse("E-001", "Only .xlsx files made from the IntelBook template can be uploaded.")
+    if unpacked > MAX_UNPACKED:
+        raise _refuse("E-002", "File is too large (max 25 MB / 20,000 rows).", 413)
+
+
+def safe_filename(name: str) -> str:
+    """The name shown back, not used as a path: no folders, no control characters."""
+    base = name.replace("\\", "/").rsplit("/", 1)[-1]
+    return "".join(c for c in base if c.isprintable()).strip()[:200] or "upload.xlsx"
+
+
+async def receive(
+    db: AsyncSession,
+    store: FileStore,
+    ctx: RequestInfo,
+    auth: AuthContext,
+    *,
+    filename: str,
+    data: bytes,
+) -> Upload:
+    name = safe_filename(filename)
+    check_file(name, data)
+    upload_id = uuid.uuid4()
+    path = f"{BUCKET}/{UNASSIGNED}/{datetime.now(UTC).year}/{upload_id}.xlsx"
+    try:
+        await store.put(path, data, XLSX)
+    except FileStoreError:
+        raise AppError(503, "The file could not be stored. Try again shortly.") from None
+    upload = Upload(
+        id=upload_id,
+        uploaded_by=auth.user.id,
+        original_filename=name,
+        storage_path=path,
+        file_size=len(data),
+        file_hash=hashlib.sha256(data).hexdigest(),
+        status="uploaded",
+    )
+    db.add(upload)
+    await db.flush()
+    await write_audit(
+        db,
+        AuditEvent(
+            event_type="UPLOAD_SUBMITTED",
+            entity_type="upload",
+            entity_id=upload_id,
+            user_id=auth.user.id,
+            session_id=auth.session.id,
+            after_state={"filename": name, "size": len(data), "sha256": upload.file_hash},
+            ip_address=ctx.ip_address,
+            user_agent=ctx.user_agent,
+            request_id=ctx.request_id,
+        ),
+    )
+    # The job joins the same transaction: the upload and its job exist together or not at all.
+    await jobs.enqueue(db, "process_upload", {"upload_id": str(upload_id)}, commit=False)
+    await db.commit()
+    return upload
+
+
+@dataclass(frozen=True)
+class UploadRow:
+    upload: Upload
+    client: Client | None
+    uploader: User
+
+
+def _query() -> Any:
+    return (
+        select(Upload, Client, User)
+        .outerjoin(Client, Client.id == Upload.client_id)
+        .join(User, User.id == Upload.uploaded_by)
+    )
+
+
+async def get_upload(db: AsyncSession, upload_id: uuid.UUID) -> UploadRow:
+    row = (
+        await db.execute(
+            _query().where(Upload.id == upload_id).execution_options(populate_existing=True)
+        )
+    ).first()
+    if row is None:
+        raise AppError(404, "Upload not found.")
+    return UploadRow(row[0], row[1], row[2])
+
+
+async def list_uploads(
+    db: AsyncSession, *, client_id: uuid.UUID | None, page: int, page_size: int
+) -> tuple[list[UploadRow], int]:
+    where = [Upload.client_id == client_id] if client_id else []
+    total = (await db.execute(select(func.count()).select_from(Upload).where(*where))).scalar_one()
+    rows = (
+        await db.execute(
+            _query()
+            .where(*where)
+            .order_by(Upload.uploaded_at.desc(), Upload.id)
+            .limit(page_size)
+            .offset((page - 1) * page_size)
+        )
+    ).all()
+    return [UploadRow(r[0], r[1], r[2]) for r in rows], int(total)
+
+
+async def list_issues(db: AsyncSession, upload_id: uuid.UUID) -> list[UploadIssue]:
+    await get_upload(db, upload_id)
+    order = {"error": 0, "decision": 1, "warning": 2, "info": 3}
+    issues = (
+        (
+            await db.execute(
+                select(UploadIssue)
+                .where(UploadIssue.upload_id == upload_id)
+                .order_by(UploadIssue.created_at, UploadIssue.id)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    return sorted(issues, key=lambda i: order[i.level])  # stable: file order within a level
+
+
+def upload_view(row: UploadRow) -> dict[str, Any]:
+    u = row.upload
+    return {
+        "id": str(u.id),
+        "clientId": str(u.client_id) if u.client_id else None,
+        "clientCode": row.client.client_code if row.client else None,
+        "clientName": row.client.name if row.client else None,
+        "originalFilename": u.original_filename,
+        "fileSize": u.file_size,
+        "status": u.status,
+        "templateVersion": u.template_version,
+        "rowCount": u.row_count,
+        "errorCount": u.error_count,
+        "warningCount": u.warning_count,
+        "uploadedBy": row.uploader.full_name,
+        "uploadedAt": u.uploaded_at.isoformat(),
+        "processedAt": u.processed_at.isoformat() if u.processed_at else None,
+        "failureDetail": u.failure_detail,
+        "dataVersion": u.data_version,
+    }
+
+
+def issue_view(issue: UploadIssue) -> dict[str, Any]:
+    return {
+        "id": str(issue.id),
+        "code": issue.code,
+        "level": issue.level,
+        "sheetName": issue.sheet_name,
+        "rowNumber": issue.row_number,
+        "columnName": issue.column_name,
+        "message": issue.message,
+        "acknowledged": issue.acknowledged_at is not None,
+    }

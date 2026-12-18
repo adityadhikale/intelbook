@@ -61,6 +61,7 @@ async def enqueue(
     *,
     delay: timedelta | None = None,
     allowed: tuple[str, ...] = JOB_TYPES,
+    commit: bool = True,
 ) -> uuid.UUID:
     """Add a job and commit. `delay` holds it back; it is due once the database clock passes
     it. Ids go in the payload, never data (a PAN, a file's contents)."""
@@ -73,7 +74,8 @@ async def enqueue(
         run_after=func.now() + delay if delay else func.now(),
     )
     db.add(job)
-    await db.commit()
+    if commit:
+        await db.commit()
     return job.id
 
 

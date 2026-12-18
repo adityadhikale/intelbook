@@ -20,7 +20,7 @@ import zipfile
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta, timezone
 from io import BytesIO
-from typing import Literal
+from typing import Any, Literal
 
 from openpyxl import Workbook
 from openpyxl.cell.cell import Cell, MergedCell
@@ -82,6 +82,16 @@ TYPE_LABELS = {
 
 
 @dataclass(frozen=True)
+class TemplateData:
+    """What a pre-filled download holds. `client` is the Client sheet (column key -> value);
+    `tables` is the rows of each table sheet by sheet name, each row a column key -> value
+    mapping. Coded values are the stored ones (the writer writes the dropdown label)."""
+
+    client: dict[str, Any] = field(default_factory=dict)
+    tables: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
 class TemplateRequest:
     """What to write. `lists` fills the `database` dropdown lists (e.g. products, users);
     lists not given use the spec's defaults, or no dropdown when there are none."""
@@ -91,6 +101,7 @@ class TemplateRequest:
     data_version: int = 0
     exported_by: str = ""
     lists: dict[str, list[str]] = field(default_factory=dict)
+    data: TemplateData = field(default_factory=TemplateData)
     now: datetime | None = None
 
 
@@ -104,8 +115,8 @@ def template_filename(client_code: str | None, mode: Mode, day: date) -> str:
 
 
 def write_template(loaded: LoadedSpec, request: TemplateRequest) -> bytes:
-    if request.mode != "blank":
-        raise NotImplementedError("pre-filled templates come with the reader (Phase 1)")
+    if request.mode != "blank" and not request.client_code:
+        raise ValueError("a pre-filled template is made for a client")
     client_pattern = loaded.spec.sheet_by_role("key_value").column("client_code").pattern
     if request.client_code is not None and not re.fullmatch(
         client_pattern or ".+", request.client_code
@@ -389,6 +400,30 @@ class _Writer:
             )
         return self.list_ranges.get(list_name)
 
+    def _put(self, cell: Cell | MergedCell, column: Column, value: Any) -> None:
+        """Write one data value the way the reader will read it back."""
+        if value is None or isinstance(cell, MergedCell):
+            return
+        cell.protection = UNLOCKED
+        cell.number_format = NUMBER_FORMATS[column.type]
+        match column.type:
+            case "yn":
+                set_text(cell, "Y" if value else "N")
+            case "date":
+                cell.value = value
+            case "num" | "int" | "pct":
+                cell.value = int(value) if column.type == "int" else float(value)
+            case "code":
+                set_text(cell, self._label(column, str(value)))
+            case _:
+                set_text(cell, str(value))
+
+    def _label(self, column: Column, value: str) -> str:
+        value_list = self.spec.lists.get(column.list or "")
+        if value_list is not None and value_list.source == "enum":
+            return next((v.label for v in value_list.values if v.value == value), value)
+        return value
+
     def _write_table(self, ws: Worksheet, sheet: Sheet) -> None:
         for index, column in enumerate(sheet.columns, start=1):
             letter = get_column_letter(index)
@@ -409,6 +444,11 @@ class _Writer:
                 ws.add_data_validation(dv)
         # Columns right of the spec stay unlocked: protected Excel refuses to delete a row
         # that holds a locked cell. Extra columns are ignored on upload.
+        for offset, row in enumerate(self.request.data.tables.get(sheet.name, [])):
+            if offset + 2 > self.last_row:
+                raise ValueError(f"{sheet.name}: more rows than the template holds")
+            for index, column in enumerate(sheet.columns, start=1):
+                self._put(ws.cell(row=offset + 2, column=index), column, row.get(column.key))
         first_extra = len(sheet.columns) + 1
         extra = ws.column_dimensions[get_column_letter(first_extra)]
         extra.min, extra.max = first_extra, LAST_COLUMN
@@ -433,6 +473,8 @@ class _Writer:
             value.border = HEADER_BORDER
             if column.key == "client_code" and self.request.client_code:
                 set_text(value, self.request.client_code)
+            else:
+                self._put(value, column, self.request.data.client.get(column.key))
             dv = self._validation(column)
             if dv is not None:
                 dv.add(f"B{row}")

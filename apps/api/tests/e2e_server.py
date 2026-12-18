@@ -16,6 +16,7 @@ import json
 import secrets
 import shutil
 import sys
+import threading
 import time
 from dataclasses import asdict
 from pathlib import Path
@@ -23,13 +24,17 @@ from typing import Any
 
 import pyotp
 import uvicorn
+from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.core.config import Settings
 from app.core.ratelimit import RateLimiter
 from app.core.security.crypto import FieldCipher
 from app.core.security.passwords import hash_password
 from app.db.bootstrap import connect, params_from_url
+from app.db.session import session_factory
 from app.services.email import ConsoleEmailSender, EmailMessage
+from app.worker.handlers import build_handlers
+from app.worker.runner import run_forever
 from main import create_app
 from tests.db_support import APP_URL, OWNER_URL, rebuild_schema
 
@@ -94,6 +99,24 @@ async def _seed(settings: Settings, run: str) -> dict[str, Any]:
     return seeded
 
 
+def _start_worker(settings: Settings) -> None:
+    """The job worker, in this process, so a browser test sees an upload read. A daemon thread
+    with its own event loop and connections; it ends with the server."""
+    assert APP_URL
+
+    async def work() -> None:
+        engine = create_async_engine(APP_URL, pool_size=3, max_overflow=1)
+        try:
+            await run_forever(
+                session_factory(engine), build_handlers(settings), stop=asyncio.Event(),
+                poll_seconds=0.5,
+            )  # fmt: skip
+        finally:
+            await engine.dispose()
+
+    threading.Thread(target=lambda: asyncio.run(work()), daemon=True, name="e2e-worker").start()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--port", type=int, default=8100)
@@ -132,6 +155,7 @@ def main(argv: list[str] | None = None) -> int:
         "token": RateLimiter(limit=1000, window_seconds=60),
         "pan": RateLimiter(limit=1000, window_seconds=600),
     }
+    _start_worker(settings)
     uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
     return 0
 

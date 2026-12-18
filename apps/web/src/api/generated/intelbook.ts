@@ -57,6 +57,8 @@ import type {
   EnvelopeListOwnSessionOut,
   EnvelopeListPersonOut,
   EnvelopeListProductOut,
+  EnvelopeListUploadIssueOut,
+  EnvelopeListUploadOut,
   EnvelopeMeOut,
   EnvelopeNoneType,
   EnvelopePanOut,
@@ -66,6 +68,7 @@ import type {
   EnvelopeSignInOut,
   EnvelopeStatus,
   EnvelopeUnionSignInOutNoneType,
+  EnvelopeUploadOut,
   FeeBody,
   HTTPValidationError,
   HolderCreateBody,
@@ -84,8 +87,11 @@ import type {
   ProductCreateBody,
   ProductDeleteBody,
   ProductUpdateBody,
+  TemplatesDownloadForClientParams,
   TokenPasswordBody,
-  UpdateBody
+  UpdateBody,
+  UploadsListUploadsParams,
+  UploadsSubmitUploadParams
 } from './model';
 
 import { apiRequest } from '../../services/api';
@@ -2848,6 +2854,107 @@ export const useHoldersCreateHolder = <TError = ErrorType<HTTPValidationError>,
     }
 
 /**
+ * @summary Download For Client
+ */
+export const templatesDownloadForClient = (
+    clientId: string,
+    params?: TemplatesDownloadForClientParams,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<unknown>(
+      {url: `/api/v1/intelbook/clients/${clientId}/template`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getTemplatesDownloadForClientQueryKey = (clientId: string,
+    params?: TemplatesDownloadForClientParams,) => {
+    return [
+    `/api/v1/intelbook/clients/${clientId}/template`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getTemplatesDownloadForClientQueryOptions = <TData = Awaited<ReturnType<typeof templatesDownloadForClient>>, TError = ErrorType<HTTPValidationError>>(clientId: string,
+    params?: TemplatesDownloadForClientParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof templatesDownloadForClient>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getTemplatesDownloadForClientQueryKey(clientId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof templatesDownloadForClient>>> = ({ signal }) => templatesDownloadForClient(clientId,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: clientId !== null && clientId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof templatesDownloadForClient>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type TemplatesDownloadForClientQueryResult = NonNullable<Awaited<ReturnType<typeof templatesDownloadForClient>>>
+export type TemplatesDownloadForClientQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary Download For Client */
+export function useTemplatesDownloadForClient<TData = Awaited<ReturnType<typeof templatesDownloadForClient>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    params: undefined |  TemplatesDownloadForClientParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof templatesDownloadForClient>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof templatesDownloadForClient>>,
+          TError,
+          Awaited<ReturnType<typeof templatesDownloadForClient>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Download For Client */
+export function useTemplatesDownloadForClient<TData = Awaited<ReturnType<typeof templatesDownloadForClient>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    params?: TemplatesDownloadForClientParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof templatesDownloadForClient>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof templatesDownloadForClient>>,
+          TError,
+          Awaited<ReturnType<typeof templatesDownloadForClient>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Download For Client */
+export function useTemplatesDownloadForClient<TData = Awaited<ReturnType<typeof templatesDownloadForClient>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    params?: TemplatesDownloadForClientParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof templatesDownloadForClient>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Download For Client */
+export function useTemplatesDownloadForClient<TData = Awaited<ReturnType<typeof templatesDownloadForClient>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    params?: TemplatesDownloadForClientParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof templatesDownloadForClient>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getTemplatesDownloadForClientQueryOptions(clientId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
  * @summary Health
  */
 export const healthHealth = (
@@ -4619,4 +4726,459 @@ export const useProductsAddProductFees = <TError = ErrorType<HTTPValidationError
       > => {
       return useMutation(getProductsAddProductFeesMutationOptions(options), queryClient);
     }
+
+/**
+ * A blank template for a client that is not in IntelBook yet.
+ * @summary Download Blank
+ */
+export const templatesDownloadBlank = (
+
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<unknown>(
+      {url: `/api/v1/intelbook/template`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getTemplatesDownloadBlankQueryKey = () => {
+    return [
+    `/api/v1/intelbook/template`
+    ] as const;
+    }
+
+
+export const getTemplatesDownloadBlankQueryOptions = <TData = Awaited<ReturnType<typeof templatesDownloadBlank>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof templatesDownloadBlank>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getTemplatesDownloadBlankQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof templatesDownloadBlank>>> = ({ signal }) => templatesDownloadBlank(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof templatesDownloadBlank>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type TemplatesDownloadBlankQueryResult = NonNullable<Awaited<ReturnType<typeof templatesDownloadBlank>>>
+export type TemplatesDownloadBlankQueryError = ErrorType<unknown>
+
+
+/**
+ * A blank template for a client that is not in IntelBook yet.
+ * @summary Download Blank
+ */
+export function useTemplatesDownloadBlank<TData = Awaited<ReturnType<typeof templatesDownloadBlank>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof templatesDownloadBlank>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof templatesDownloadBlank>>,
+          TError,
+          Awaited<ReturnType<typeof templatesDownloadBlank>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * A blank template for a client that is not in IntelBook yet.
+ * @summary Download Blank
+ */
+export function useTemplatesDownloadBlank<TData = Awaited<ReturnType<typeof templatesDownloadBlank>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof templatesDownloadBlank>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof templatesDownloadBlank>>,
+          TError,
+          Awaited<ReturnType<typeof templatesDownloadBlank>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * A blank template for a client that is not in IntelBook yet.
+ * @summary Download Blank
+ */
+export function useTemplatesDownloadBlank<TData = Awaited<ReturnType<typeof templatesDownloadBlank>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof templatesDownloadBlank>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * A blank template for a client that is not in IntelBook yet.
+ * @summary Download Blank
+ */
+export function useTemplatesDownloadBlank<TData = Awaited<ReturnType<typeof templatesDownloadBlank>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof templatesDownloadBlank>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getTemplatesDownloadBlankQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary List Uploads
+ */
+export const uploadsListUploads = (
+    params?: UploadsListUploadsParams,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListUploadOut>(
+      {url: `/api/v1/intelbook/uploads`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUploadsListUploadsQueryKey = (params?: UploadsListUploadsParams,) => {
+    return [
+    `/api/v1/intelbook/uploads`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getUploadsListUploadsQueryOptions = <TData = Awaited<ReturnType<typeof uploadsListUploads>>, TError = ErrorType<HTTPValidationError>>(params?: UploadsListUploadsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof uploadsListUploads>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getUploadsListUploadsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof uploadsListUploads>>> = ({ signal }) => uploadsListUploads(params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof uploadsListUploads>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type UploadsListUploadsQueryResult = NonNullable<Awaited<ReturnType<typeof uploadsListUploads>>>
+export type UploadsListUploadsQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary List Uploads */
+export function useUploadsListUploads<TData = Awaited<ReturnType<typeof uploadsListUploads>>, TError = ErrorType<HTTPValidationError>>(
+ params: undefined |  UploadsListUploadsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof uploadsListUploads>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof uploadsListUploads>>,
+          TError,
+          Awaited<ReturnType<typeof uploadsListUploads>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Uploads */
+export function useUploadsListUploads<TData = Awaited<ReturnType<typeof uploadsListUploads>>, TError = ErrorType<HTTPValidationError>>(
+ params?: UploadsListUploadsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof uploadsListUploads>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof uploadsListUploads>>,
+          TError,
+          Awaited<ReturnType<typeof uploadsListUploads>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Uploads */
+export function useUploadsListUploads<TData = Awaited<ReturnType<typeof uploadsListUploads>>, TError = ErrorType<HTTPValidationError>>(
+ params?: UploadsListUploadsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof uploadsListUploads>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Uploads */
+export function useUploadsListUploads<TData = Awaited<ReturnType<typeof uploadsListUploads>>, TError = ErrorType<HTTPValidationError>>(
+ params?: UploadsListUploadsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof uploadsListUploads>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getUploadsListUploadsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Send the .xlsx file as the request body.
+ * @summary Submit Upload
+ */
+export const uploadsSubmitUpload = (
+    params: UploadsSubmitUploadParams,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeUploadOut>(
+      {url: `/api/v1/intelbook/uploads`, method: 'POST',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUploadsSubmitUploadMutationKey = () => ['uploadsSubmitUpload'] as const;
+
+export const getUploadsSubmitUploadMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadsSubmitUpload>>, TError,UploadsSubmitUploadMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadsSubmitUpload>>, TError,UploadsSubmitUploadMutationVariables, TContext> => {
+
+const mutationKey = getUploadsSubmitUploadMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadsSubmitUpload>>, UploadsSubmitUploadMutationVariables> = (props) => {
+          const {params} = props ?? {};
+
+          return  uploadsSubmitUpload(params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadsSubmitUploadMutationResult = NonNullable<Awaited<ReturnType<typeof uploadsSubmitUpload>>>
+
+    export type UploadsSubmitUploadMutationError = ErrorType<HTTPValidationError>
+    export type UploadsSubmitUploadMutationVariables = {params: UploadsSubmitUploadParams}
+
+    /**
+ * Send the .xlsx file as the request body.
+ * @summary Submit Upload
+ */
+export const useUploadsSubmitUpload = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadsSubmitUpload>>, TError,UploadsSubmitUploadMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof uploadsSubmitUpload>>,
+        TError,
+        UploadsSubmitUploadMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUploadsSubmitUploadMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary Get Upload
+ */
+export const uploadsGetUpload = (
+    uploadId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeUploadOut>(
+      {url: `/api/v1/intelbook/uploads/${uploadId}`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getUploadsGetUploadQueryKey = (uploadId: string,) => {
+    return [
+    `/api/v1/intelbook/uploads/${uploadId}`
+    ] as const;
+    }
+
+
+export const getUploadsGetUploadQueryOptions = <TData = Awaited<ReturnType<typeof uploadsGetUpload>>, TError = ErrorType<HTTPValidationError>>(uploadId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof uploadsGetUpload>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getUploadsGetUploadQueryKey(uploadId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof uploadsGetUpload>>> = ({ signal }) => uploadsGetUpload(uploadId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: uploadId !== null && uploadId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof uploadsGetUpload>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type UploadsGetUploadQueryResult = NonNullable<Awaited<ReturnType<typeof uploadsGetUpload>>>
+export type UploadsGetUploadQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary Get Upload */
+export function useUploadsGetUpload<TData = Awaited<ReturnType<typeof uploadsGetUpload>>, TError = ErrorType<HTTPValidationError>>(
+ uploadId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof uploadsGetUpload>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof uploadsGetUpload>>,
+          TError,
+          Awaited<ReturnType<typeof uploadsGetUpload>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Upload */
+export function useUploadsGetUpload<TData = Awaited<ReturnType<typeof uploadsGetUpload>>, TError = ErrorType<HTTPValidationError>>(
+ uploadId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof uploadsGetUpload>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof uploadsGetUpload>>,
+          TError,
+          Awaited<ReturnType<typeof uploadsGetUpload>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Upload */
+export function useUploadsGetUpload<TData = Awaited<ReturnType<typeof uploadsGetUpload>>, TError = ErrorType<HTTPValidationError>>(
+ uploadId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof uploadsGetUpload>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Upload */
+export function useUploadsGetUpload<TData = Awaited<ReturnType<typeof uploadsGetUpload>>, TError = ErrorType<HTTPValidationError>>(
+ uploadId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof uploadsGetUpload>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getUploadsGetUploadQueryOptions(uploadId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary List Issues
+ */
+export const uploadsListIssues = (
+    uploadId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListUploadIssueOut>(
+      {url: `/api/v1/intelbook/uploads/${uploadId}/issues`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getUploadsListIssuesQueryKey = (uploadId: string,) => {
+    return [
+    `/api/v1/intelbook/uploads/${uploadId}/issues`
+    ] as const;
+    }
+
+
+export const getUploadsListIssuesQueryOptions = <TData = Awaited<ReturnType<typeof uploadsListIssues>>, TError = ErrorType<HTTPValidationError>>(uploadId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof uploadsListIssues>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getUploadsListIssuesQueryKey(uploadId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof uploadsListIssues>>> = ({ signal }) => uploadsListIssues(uploadId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: uploadId !== null && uploadId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof uploadsListIssues>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type UploadsListIssuesQueryResult = NonNullable<Awaited<ReturnType<typeof uploadsListIssues>>>
+export type UploadsListIssuesQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary List Issues */
+export function useUploadsListIssues<TData = Awaited<ReturnType<typeof uploadsListIssues>>, TError = ErrorType<HTTPValidationError>>(
+ uploadId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof uploadsListIssues>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof uploadsListIssues>>,
+          TError,
+          Awaited<ReturnType<typeof uploadsListIssues>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Issues */
+export function useUploadsListIssues<TData = Awaited<ReturnType<typeof uploadsListIssues>>, TError = ErrorType<HTTPValidationError>>(
+ uploadId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof uploadsListIssues>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof uploadsListIssues>>,
+          TError,
+          Awaited<ReturnType<typeof uploadsListIssues>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Issues */
+export function useUploadsListIssues<TData = Awaited<ReturnType<typeof uploadsListIssues>>, TError = ErrorType<HTTPValidationError>>(
+ uploadId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof uploadsListIssues>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Issues */
+export function useUploadsListIssues<TData = Awaited<ReturnType<typeof uploadsListIssues>>, TError = ErrorType<HTTPValidationError>>(
+ uploadId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof uploadsListIssues>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getUploadsListIssuesQueryOptions(uploadId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 

@@ -807,7 +807,7 @@ def test_database_lists_can_be_filled(loaded: LoadedSpec) -> None:
 def test_requests_that_are_refused(loaded: LoadedSpec) -> None:
     with pytest.raises(ValueError, match="CCL-000001"):
         write_template(loaded, TemplateRequest(client_code="12"))
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(ValueError, match="for a client"):
         write_template(loaded, TemplateRequest(mode="current"))
 
 
