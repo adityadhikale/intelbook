@@ -2025,6 +2025,40 @@
         "title": "Envelope[UploadOut]",
         "type": "object"
       },
+      "Envelope_UploadReviewOut_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/UploadReviewOut"
+          },
+          "isSuccess": {
+            "title": "Issuccess",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "required": [
+          "isSuccess",
+          "message",
+          "data"
+        ],
+        "title": "Envelope[UploadReviewOut]",
+        "type": "object"
+      },
       "Envelope_list_AccountOut__": {
         "properties": {
           "data": {
@@ -2441,6 +2475,44 @@
           "data"
         ],
         "title": "Envelope[list[ProductOut]]",
+        "type": "object"
+      },
+      "Envelope_list_UploadChangeOut__": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/UploadChangeOut"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "isSuccess": {
+            "title": "Issuccess",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "required": [
+          "isSuccess",
+          "message",
+          "data"
+        ],
+        "title": "Envelope[list[UploadChangeOut]]",
         "type": "object"
       },
       "Envelope_list_UploadIssueOut__": {
@@ -5496,11 +5568,320 @@
         "title": "UpdateBody",
         "type": "object"
       },
+      "UploadBatchOut": {
+        "description": "One account on one as-of date, with its totals before and after (in rupees).",
+        "properties": {
+          "accountCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accountcode"
+          },
+          "accountLabel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accountlabel"
+          },
+          "asOfDate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asofdate"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "investedAfter": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Investedafter"
+          },
+          "investedBefore": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Investedbefore"
+          },
+          "rowsFailed": {
+            "title": "Rowsfailed",
+            "type": "integer"
+          },
+          "rowsMatched": {
+            "title": "Rowsmatched",
+            "type": "integer"
+          },
+          "rowsParsed": {
+            "title": "Rowsparsed",
+            "type": "integer"
+          },
+          "valueAfter": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valueafter"
+          },
+          "valueBefore": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valuebefore"
+          }
+        },
+        "required": [
+          "id",
+          "accountCode",
+          "accountLabel",
+          "asOfDate",
+          "rowsParsed",
+          "rowsMatched",
+          "rowsFailed",
+          "investedBefore",
+          "investedAfter",
+          "valueBefore",
+          "valueAfter"
+        ],
+        "title": "UploadBatchOut",
+        "type": "object"
+      },
+      "UploadChangeOut": {
+        "properties": {
+          "accountCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accountcode"
+          },
+          "asOfDate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asofdate"
+          },
+          "candidates": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidates"
+          },
+          "changeType": {
+            "title": "Changetype",
+            "type": "string"
+          },
+          "changedFields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changedfields",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "instrumentName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instrumentname"
+          },
+          "matchMethod": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matchmethod"
+          },
+          "matchScore": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matchscore"
+          },
+          "matchedInstrumentId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matchedinstrumentid"
+          },
+          "newValues": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Newvalues"
+          },
+          "oldValues": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldvalues"
+          },
+          "rowNumber": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rownumber"
+          },
+          "sheetName": {
+            "title": "Sheetname",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sheetName",
+          "rowNumber",
+          "accountCode",
+          "asOfDate",
+          "changeType",
+          "instrumentName",
+          "oldValues",
+          "newValues",
+          "changedFields",
+          "matchedInstrumentId",
+          "matchMethod",
+          "matchScore",
+          "candidates"
+        ],
+        "title": "UploadChangeOut",
+        "type": "object"
+      },
+      "UploadIssueCountsOut": {
+        "properties": {
+          "decision": {
+            "title": "Decision",
+            "type": "integer"
+          },
+          "error": {
+            "title": "Error",
+            "type": "integer"
+          },
+          "info": {
+            "title": "Info",
+            "type": "integer"
+          },
+          "warning": {
+            "title": "Warning",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "error",
+          "decision",
+          "warning",
+          "info"
+        ],
+        "title": "UploadIssueCountsOut",
+        "type": "object"
+      },
       "UploadIssueOut": {
         "properties": {
           "acknowledged": {
             "title": "Acknowledged",
             "type": "boolean"
+          },
+          "changeId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changeid"
           },
           "code": {
             "title": "Code",
@@ -5560,6 +5941,7 @@
           "rowNumber",
           "columnName",
           "message",
+          "changeId",
           "acknowledged"
         ],
         "title": "UploadIssueOut",
@@ -5567,6 +5949,10 @@
       },
       "UploadOut": {
         "properties": {
+          "addedCount": {
+            "title": "Addedcount",
+            "type": "integer"
+          },
           "clientCode": {
             "anyOf": [
               {
@@ -5627,6 +6013,10 @@
             "title": "Id",
             "type": "string"
           },
+          "missingCount": {
+            "title": "Missingcount",
+            "type": "integer"
+          },
           "originalFilename": {
             "anyOf": [
               {
@@ -5649,6 +6039,10 @@
             ],
             "title": "Processedat"
           },
+          "removedCount": {
+            "title": "Removedcount",
+            "type": "integer"
+          },
           "rowCount": {
             "title": "Rowcount",
             "type": "integer"
@@ -5667,6 +6061,10 @@
               }
             ],
             "title": "Templateversion"
+          },
+          "updatedCount": {
+            "title": "Updatedcount",
+            "type": "integer"
           },
           "uploadedAt": {
             "title": "Uploadedat",
@@ -5693,6 +6091,10 @@
           "rowCount",
           "errorCount",
           "warningCount",
+          "addedCount",
+          "updatedCount",
+          "removedCount",
+          "missingCount",
           "uploadedBy",
           "uploadedAt",
           "processedAt",
@@ -5700,6 +6102,72 @@
           "dataVersion"
         ],
         "title": "UploadOut",
+        "type": "object"
+      },
+      "UploadReviewOut": {
+        "properties": {
+          "batches": {
+            "items": {
+              "$ref": "#/components/schemas/UploadBatchOut"
+            },
+            "title": "Batches",
+            "type": "array"
+          },
+          "issueCounts": {
+            "$ref": "#/components/schemas/UploadIssueCountsOut"
+          },
+          "sheets": {
+            "items": {
+              "$ref": "#/components/schemas/UploadSheetCountsOut"
+            },
+            "title": "Sheets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "batches",
+          "sheets",
+          "issueCounts"
+        ],
+        "title": "UploadReviewOut",
+        "type": "object"
+      },
+      "UploadSheetCountsOut": {
+        "properties": {
+          "added": {
+            "title": "Added",
+            "type": "integer"
+          },
+          "missing": {
+            "title": "Missing",
+            "type": "integer"
+          },
+          "removed": {
+            "title": "Removed",
+            "type": "integer"
+          },
+          "sheetName": {
+            "title": "Sheetname",
+            "type": "string"
+          },
+          "unchanged": {
+            "title": "Unchanged",
+            "type": "integer"
+          },
+          "updated": {
+            "title": "Updated",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sheetName",
+          "added",
+          "updated",
+          "unchanged",
+          "removed",
+          "missing"
+        ],
+        "title": "UploadSheetCountsOut",
         "type": "object"
       },
       "UserOut": {
@@ -8969,6 +9437,105 @@
         ]
       }
     },
+    "/api/v1/intelbook/uploads/{upload_id}/changes": {
+      "get": {
+        "description": "The staged changes, by sheet and kind, with old and new values.",
+        "operationId": "uploads_list_changes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Upload Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sheet",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sheet"
+            }
+          },
+          {
+            "in": "query",
+            "name": "change_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Change Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_list_UploadChangeOut__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Changes",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
     "/api/v1/intelbook/uploads/{upload_id}/issues": {
       "get": {
         "operationId": "uploads_list_issues",
@@ -9007,6 +9574,50 @@
           }
         },
         "summary": "List Issues",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/api/v1/intelbook/uploads/{upload_id}/review": {
+      "get": {
+        "description": "Totals per account (before and after), change counts per sheet, issue counts.",
+        "operationId": "uploads_get_review",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Upload Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_UploadReviewOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Review",
         "tags": [
           "uploads"
         ]

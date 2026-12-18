@@ -57,6 +57,7 @@ import type {
   EnvelopeListOwnSessionOut,
   EnvelopeListPersonOut,
   EnvelopeListProductOut,
+  EnvelopeListUploadChangeOut,
   EnvelopeListUploadIssueOut,
   EnvelopeListUploadOut,
   EnvelopeMeOut,
@@ -69,6 +70,7 @@ import type {
   EnvelopeStatus,
   EnvelopeUnionSignInOutNoneType,
   EnvelopeUploadOut,
+  EnvelopeUploadReviewOut,
   FeeBody,
   HTTPValidationError,
   HolderCreateBody,
@@ -90,6 +92,7 @@ import type {
   TemplatesDownloadForClientParams,
   TokenPasswordBody,
   UpdateBody,
+  UploadsListChangesParams,
   UploadsListUploadsParams,
   UploadsSubmitUploadParams
 } from './model';
@@ -5090,6 +5093,120 @@ export function useUploadsGetUpload<TData = Awaited<ReturnType<typeof uploadsGet
 
 
 /**
+ * The staged changes, by sheet and kind, with old and new values.
+ * @summary List Changes
+ */
+export const uploadsListChanges = (
+    uploadId: string,
+    params?: UploadsListChangesParams,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListUploadChangeOut>(
+      {url: `/api/v1/intelbook/uploads/${uploadId}/changes`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUploadsListChangesQueryKey = (uploadId: string,
+    params?: UploadsListChangesParams,) => {
+    return [
+    `/api/v1/intelbook/uploads/${uploadId}/changes`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getUploadsListChangesQueryOptions = <TData = Awaited<ReturnType<typeof uploadsListChanges>>, TError = ErrorType<HTTPValidationError>>(uploadId: string,
+    params?: UploadsListChangesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof uploadsListChanges>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getUploadsListChangesQueryKey(uploadId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof uploadsListChanges>>> = ({ signal }) => uploadsListChanges(uploadId,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: uploadId !== null && uploadId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof uploadsListChanges>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type UploadsListChangesQueryResult = NonNullable<Awaited<ReturnType<typeof uploadsListChanges>>>
+export type UploadsListChangesQueryError = ErrorType<HTTPValidationError>
+
+
+/**
+ * The staged changes, by sheet and kind, with old and new values.
+ * @summary List Changes
+ */
+export function useUploadsListChanges<TData = Awaited<ReturnType<typeof uploadsListChanges>>, TError = ErrorType<HTTPValidationError>>(
+ uploadId: string,
+    params: undefined |  UploadsListChangesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof uploadsListChanges>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof uploadsListChanges>>,
+          TError,
+          Awaited<ReturnType<typeof uploadsListChanges>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The staged changes, by sheet and kind, with old and new values.
+ * @summary List Changes
+ */
+export function useUploadsListChanges<TData = Awaited<ReturnType<typeof uploadsListChanges>>, TError = ErrorType<HTTPValidationError>>(
+ uploadId: string,
+    params?: UploadsListChangesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof uploadsListChanges>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof uploadsListChanges>>,
+          TError,
+          Awaited<ReturnType<typeof uploadsListChanges>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The staged changes, by sheet and kind, with old and new values.
+ * @summary List Changes
+ */
+export function useUploadsListChanges<TData = Awaited<ReturnType<typeof uploadsListChanges>>, TError = ErrorType<HTTPValidationError>>(
+ uploadId: string,
+    params?: UploadsListChangesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof uploadsListChanges>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The staged changes, by sheet and kind, with old and new values.
+ * @summary List Changes
+ */
+export function useUploadsListChanges<TData = Awaited<ReturnType<typeof uploadsListChanges>>, TError = ErrorType<HTTPValidationError>>(
+ uploadId: string,
+    params?: UploadsListChangesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof uploadsListChanges>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getUploadsListChangesQueryOptions(uploadId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
  * @summary List Issues
  */
 export const uploadsListIssues = (
@@ -5170,6 +5287,112 @@ export function useUploadsListIssues<TData = Awaited<ReturnType<typeof uploadsLi
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getUploadsListIssuesQueryOptions(uploadId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Totals per account (before and after), change counts per sheet, issue counts.
+ * @summary Get Review
+ */
+export const uploadsGetReview = (
+    uploadId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeUploadReviewOut>(
+      {url: `/api/v1/intelbook/uploads/${uploadId}/review`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getUploadsGetReviewQueryKey = (uploadId: string,) => {
+    return [
+    `/api/v1/intelbook/uploads/${uploadId}/review`
+    ] as const;
+    }
+
+
+export const getUploadsGetReviewQueryOptions = <TData = Awaited<ReturnType<typeof uploadsGetReview>>, TError = ErrorType<HTTPValidationError>>(uploadId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof uploadsGetReview>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getUploadsGetReviewQueryKey(uploadId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof uploadsGetReview>>> = ({ signal }) => uploadsGetReview(uploadId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: uploadId !== null && uploadId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof uploadsGetReview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type UploadsGetReviewQueryResult = NonNullable<Awaited<ReturnType<typeof uploadsGetReview>>>
+export type UploadsGetReviewQueryError = ErrorType<HTTPValidationError>
+
+
+/**
+ * Totals per account (before and after), change counts per sheet, issue counts.
+ * @summary Get Review
+ */
+export function useUploadsGetReview<TData = Awaited<ReturnType<typeof uploadsGetReview>>, TError = ErrorType<HTTPValidationError>>(
+ uploadId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof uploadsGetReview>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof uploadsGetReview>>,
+          TError,
+          Awaited<ReturnType<typeof uploadsGetReview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Totals per account (before and after), change counts per sheet, issue counts.
+ * @summary Get Review
+ */
+export function useUploadsGetReview<TData = Awaited<ReturnType<typeof uploadsGetReview>>, TError = ErrorType<HTTPValidationError>>(
+ uploadId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof uploadsGetReview>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof uploadsGetReview>>,
+          TError,
+          Awaited<ReturnType<typeof uploadsGetReview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Totals per account (before and after), change counts per sheet, issue counts.
+ * @summary Get Review
+ */
+export function useUploadsGetReview<TData = Awaited<ReturnType<typeof uploadsGetReview>>, TError = ErrorType<HTTPValidationError>>(
+ uploadId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof uploadsGetReview>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Totals per account (before and after), change counts per sheet, issue counts.
+ * @summary Get Review
+ */
+export function useUploadsGetReview<TData = Awaited<ReturnType<typeof uploadsGetReview>>, TError = ErrorType<HTTPValidationError>>(
+ uploadId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof uploadsGetReview>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getUploadsGetReviewQueryOptions(uploadId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

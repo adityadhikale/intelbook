@@ -33,3 +33,24 @@ export function formatDateTime(value: string | Date | null | undefined): string 
   if (!p) return "—";
   return `${p.day}-${MONTHS[Number(p.month) - 1]}-${p.year} ${p.hour}:${p.minute}`;
 }
+
+/** 12,34,567.5 (Indian digit grouping). Accepts the strings the API sends for money. */
+export function formatNumber(value: unknown, digits = 2): string {
+  if (value === null || value === undefined || value === "") return "—";
+  const n = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(n)) return String(value);
+  return new Intl.NumberFormat("en-IN", { maximumFractionDigits: digits }).format(n);
+}
+
+/** The change from `before` to `after`: "+1,200" and "+50.0%". Dashes when there is no before. */
+export function formatChange(before: unknown, after: unknown): { amount: string; percent: string } {
+  const b = before === null || before === undefined || before === "" ? NaN : Number(before);
+  const a = after === null || after === undefined || after === "" ? NaN : Number(after);
+  if (!Number.isFinite(b) || !Number.isFinite(a)) return { amount: "—", percent: "—" };
+  const delta = a - b;
+  const sign = delta > 0 ? "+" : "";
+  const shown = formatNumber(delta);
+  const amount = shown === "-0" ? "0" : `${sign}${shown}`; // a change too small to show is no change
+  if (b === 0) return { amount, percent: "—" };
+  return { amount, percent: `${sign}${((delta / Math.abs(b)) * 100).toFixed(1)}%` };
+}

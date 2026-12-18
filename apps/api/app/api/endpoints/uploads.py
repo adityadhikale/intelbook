@@ -20,7 +20,14 @@ from app.api.deps import (
     request_info,
     require_role,
 )
-from app.api.schemas import OUT, Envelope, UploadIssueOut, UploadOut
+from app.api.schemas import (
+    OUT,
+    Envelope,
+    UploadChangeOut,
+    UploadIssueOut,
+    UploadOut,
+    UploadReviewOut,
+)
 from app.core.envelope import ok
 from app.core.errors import AppError
 from app.services import uploads as service
@@ -89,3 +96,26 @@ async def get_upload(upload_id: uuid.UUID, auth: Writer, db: DbSession) -> Any:
 @router.get("/{upload_id}/issues", response_model=Envelope[list[UploadIssueOut]], **OUT)
 async def list_issues(upload_id: uuid.UUID, auth: Writer, db: DbSession) -> Any:
     return ok([service.issue_view(i) for i in await service.list_issues(db, upload_id)])
+
+
+@router.get("/{upload_id}/review", response_model=Envelope[UploadReviewOut], **OUT)
+async def get_review(upload_id: uuid.UUID, auth: Writer, db: DbSession) -> Any:
+    """Totals per account (before and after), change counts per sheet, issue counts."""
+    return ok(await service.review(db, upload_id))
+
+
+@router.get("/{upload_id}/changes", response_model=Envelope[list[UploadChangeOut]], **OUT)
+async def list_changes(
+    upload_id: uuid.UUID,
+    auth: Writer,
+    db: DbSession,
+    sheet: str | None = None,
+    change_type: str | None = None,  # added, updated, unchanged or removed
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=500)] = 100,
+) -> Any:
+    """The staged changes, by sheet and kind, with old and new values."""
+    rows, total = await service.list_changes(
+        db, upload_id, sheet=sheet, change_type=change_type, page=page, page_size=page_size
+    )
+    return ok(rows, meta={"page": page, "pageSize": page_size, "total": total})

@@ -192,6 +192,7 @@ async def _priors(
                     instrument_id=target.id,
                     name=target.name,
                     sheet=line.source_sheet,
+                    asset_class=target.asset_class,
                     values=_prior_values(line),
                     market_value_inr=line.market_value_inr,
                     invested_inr=line.invested_inr,

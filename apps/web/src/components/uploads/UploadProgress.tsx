@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { useUploadsGetUpload, useUploadsListIssues } from "@/api/generated/intelbook";
 import type { UploadIssueOut } from "@/api/generated/model";
+import { ReviewPanel } from "@/components/uploads/ReviewPanel";
 import { Steps } from "@/components/uploads/Steps";
 import { UploadStatusBadge } from "@/components/uploads/UploadStatusBadge";
 import { Badge } from "@/components/ui/badge";
@@ -152,7 +153,8 @@ export function UploadProgress({ id }: { id: string }) {
               </p>
             )}
             <p className="text-sm tabular-nums">
-              {upload.rowCount} rows read · {upload.warningCount} warnings · {upload.errorCount} errors
+              {upload.rowCount} rows read · {upload.addedCount} added · {upload.updatedCount} updated ·{" "}
+              {upload.removedCount} removed · {upload.warningCount} warnings · {upload.errorCount} errors
               {upload.templateVersion ? ` · template ${upload.templateVersion}` : ""}
             </p>
             {upload.errorCount > 0 ? (
@@ -164,8 +166,12 @@ export function UploadProgress({ id }: { id: string }) {
         ) : null}
       </section>
 
+      {upload.status === "review_required" ? <ReviewPanel uploadId={id} /> : null}
+
       <IssueList title="Errors" issues={all.filter((i) => i.level === "error")} />
+      <IssueList title="Decisions needed" issues={all.filter((i) => i.level === "decision")} />
       <IssueList title="Warnings" issues={all.filter((i) => i.level === "warning")} />
+      <IssueList title="Notes" issues={all.filter((i) => i.level === "info")} />
 
       <div className="flex flex-wrap gap-3">
         <Button asChild variant="outline">

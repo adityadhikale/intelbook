@@ -316,6 +316,10 @@ class UploadOut(OutModel):
     row_count: int
     error_count: int
     warning_count: int
+    added_count: int
+    updated_count: int
+    removed_count: int
+    missing_count: int
     uploaded_by: str
     uploaded_at: str
     processed_at: str | None
@@ -331,4 +335,60 @@ class UploadIssueOut(OutModel):
     row_number: int | None
     column_name: str | None
     message: str
+    change_id: str | None
     acknowledged: bool
+
+
+class UploadBatchOut(OutModel):
+    """One account on one as-of date, with its totals before and after (in rupees)."""
+
+    id: str
+    account_code: str | None
+    account_label: str | None
+    as_of_date: str | None
+    rows_parsed: int
+    rows_matched: int
+    rows_failed: int
+    invested_before: str | None
+    invested_after: str | None
+    value_before: str | None
+    value_after: str | None
+
+
+class UploadSheetCountsOut(OutModel):
+    sheet_name: str
+    added: int
+    updated: int
+    unchanged: int
+    removed: int
+    missing: int
+
+
+class UploadIssueCountsOut(OutModel):
+    error: int
+    decision: int
+    warning: int
+    info: int
+
+
+class UploadReviewOut(OutModel):
+    batches: list[UploadBatchOut]
+    sheets: list[UploadSheetCountsOut]
+    issue_counts: UploadIssueCountsOut
+
+
+class UploadChangeOut(OutModel):
+    id: str
+    sheet_name: str
+    row_number: int | None
+    account_code: str | None
+    as_of_date: str | None
+    change_type: str
+    instrument_name: str | None
+    old_values: dict[str, Any] | None
+    new_values: dict[str, Any] | None
+    changed_fields: list[str]
+    matched_instrument_id: str | None
+    match_method: str | None
+    match_score: str | None
+    candidates: list[dict[str, Any]] | None

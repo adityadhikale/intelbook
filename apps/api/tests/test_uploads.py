@@ -669,6 +669,7 @@ async def test_the_change_set_is_staged_against_the_current_snapshot(
         )  # fmt: skip
         assert updated.target_id is not None and updated.old_values is not None
         added = changes[("added", 3)]
+        added_id = str(added.id)
         assert added.matched_instrument_id == uuid.UUID(gamma["id"]) and added.target_id is None
         assert changes[("removed", None)].natural_key == beta["id"]
         issues = (
@@ -679,6 +680,47 @@ async def test_the_change_set_is_staged_against_the_current_snapshot(
         by_code = {i.code: i for i in issues}
         assert by_code["W-301"].change_id == added.id  # the issue points at its row
         assert by_code["W-304"].change_id == changes[("removed", None)].id  # linked too
+
+    r = client.get(f"{BASE}/uploads/{up['id']}/review", headers=tokens["analyst"])
+    assert r.status_code == 200, r.text
+    review = r.json()["data"]
+    (b,) = review["batches"]
+    assert (b["accountCode"], b["asOfDate"], b["valueBefore"], b["valueAfter"]) == (
+        "ACC-C", "2026-12-01", "2400.0000", "1620.0000",
+    )  # fmt: skip
+    (sheet,) = review["sheets"]
+    assert sheet == {
+        "sheetName": "Equity",
+        "added": 1,
+        "updated": 1,
+        "unchanged": 0,
+        "removed": 1,
+        "missing": 0,
+    }  # the removed line is shown on the sheet its asset class belongs to
+    assert review["issueCounts"]["error"] == 0
+
+    r = client.get(f"{BASE}/uploads/{up['id']}/changes", headers=tokens["analyst"])
+    data = r.json()["data"]
+    assert r.json()["meta"]["total"] == 3
+    assert [(c["changeType"], c["rowNumber"]) for c in data][:2] == [("updated", 2), ("added", 3)]
+    updated = next(c for c in data if c["changeType"] == "updated")
+    assert updated["changedFields"] == ["quantity", "market_value"]
+    assert updated["oldValues"]["quantity"] == "10.00000000"
+    assert updated["newValues"]["quantity"] == "12"
+    assert updated["instrumentName"] == alpha["name"] and updated["matchMethod"] == "isin"
+    removed = next(c for c in data if c["changeType"] == "removed")
+    assert removed["instrumentName"] == beta["name"]  # a sold line is named too
+    assert removed["rowNumber"] is None and removed["matchedInstrumentId"] is None
+    only = client.get(f"{BASE}/uploads/{up['id']}/changes", params={"change_type": "added"},
+                      headers=tokens["analyst"]).json()  # fmt: skip
+    assert [c["rowNumber"] for c in only["data"]] == [3] and only["meta"]["total"] == 1
+    bad = client.get(f"{BASE}/uploads/{up['id']}/changes", params={"change_type": "nope"},
+                     headers=tokens["analyst"])  # fmt: skip
+    assert bad.status_code == 422
+    one = client.get(f"{BASE}/uploads/{up['id']}", headers=tokens["analyst"]).json()["data"]
+    assert (one["addedCount"], one["updatedCount"], one["removedCount"]) == (1, 1, 1)
+    linked = [i for i in _issues(client, tokens, up["id"]) if i["code"] == "W-301"]
+    assert linked and linked[0]["changeId"] == added_id
 
 
 async def test_a_holding_of_a_merged_instrument_is_compared_as_the_survivor(

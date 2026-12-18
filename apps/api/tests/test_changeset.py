@@ -59,7 +59,9 @@ def line(instrument: Candidate, **values: Any) -> PriorLine:
     }  # fmt: skip
     merged = {**base_values, **values}
     value = merged["market_value"] * merged["fx_rate"]
-    return PriorLine(uuid.uuid4(), instrument.id, instrument.name, "Equity", merged, value, 1000)
+    return PriorLine(
+        uuid.uuid4(), instrument.id, instrument.name, "Equity", "equity", merged, value, 1000
+    )
 
 
 def prior(day: date, *lines: PriorLine, value: int | None = None) -> Prior:
@@ -415,3 +417,24 @@ def test_a_value_too_big_for_the_database_does_not_stop_the_build(blank: bytes) 
     p = prior(D1, line(ALPHA))
     cs = build(read(blank, change), [hit("Equity", 2, ALPHA)], {("A1", D1): p})
     assert kinds(cs) == [("updated", "Equity")]
+
+
+def test_a_total_with_no_amounts_to_add_up_is_unknown_not_zero(blank: bytes) -> None:
+    def change(wb: Workbook) -> None:
+        base(wb)
+        equity(wb, 2, "Alpha Ltd", invested=None, market_value=None)
+
+    cs = build(read(blank, change), [hit("Equity", 2, ALPHA)])
+    batch = cs.batches[0]
+    assert (batch.invested_after, batch.value_after) == (None, None)
+
+
+def test_a_removed_line_carries_the_instruments_name(blank: bytes) -> None:
+    def change(wb: Workbook) -> None:
+        base(wb)
+        equity(wb, 2, "Alpha Ltd")
+
+    p = prior(D1, line(ALPHA), line(BETA))
+    cs = build(read(blank, change), [hit("Equity", 2, ALPHA)], {("A1", D1): p})
+    removed = next(c for c in cs.changes if c.change_type == "removed")
+    assert removed.old_values is not None and removed.old_values["instrument_name"] == "Beta Ltd"

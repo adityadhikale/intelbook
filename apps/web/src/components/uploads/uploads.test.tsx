@@ -26,6 +26,10 @@ const upload = {
   rowCount: 12,
   errorCount: 1,
   warningCount: 1,
+  addedCount: 1,
+  updatedCount: 2,
+  removedCount: 0,
+  missingCount: 0,
   uploadedBy: "Dummy Analyst",
   uploadedAt: "2026-12-17T06:00:00Z",
   processedAt: "2026-12-17T06:00:05Z",
@@ -34,8 +38,26 @@ const upload = {
 };
 const issues = [
   { id: "i1", code: "E-102", level: "error", sheetName: "Accounts", rowNumber: null, columnName: null, message: "Sheet 'Accounts' is missing.", acknowledged: false },
-  { id: "i2", code: "W-001", level: "warning", sheetName: null, rowNumber: null, columnName: null, message: "This exact file was uploaded on 01-Dec-2026 06:00 UTC by Dummy Analyst.", acknowledged: false },
+  { id: "i2", code: "W-001", level: "warning", sheetName: null, rowNumber: null, columnName: null, message: "This exact file was uploaded on 01-Dec-2026 06:00 UTC by Dummy Analyst.", acknowledged: false, changeId: null },
+  { id: "i3", code: "D-322", level: "decision", sheetName: "Equity", rowNumber: 3, columnName: "Instrument Name", message: "Equity row 3: no instrument found for 'Mystery Co'. Pick an existing one or create a new one.", acknowledged: false, changeId: "c3" },
+  { id: "i4", code: "I-401", level: "info", sheetName: "Equity", rowNumber: null, columnName: null, message: "Equity: Invested was worked out as Qty × Avg Cost on 2 rows.", acknowledged: false, changeId: null },
 ];
+const review = {
+  batches: [
+    { id: "b1", accountCode: "ACC-1", accountLabel: "Main demat", asOfDate: "2026-12-01", rowsParsed: 3, rowsMatched: 2, rowsFailed: 0, investedBefore: "2000.0000", investedAfter: "1100.0000", valueBefore: "2400.0000", valueAfter: "1620.0000" },
+    { id: "b2", accountCode: "ACC-2", accountLabel: null, asOfDate: "2026-12-01", rowsParsed: 1, rowsMatched: 1, rowsFailed: 0, investedBefore: null, investedAfter: "500.0000", valueBefore: null, valueAfter: "700.0000" },
+  ],
+  sheets: [
+    { sheetName: "Equity", added: 1, updated: 1, unchanged: 0, removed: 1, missing: 0 },
+    { sheetName: "Mutual Funds", added: 0, updated: 0, unchanged: 2, removed: 0, missing: 0 },
+  ],
+  issueCounts: { error: 1, decision: 1, warning: 1, info: 1 },
+};
+const change = (over: Record<string, unknown>) => ({
+  id: "c1", sheetName: "Equity", rowNumber: 2, accountCode: "ACC-1", asOfDate: "2026-12-01", changeType: "updated",
+  instrumentName: "Alpha Ltd", oldValues: { quantity: "10", market_value: "1200" }, newValues: { quantity: "12", market_value: "1500" },
+  changedFields: ["quantity", "market_value"], matchedInstrumentId: "i-1", matchMethod: "isin", matchScore: "100", candidates: null, ...over,
+});
 
 let server: FakeApi;
 beforeEach(() => {
@@ -135,11 +157,110 @@ describe("Upload progress", () => {
     renderWithClient(<UploadProgress id="u1" />);
     expect(await screen.findByText("Dummy Family")).toBeInTheDocument();
     expect(screen.getByText("CCL-000001")).toBeInTheDocument();
-    expect(screen.getByText(/12 rows read · 1 warnings · 1 errors/)).toBeInTheDocument();
+    expect(screen.getByText(/12 rows read · 1 added · 2 updated · 0 removed · 1 warnings · 1 errors/)).toBeInTheDocument();
     expect(await screen.findByText("Sheet 'Accounts' is missing.")).toBeInTheDocument();
+    // Decisions and notes are listed too, not only errors and warnings.
+    expect(screen.getByText(/no instrument found for 'Mystery Co'/)).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Decisions needed" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Notes" })).toBeInTheDocument();
     expect(screen.getByText(/This exact file was uploaded/)).toBeInTheDocument();
     expect(screen.getByText(/cannot be committed/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Go to the client" })).toHaveAttribute("href", "/clients/c1");
+  });
+
+  it("shows totals per account and the changes of the chosen sheet and kind", async () => {
+    server.on("GET /uploads/u1", [200, ok(upload)]);
+    server.on("GET /uploads/u1/issues", [200, ok(issues)]);
+    server.on("GET /uploads/u1/review", [200, ok(review)]);
+    const asked: Record<string, unknown>[] = [];
+    server.on("GET /uploads/u1/changes", (config) => {
+      asked.push({ ...(config.params as Record<string, unknown>) });
+      const p = config.params as Record<string, unknown>;
+      if (p.sheet === "Mutual Funds") {
+        return [200, { ...ok([change({ id: "c9", sheetName: "Mutual Funds", changeType: "unchanged", instrumentName: "Beta Fund", changedFields: [] })]), meta: { total: 1 } }];
+      }
+      const all = [
+        change({}),
+        change({ id: "c3", rowNumber: 3, changeType: "added", instrumentName: "Mystery Co", oldValues: null, newValues: { quantity: "1", market_value: "120" }, changedFields: [], matchedInstrumentId: null, matchMethod: null }),
+        change({ id: "c4", rowNumber: null, changeType: "removed", instrumentName: "Gamma Ltd", newValues: null, changedFields: [] }),
+      ];
+      const rows = p.change_type ? all.filter((c) => c.changeType === p.change_type) : all;
+      return [200, { ...ok(rows), meta: { total: rows.length } }];
+    });
+    renderWithClient(<UploadProgress id="u1" />);
+
+    const totals = await screen.findByRole("region", { name: "Totals per account" });
+    expect(totals).toHaveTextContent("ACC-1");
+    expect(totals).toHaveTextContent("Main demat");
+    expect(totals).toHaveTextContent("2,400 → 1,620");
+    expect(totals).toHaveTextContent("-780 (-32.5%)"); // a change in rupees and in percent
+    expect(totals).toHaveTextContent("— → 700"); // a new account has no before
+
+    // Updated cells show the old value struck through next to the new one.
+    expect(await screen.findAllByTitle("Previous value")).not.toHaveLength(0);
+    expect(screen.getAllByTitle("Previous value")[0]).toHaveTextContent("10");
+    expect(screen.getAllByTitle("New value")[0]).toHaveTextContent("12");
+    expect(screen.getByText("not matched yet")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Added/ }));
+    await waitFor(() => expect(asked.some((p) => p.change_type === "added")).toBe(true));
+    fireEvent.click(screen.getByRole("tab", { name: /Mutual Funds/ }));
+    expect(await screen.findByText("Beta Fund")).toBeInTheDocument();
+    expect(asked.some((p) => p.sheet === "Mutual Funds" && !p.change_type)).toBe(true); // filter reset
+    expect(screen.getByRole("tab", { name: /Mutual Funds/ })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("says why a row is updated even when the field has no column, and keeps small changes visible", async () => {
+    server.on("GET /uploads/u1", [200, ok(upload)]);
+    server.on("GET /uploads/u1/issues", [200, ok([])]);
+    server.on("GET /uploads/u1/review", [200, ok({ ...review, batches: [{ ...review.batches[0], rowsFailed: 2 }] })]);
+    server.on("GET /uploads/u1/changes", [
+      200,
+      {
+        ...ok([
+          change({
+            oldValues: { quantity: "10.001", market_value: "1200", currency: "INR", fx_rate: "1" },
+            newValues: { quantity: "10.004", market_value: "1200", currency: "USD", fx_rate: "84" },
+            changedFields: ["quantity", "currency", "fx_rate"],
+          }),
+        ]),
+        meta: { total: 1 },
+      },
+    ]);
+    renderWithClient(<UploadProgress id="u1" />);
+    const totals = await screen.findByRole("region", { name: "Totals per account" });
+    expect(totals).toHaveTextContent("2 rows could not be read: totals are incomplete");
+    expect(totals).not.toHaveTextContent("-32.5%"); // no change is claimed from incomplete totals
+    expect(totals).toHaveTextContent("400 → 520"); // P&L: value less invested, before and after
+    expect((await screen.findAllByTitle("Previous value"))[0]).toHaveTextContent("10.001");
+    expect(screen.getAllByTitle("New value")[0]).toHaveTextContent("10.004");
+    expect(screen.getByText(/also changed: Currency INR → USD, FX rate 1 → 84/)).toBeInTheDocument();
+  });
+
+  it("says so when the review cannot be loaded or the file has nothing to compare", async () => {
+    server.on("GET /uploads/u1", [200, ok(upload)]);
+    server.on("GET /uploads/u1/issues", [200, ok([])]);
+    server.on("GET /uploads/u1/review", [500, fail("Something went wrong. Please try again.")]);
+    const first = renderWithClient(<UploadProgress id="u1" />);
+    expect(await screen.findByText(/The review could not be loaded/)).toBeInTheDocument();
+    first.unmount();
+    server.on("GET /uploads/u1/review", [200, ok({ batches: [], sheets: [], issueCounts: { error: 0, decision: 0, warning: 0, info: 0 } })]);
+    renderWithClient(<UploadProgress id="u1" />);
+    expect(await screen.findByText(/no holdings to compare/)).toBeInTheDocument();
+  });
+
+  it("moves between sheet tabs with the arrow keys", async () => {
+    server.on("GET /uploads/u1", [200, ok(upload)]);
+    server.on("GET /uploads/u1/issues", [200, ok([])]);
+    server.on("GET /uploads/u1/review", [200, ok(review)]);
+    server.on("GET /uploads/u1/changes", [200, { ...ok([change({})]), meta: { total: 1 } }]);
+    renderWithClient(<UploadProgress id="u1" />);
+    const first = await screen.findByRole("tab", { name: /Equity/ });
+    expect(first).toHaveAttribute("tabindex", "0");
+    expect(screen.getByRole("tab", { name: /Mutual Funds/ })).toHaveAttribute("tabindex", "-1");
+    fireEvent.keyDown(first, { key: "ArrowRight" });
+    expect(screen.getByRole("tab", { name: /Mutual Funds/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tabpanel")).toHaveAttribute("aria-labelledby", screen.getByRole("tab", { name: /Mutual Funds/ }).id);
   });
 
   it("says so when no client was found, and when the file could not be read", async () => {

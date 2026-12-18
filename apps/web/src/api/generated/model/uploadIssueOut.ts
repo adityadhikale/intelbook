@@ -7,6 +7,7 @@
 
 export interface UploadIssueOut {
   acknowledged: boolean;
+  changeId: string | null;
   code: string;
   columnName: string | null;
   id: string;

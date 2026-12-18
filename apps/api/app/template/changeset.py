@@ -59,6 +59,7 @@ class PriorLine:
     instrument_id: uuid.UUID
     name: str
     sheet: str | None
+    asset_class: str | None
     values: Mapping[str, Any]  # the COMPARED fields
     market_value_inr: Decimal | None
     invested_inr: Decimal | None
@@ -104,9 +105,9 @@ class StagedBatch:
     rows_matched: int = 0
     rows_failed: int = 0
     invested_before: Decimal | None = None
-    invested_after: Decimal = ZERO
+    invested_after: Decimal | None = ZERO  # None when no line gave an amount to add up
     value_before: Decimal | None = None
-    value_after: Decimal = ZERO
+    value_after: Decimal | None = ZERO
 
 
 @dataclass
@@ -277,6 +278,7 @@ def build_change_set(
             priors.get(key),
             columns,
             tolerances,
+            spec.sheet_asset_classes,
         )
     _overlap_checks(out, groups, accounts)
     _pms_checks(out, result, groups, tolerances)
@@ -293,6 +295,7 @@ def _stage_group(
     prior: Prior | None,
     columns: Mapping[str, set[str]],
     tol: Tolerances,
+    allowed: Mapping[str, list[str]],
 ) -> None:
     code, as_of = key
     batch = StagedBatch(code, as_of, (accounts.get(code) or AccountInfo()).account_id)
@@ -307,6 +310,8 @@ def _stage_group(
     # While a row is not matched yet we cannot tell which held instrument it is, so nothing
     # is called removed; the change set is built again once the decisions are made (week 5).
     pending = any(ln.instrument is None for ln in [*lines, *failed_lines])
+    counted, invested_sum, value_sum = 0, ZERO, ZERO
+    has_invested = has_value = False
     for line in lines:
         quantity = line.values.get("quantity")
         old = prior.lines.get(line.instrument.id) if prior and line.instrument else None
@@ -319,10 +324,13 @@ def _stage_group(
                     _change(line, "removed", old, new=line.values, fields=None, columns=columns)
                 )
             continue
+        counted += 1
         if line.invested_inr is not None:
-            batch.invested_after += line.invested_inr
+            invested_sum += line.invested_inr
+            has_invested = True
         if line.value_inr is not None:
-            batch.value_after += line.value_inr
+            value_sum += line.value_inr
+            has_value = True
         if old is None:
             out.changes.append(
                 _change(line, "added", None, new=line.values, fields=None, columns=columns)
@@ -350,26 +358,33 @@ def _stage_group(
         for old_line in prior.lines.values():
             if str(old_line.instrument_id) in seen:
                 continue
+            sheet = old_line.sheet or next(
+                (n for n, classes in allowed.items() if old_line.asset_class in classes),
+                BATCH_SHEET,
+            )  # a removed line is shown on the sheet it would have been on
             removed = StagedChange(
-                sheet=old_line.sheet or BATCH_SHEET,
+                sheet=sheet,
                 row=None,
                 account_code=code,
                 as_of_date=as_of,
                 natural_key=str(old_line.instrument_id),
                 change_type="removed",
                 target_id=old_line.id,
-                old_values=as_json(old_line.values),
+                old_values={"instrument_name": old_line.name, **as_json(old_line.values)},
             )
             warning = Issue(
                 "W-304",
                 "warning",
                 f"{code}: {shown(old_line.name)} was in the {prior.as_of_date:%d-%b-%Y} "
                 "snapshot and is not in this file (will be shown as sold).",
-                sheet=old_line.sheet,
+                sheet=sheet,
             )
             out.changes.append(removed)
             out.issues.append(warning)
             out.links.append((warning, removed))
+    # With lines but no amounts to add up, the total is unknown, not 0; with none left it is 0.
+    batch.invested_after = invested_sum if has_invested or not counted else None
+    batch.value_after = value_sum if has_value or not counted else None
     if not failed:  # a total that leaves out unreadable rows says nothing about the account
         _account_move(out, batch, prior, tol)
     out.batches.append(batch)
@@ -483,10 +498,10 @@ def _line_checks(
 
 def _account_move(out: ChangeSet, batch: StagedBatch, prior: Prior | None, tol: Tolerances) -> None:
     """W-307."""
-    before = batch.value_before
-    if prior is None or not before or before <= 0:
+    before, after = batch.value_before, batch.value_after
+    if prior is None or not before or before <= 0 or after is None:
         return
-    move = abs(batch.value_after - before) / before * HUNDRED
+    move = abs(after - before) / before * HUNDRED
     if move > tol.account_move_pct:
         out.issues.append(
             Issue(

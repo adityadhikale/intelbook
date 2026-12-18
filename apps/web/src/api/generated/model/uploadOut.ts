@@ -6,6 +6,7 @@
  */
 
 export interface UploadOut {
+  addedCount: number;
   clientCode: string | null;
   clientId: string | null;
   clientName: string | null;
@@ -14,11 +15,14 @@ export interface UploadOut {
   failureDetail: string | null;
   fileSize: number;
   id: string;
+  missingCount: number;
   originalFilename: string | null;
   processedAt: string | null;
+  removedCount: number;
   rowCount: number;
   status: string;
   templateVersion: string | null;
+  updatedCount: number;
   uploadedAt: string;
   uploadedBy: string;
   warningCount: number;

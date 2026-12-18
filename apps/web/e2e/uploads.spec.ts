@@ -40,7 +40,7 @@ test("an Admin downloads a client's template, uploads it and sees it read", asyn
   // Step 3: the worker reads it and the page shows who it is for.
   await expect(page).toHaveURL(/\/uploads\/[0-9a-f-]{36}$/);
   await expect(page.getByText(name)).toBeVisible();
-  await expect(page.getByText(/rows read · \d+ warnings · 0 errors/)).toBeVisible();
+  await expect(page.getByText(/rows read · \d+ added · \d+ updated · \d+ removed · \d+ warnings · 0 errors/)).toBeVisible();
   await expect(page.getByText("Ready for review")).toBeVisible();
   await page.getByRole("link", { name: "Go to the client" }).click();
   await expect(page.getByRole("heading", { name })).toBeVisible();
