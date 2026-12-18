@@ -29,6 +29,7 @@ from app.api.schemas import (
     UploadChangeOut,
     UploadDecisionIn,
     UploadIssueOut,
+    UploadMissingIn,
     UploadOut,
     UploadReviewOut,
     UploadStaleOverrideIn,
@@ -184,6 +185,22 @@ async def decide_match(
         db, upload_id, sheet=None, change_type=None, page=1, page_size=1, change_id=change.id
     )
     return ok(rows[0], "Decision saved.")
+
+
+@router.post("/{upload_id}/missing/{change_id}", response_model=Envelope[UploadChangeOut], **OUT)
+async def tick_missing(
+    upload_id: uuid.UUID,
+    change_id: uuid.UUID,
+    body: UploadMissingIn,
+    auth: Writer,
+    db: DbSession,
+) -> Any:
+    """Tick or untick "make inactive / archive" for an item that is missing from the file."""
+    change = await actions.tick_missing(db, upload_id, change_id, body.apply)
+    rows, _ = await service.list_changes(
+        db, upload_id, sheet=None, change_type=None, page=1, page_size=1, change_id=change.id
+    )
+    return ok(rows[0], "Saved.")
 
 
 @router.post("/{upload_id}/stale-override", response_model=Envelope[UploadOut], **OUT)

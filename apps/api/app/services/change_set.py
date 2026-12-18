@@ -22,11 +22,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.account import Account
 from app.models.holder import Holder
-from app.models.holdings import HoldingLine, Snapshot
+from app.models.holdings import CashFlow, HoldingLine, PmsStatementSummary, Snapshot
 from app.models.instrument import Instrument
+from app.models.product import Product
 from app.models.setting import Setting
 from app.models.upload import Upload, UploadBatch, UploadChange
 from app.services.instrument_matching import ended_in
+from app.services.template_export import current_data
 from app.template.changeset import (
     AccountInfo,
     ChangeSet,
@@ -38,6 +40,7 @@ from app.template.changeset import (
 )
 from app.template.matcher import Outcome
 from app.template.reader import ReadResult
+from app.template.sheetdiff import stage_sheets
 
 CHUNK = 5_000  # ids per query: far below the driver's limit on bound parameters
 SETTING_KEYS = {
@@ -224,10 +227,88 @@ async def build_for_upload(
     accounts = await _accounts(db, client_id, result)
     priors = await _priors(db, accounts, _dates(result))
     limits = await tolerances(db)
+    held = await current_sheets(db, client_id, result)
     await db.rollback()  # reads are done: do not hold the connection while building
-    return await asyncio.to_thread(
+    change_set = await asyncio.to_thread(
         build_change_set, result, outcome.matches, accounts, priors, limits
     )
+    change_set.others = await asyncio.to_thread(stage_sheets, result, held)
+    return change_set
+
+
+async def current_sheets(
+    db: AsyncSession, client_id: uuid.UUID, result: ReadResult
+) -> dict[str, list[dict[str, Any]]]:
+    """What IntelBook holds now for the sheets that are not holdings, in the template's shape.
+    PMS summaries and cash flows are read only for the dates the file mentions."""
+    data = await current_data(db, client_id)
+    held: dict[str, list[dict[str, Any]]] = {k: list(v) for k, v in data.tables.items()}
+    client = dict(data.client)
+    code = result.sheets.get("Client", [None])[0]
+    client["client_code"] = code.values.get("client_code") if code else None
+    held["Client"] = [client]
+    ids = {
+        a.account_code: a.id
+        for a in (await db.execute(select(Account).where(Account.client_id == client_id))).scalars()
+    }
+    codes = {v: k for k, v in ids.items()}
+    names = {p.id: p.name for p in (await db.execute(select(Product))).scalars()}
+
+    pms_dates = {r.values.get("as_of_date") for r in result.sheets.get("PMS Summary", [])}
+    pms_dates.discard(None)
+    if pms_dates and ids:
+        rows = await db.execute(
+            select(PmsStatementSummary).where(
+                PmsStatementSummary.account_id.in_(list(ids.values())),
+                PmsStatementSummary.as_of_date.in_(pms_dates),
+                PmsStatementSummary.is_deleted.is_(False),
+            )
+        )
+        held["PMS Summary"] = [
+            {
+                "account_code": codes[p.account_id],
+                "as_of_date": p.as_of_date,
+                "product": names.get(p.product_id) if p.product_id else None,
+                "equity_cost": p.equity_cost,
+                "equity_value": p.equity_value,
+                "cash_balance": p.cash_balance,
+                "payables": p.payables,
+                "total_value": p.total_value,
+                "realised_gain_reported": p.realised_gain_reported,
+                "income_reported": p.income_reported,
+                "return_reported": p.return_reported,
+                "return_period_text": p.return_period_text,
+                "source_text": p.source_text,
+            }
+            for p in rows.scalars()
+        ]
+    days = [
+        d
+        for d in (r.values.get("date") for r in result.sheets.get("Cash Flows", []))
+        if isinstance(d, date)
+    ]
+    if days and ids:
+        flows = await db.execute(
+            select(CashFlow).where(
+                CashFlow.account_id.in_(list(ids.values())),
+                CashFlow.flow_date >= min(days),
+                CashFlow.flow_date <= max(days),
+                CashFlow.is_deleted.is_(False),
+            )
+        )
+        held["Cash Flows"] = [
+            {
+                "account_code": codes[f.account_id],
+                "date": f.flow_date,
+                "flow_type": f.flow_type,
+                "amount": f.amount,
+                "currency": f.currency,
+                "fx_rate": f.fx_rate,
+                "notes": f.notes,
+            }
+            for f in flows.scalars()
+        ]
+    return held
 
 
 @dataclass
@@ -252,6 +333,7 @@ async def store_change_set(
     upload: Upload,
     change_set: ChangeSet,
     decisions: Mapping[tuple[str, int], SavedDecision] | None = None,
+    ticked: set[tuple[str, str]] | None = None,
 ) -> Stored:
     """Write the batches and changes of the upload's current run. Decisions saved against the
     same row in the run before are carried over, as applied."""
@@ -319,10 +401,37 @@ async def store_change_set(
             stored.by_row[(change.sheet, change.row)] = row_id
         if change.change_type in counts:
             counts[change.change_type] += 1
+    missing = 0
+    for other in change_set.others:
+        flagged = other.change_type == "missing" and (other.sheet, other.natural_key) in (
+            ticked or set()
+        )
+        db.add(
+            UploadChange(
+                id=(row_id := uuid.uuid4()),
+                upload_id=upload.id,
+                run_no=upload.run_no,
+                sheet_name=other.sheet,
+                row_number=other.row,
+                entity_type=other.entity_type,
+                natural_key=other.natural_key,
+                change_type=other.change_type,
+                old_values=other.old_values,
+                new_values=other.new_values,
+                changed_fields=other.changed_fields,
+                apply_missing=flagged,
+            )
+        )
+        if other.row is not None:
+            stored.by_row[(other.sheet, other.row)] = row_id
+        if other.change_type == "missing":
+            missing += 1
+        elif other.change_type in counts:
+            counts[other.change_type] += 1
     upload.added_count = counts["added"]
     upload.updated_count = counts["updated"]
     upload.removed_count = counts["removed"]
-    upload.missing_count = 0
+    upload.missing_count = missing
     for issue, change in change_set.links:
         stored.by_issue[id(issue)] = ids[id(change)]
     await db.flush()

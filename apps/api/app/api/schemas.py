@@ -402,11 +402,18 @@ class UploadChangeOut(OutModel):
     match_score: str | None
     candidates: list[dict[str, Any]] | None
     decision: UploadDecisionOut | None
+    entity_type: str
+    natural_key: str | None
+    apply_missing: bool
 
 
 class UploadDecisionIn(ApiModel):
     action: str  # "pick" or "create"
     instrument_id: uuid.UUID | None = None
+
+
+class UploadMissingIn(ApiModel):
+    apply: bool
 
 
 class UploadAcknowledgeIn(ApiModel):

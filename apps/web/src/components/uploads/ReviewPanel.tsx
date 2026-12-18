@@ -7,6 +7,7 @@ import { useState } from "react";
 
 import { useUploadsGetReview, useUploadsListChanges } from "@/api/generated/intelbook";
 import type { UploadBatchOut, UploadChangeOut, UploadSheetCountsOut } from "@/api/generated/model";
+import { OtherSheetTable } from "@/components/uploads/OtherSheetTable";
 import { MatchDecision } from "@/components/uploads/MatchDecision";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -165,8 +166,11 @@ function ChangeTable({
   if (query.isLoading) return <p role="status" className="text-sm text-muted-foreground">Loading changes…</p>;
   if (query.isError) return <p role="alert" className="text-sm text-destructive">The changes could not be loaded.</p>;
   if (rows.length === 0) return <p className="text-sm text-muted-foreground">Nothing to show here.</p>;
+  const holdings = rows[0]?.entityType === "holding_line";
   return (
     <div className="grid gap-2">
+      {holdings ? null : <OtherSheetTable uploadId={uploadId} rows={rows} />}
+      {holdings ? (
       <div className="overflow-x-auto rounded-lg border">
         <Table>
           <TableHeader>
@@ -211,6 +215,7 @@ function ChangeTable({
           </TableBody>
         </Table>
       </div>
+      ) : null}
       {pages > 1 ? (
         <div className="flex items-center gap-3 text-sm">
           <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>

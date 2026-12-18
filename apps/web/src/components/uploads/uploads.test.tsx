@@ -59,7 +59,7 @@ const review = {
 const change = (over: Record<string, unknown>) => ({
   id: "c1", sheetName: "Equity", rowNumber: 2, accountCode: "ACC-1", asOfDate: "2026-12-01", changeType: "updated",
   instrumentName: "Alpha Ltd", oldValues: { quantity: "10", market_value: "1200" }, newValues: { quantity: "12", market_value: "1500" },
-  changedFields: ["quantity", "market_value"], matchedInstrumentId: "i-1", matchMethod: "isin", matchScore: "100", candidates: null, decision: null, ...over,
+  changedFields: ["quantity", "market_value"], matchedInstrumentId: "i-1", matchMethod: "isin", matchScore: "100", candidates: null, decision: null, entityType: "holding_line", naturalKey: null, applyMissing: false, ...over,
 });
 
 let server: FakeApi;
@@ -421,5 +421,29 @@ describe("Review actions", () => {
     server.on("GET /uploads/u1/error-file", [409, fail("This upload is still being read.")]);
     fireEvent.click(screen.getByRole("button", { name: "Download file with problems marked" }));
     expect(await screen.findByText(/still being read/)).toBeInTheDocument();
+  });
+
+  it("shows the other sheets by record, and lets a missing item be marked", async () => {
+    signedInAs("analyst");
+    const base = { sheetName: "Holders", accountCode: null, asOfDate: null, instrumentName: null, matchedInstrumentId: null, matchMethod: null, matchScore: null, candidates: null, decision: null, entityType: "holder", applyMissing: false };
+    const rows = [
+      { ...base, id: "h1", rowNumber: 2, changeType: "updated", naturalKey: "h-1", oldValues: { name: "Old Name", _record: "H-1" }, newValues: { name: "New Name", _record: "H-1" }, changedFields: ["name"] },
+      { ...base, id: "h2", rowNumber: null, changeType: "missing", naturalKey: "h-2", oldValues: { name: "Gone Holder", _record: "H-2" }, newValues: null, changedFields: [] },
+    ];
+    server.on("GET /uploads/u1", [200, ok({ ...upload, errorCount: 0 })]);
+    server.on("GET /uploads/u1/issues", [200, ok([])]);
+    server.on("GET /uploads/u1/review", [200, ok({ ...review, sheets: [{ sheetName: "Holders", added: 0, updated: 1, unchanged: 0, removed: 0, missing: 1 }] })]);
+    server.on("GET /uploads/u1/changes", [200, ok(rows)]);
+    server.on("POST /uploads/u1/missing/h2", [200, ok({ ...rows[1], applyMissing: true })]);
+    renderWithClient(<UploadProgress id="u1" />);
+    expect(await screen.findByText("H-1")).toBeInTheDocument();
+    expect(screen.getByText("Old Name")).toBeInTheDocument();
+    expect(screen.getByText("New Name")).toBeInTheDocument();
+    const box = screen.getByRole("checkbox", { name: "Make inactive / archive H-2" });
+    expect(box).not.toBeChecked(); // unticked by default
+    fireEvent.click(box);
+    await waitFor(() =>
+      expect(server.calls.find((c) => c.path === "/uploads/u1/missing/h2")?.body).toEqual({ apply: true }),
+    );
   });
 });

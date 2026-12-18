@@ -5789,6 +5789,10 @@
             ],
             "title": "Accountcode"
           },
+          "applyMissing": {
+            "title": "Applymissing",
+            "type": "boolean"
+          },
           "asOfDate": {
             "anyOf": [
               {
@@ -5835,6 +5839,10 @@
                 "type": "null"
               }
             ]
+          },
+          "entityType": {
+            "title": "Entitytype",
+            "type": "string"
           },
           "id": {
             "title": "Id",
@@ -5883,6 +5891,17 @@
               }
             ],
             "title": "Matchedinstrumentid"
+          },
+          "naturalKey": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Naturalkey"
           },
           "newValues": {
             "anyOf": [
@@ -5939,7 +5958,10 @@
           "matchMethod",
           "matchScore",
           "candidates",
-          "decision"
+          "decision",
+          "entityType",
+          "naturalKey",
+          "applyMissing"
         ],
         "title": "UploadChangeOut",
         "type": "object"
@@ -6107,6 +6129,20 @@
           "acknowledged"
         ],
         "title": "UploadIssueOut",
+        "type": "object"
+      },
+      "UploadMissingIn": {
+        "additionalProperties": false,
+        "properties": {
+          "apply": {
+            "title": "Apply",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "apply"
+        ],
+        "title": "UploadMissingIn",
         "type": "object"
       },
       "UploadOut": {
@@ -9970,6 +10006,70 @@
           }
         },
         "summary": "Decide Match",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/api/v1/intelbook/uploads/{upload_id}/missing/{change_id}": {
+      "post": {
+        "description": "Tick or untick \"make inactive / archive\" for an item that is missing from the file.",
+        "operationId": "uploads_tick_missing",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Upload Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Change Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadMissingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_UploadChangeOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Tick Missing",
         "tags": [
           "uploads"
         ]

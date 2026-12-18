@@ -182,6 +182,30 @@ async def decide(
     return change
 
 
+async def tick_missing(
+    db: AsyncSession, upload_id: uuid.UUID, change_id: uuid.UUID, apply: bool
+) -> UploadChange:
+    """Mark (or unmark) an item that is in IntelBook but not in the file to be made inactive or
+    archived when the upload is committed. Unmarked by default."""
+    upload = await _open(db, upload_id)
+    change = (
+        await db.execute(
+            select(UploadChange).where(
+                UploadChange.id == change_id,
+                UploadChange.upload_id == upload_id,
+                UploadChange.run_no == upload.run_no,
+            )
+        )
+    ).scalar_one_or_none()
+    if change is None:
+        raise AppError(404, "Item not found.")
+    if change.change_type != "missing":
+        raise AppError(422, "Only an item missing from the file can be marked.")
+    change.apply_missing = apply
+    await db.commit()
+    return change
+
+
 async def override_stale(
     db: AsyncSession, ctx: RequestInfo, auth: AuthContext, upload_id: uuid.UUID, reason: str
 ) -> Upload:

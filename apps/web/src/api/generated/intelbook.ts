@@ -96,6 +96,7 @@ import type {
   UpdateBody,
   UploadAcknowledgeIn,
   UploadDecisionIn,
+  UploadMissingIn,
   UploadStaleOverrideIn,
   UploadsListChangesParams,
   UploadsListUploadsParams,
@@ -5605,6 +5606,78 @@ export const useUploadsDecideMatch = <TError = ErrorType<HTTPValidationError>,
         TContext
       > => {
       return useMutation(getUploadsDecideMatchMutationOptions(options), queryClient);
+    }
+
+/**
+ * Tick or untick "make inactive / archive" for an item that is missing from the file.
+ * @summary Tick Missing
+ */
+export const uploadsTickMissing = (
+    uploadId: string,
+    changeId: string,
+    uploadMissingIn: BodyType<UploadMissingIn>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeUploadChangeOut>(
+      {url: `/api/v1/intelbook/uploads/${uploadId}/missing/${changeId}`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: uploadMissingIn, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUploadsTickMissingMutationKey = () => ['uploadsTickMissing'] as const;
+
+export const getUploadsTickMissingMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadsTickMissing>>, TError,UploadsTickMissingMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadsTickMissing>>, TError,UploadsTickMissingMutationVariables, TContext> => {
+
+const mutationKey = getUploadsTickMissingMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadsTickMissing>>, UploadsTickMissingMutationVariables> = (props) => {
+          const {uploadId,changeId,data} = props ?? {};
+
+          return  uploadsTickMissing(uploadId,changeId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadsTickMissingMutationResult = NonNullable<Awaited<ReturnType<typeof uploadsTickMissing>>>
+    export type UploadsTickMissingMutationBody = BodyType<UploadMissingIn>
+    export type UploadsTickMissingMutationError = ErrorType<HTTPValidationError>
+    export type UploadsTickMissingMutationVariables = {uploadId: string;changeId: string;data: BodyType<UploadMissingIn>}
+
+    /**
+ * Tick or untick "make inactive / archive" for an item that is missing from the file.
+ * @summary Tick Missing
+ */
+export const useUploadsTickMissing = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadsTickMissing>>, TError,UploadsTickMissingMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof uploadsTickMissing>>,
+        TError,
+        UploadsTickMissingMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUploadsTickMissingMutationOptions(options), queryClient);
     }
 
 /**

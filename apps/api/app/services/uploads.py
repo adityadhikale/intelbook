@@ -355,4 +355,7 @@ def change_view(
         "matchScore": _money(change.match_score),
         "candidates": change.candidates,
         "decision": _decision_view(change.decision),
+        "entityType": change.entity_type,
+        "naturalKey": change.natural_key,
+        "applyMissing": change.apply_missing,
     }

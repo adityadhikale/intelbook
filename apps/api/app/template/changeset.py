@@ -24,6 +24,7 @@ from typing import Any, Literal
 
 from app.template.matcher import Candidate, LineMatch, Scored
 from app.template.reader import Issue, ReadResult, Row, shown
+from app.template.sheetdiff import StagedRow
 
 ChangeType = Literal["added", "updated", "unchanged", "removed"]
 BATCH_SHEET = "Holdings"  # a batch spans the holdings sheets: one account, one date
@@ -117,6 +118,8 @@ class ChangeSet:
     issues: list[Issue] = field(default_factory=list)
     # Issues about a change that has no row of its own (W-304 and the removed line it is about).
     links: list[tuple[Issue, StagedChange]] = field(default_factory=list)
+    # The other sheets (Client, Holders, Accounts, ...), staged by key.
+    others: list[StagedRow] = field(default_factory=list)
 
 
 @dataclass

@@ -48,6 +48,11 @@ async def _lists(db: AsyncSession) -> dict[str, list[str]]:
     return {"products": sorted(set(products)), "users": list(dict.fromkeys(users))}
 
 
+async def current_data(db: AsyncSession, client_id: uuid.UUID) -> TemplateData:
+    """The client, holders, accounts and products as the template shows them now."""
+    return await _data(db, client_id)
+
+
 async def _data(db: AsyncSession, client_id: uuid.UUID) -> TemplateData:
     row = await clients_service.get_client(db, client_id)
     client = row.client

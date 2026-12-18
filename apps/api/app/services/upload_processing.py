@@ -63,6 +63,7 @@ class Carry:
     the instrument decisions (by sheet and row) and the warnings acknowledged."""
 
     decisions: dict[tuple[str, int], SavedDecision] = field(default_factory=dict)
+    ticked: set[tuple[str, str]] = field(default_factory=set)  # missing items marked (sheet, key)
     acks: dict[
         tuple[str, str | None, int | None, str | None, str],
         tuple[uuid.UUID | None, datetime | None],
@@ -110,6 +111,16 @@ async def _carry_over(
                 carry.decisions[(change.sheet_name, change.row_number)] = SavedDecision(
                     change.decision, change.decided_by, change.decided_at
                 )
+        ticks = await db.execute(
+            select(UploadChange.sheet_name, UploadChange.natural_key).where(
+                UploadChange.upload_id == upload_id,
+                UploadChange.run_no == previous,
+                UploadChange.change_type == "missing",
+                UploadChange.apply_missing.is_(True),
+                UploadChange.natural_key.is_not(None),
+            )
+        )
+        carry.ticked = {(s, k) for s, k in ticks if k is not None}
         issues = await db.execute(
             select(UploadIssue).where(
                 UploadIssue.upload_id == upload_id,
@@ -361,7 +372,7 @@ async def _finish(
         extra.extend(analysed.issues)
         issues = capped([*result.issues, *extra])
         stored = (
-            await store_change_set(db, upload, analysed.change_set, carry.decisions)
+            await store_change_set(db, upload, analysed.change_set, carry.decisions, carry.ticked)
             if client
             else Stored()
         )

@@ -190,6 +190,7 @@ export * from './uploadDecisionIn';
 export * from './uploadDecisionOut';
 export * from './uploadIssueCountsOut';
 export * from './uploadIssueOut';
+export * from './uploadMissingIn';
 export * from './uploadOut';
 export * from './uploadReviewOut';
 export * from './uploadSheetCountsOut';

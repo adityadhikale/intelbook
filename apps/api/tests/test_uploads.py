@@ -658,7 +658,12 @@ async def test_the_change_set_is_staged_against_the_current_snapshot(
         changes = {
             (c.change_type, c.row_number): c
             for c in (
-                await db.execute(select(UploadChange).where(UploadChange.upload_id == upload.id))
+                await db.execute(
+                    select(UploadChange).where(
+                        UploadChange.upload_id == upload.id,
+                        UploadChange.entity_type == "holding_line",
+                    )
+                )
             ).scalars()
         }
         assert set(changes) == {("updated", 2), ("added", 3), ("removed", None)}
@@ -688,7 +693,7 @@ async def test_the_change_set_is_staged_against_the_current_snapshot(
     assert (b["accountCode"], b["asOfDate"], b["valueBefore"], b["valueAfter"]) == (
         "ACC-C", "2026-12-01", "2400.0000", "1620.0000",
     )  # fmt: skip
-    (sheet,) = review["sheets"]
+    (sheet,) = [s for s in review["sheets"] if s["sheetName"] == "Equity"]
     assert sheet == {
         "sheetName": "Equity",
         "added": 1,
@@ -699,7 +704,9 @@ async def test_the_change_set_is_staged_against_the_current_snapshot(
     }  # the removed line is shown on the sheet its asset class belongs to
     assert review["issueCounts"]["error"] == 0
 
-    r = client.get(f"{BASE}/uploads/{up['id']}/changes", headers=tokens["analyst"])
+    r = client.get(
+        f"{BASE}/uploads/{up['id']}/changes", params={"sheet": "Equity"}, headers=tokens["analyst"]
+    )
     data = r.json()["data"]
     assert r.json()["meta"]["total"] == 3
     assert [(c["changeType"], c["rowNumber"]) for c in data][:2] == [("updated", 2), ("added", 3)]
@@ -711,14 +718,18 @@ async def test_the_change_set_is_staged_against_the_current_snapshot(
     removed = next(c for c in data if c["changeType"] == "removed")
     assert removed["instrumentName"] == beta["name"]  # a sold line is named too
     assert removed["rowNumber"] is None and removed["matchedInstrumentId"] is None
-    only = client.get(f"{BASE}/uploads/{up['id']}/changes", params={"change_type": "added"},
-                      headers=tokens["analyst"]).json()  # fmt: skip
-    assert [c["rowNumber"] for c in only["data"]] == [3] and only["meta"]["total"] == 1
+    only = client.get(
+        f"{BASE}/uploads/{up['id']}/changes",
+        params={"change_type": "added", "sheet": "Equity"},
+        headers=tokens["analyst"],
+    ).json()
+    assert [c["rowNumber"] for c in only["data"]] == [3]
+    assert only["meta"]["total"] == 1
     bad = client.get(f"{BASE}/uploads/{up['id']}/changes", params={"change_type": "nope"},
                      headers=tokens["analyst"])  # fmt: skip
     assert bad.status_code == 422
     one = client.get(f"{BASE}/uploads/{up['id']}", headers=tokens["analyst"]).json()["data"]
-    assert (one["addedCount"], one["updatedCount"], one["removedCount"]) == (1, 1, 1)
+    assert one["removedCount"] == 1 and one["addedCount"] >= 1 and one["updatedCount"] >= 1
     linked = [i for i in _issues(client, tokens, up["id"]) if i["code"] == "W-301"]
     assert linked and linked[0]["changeId"] == added_id
 
@@ -783,7 +794,10 @@ async def test_a_holding_of_a_merged_instrument_is_compared_as_the_survivor(
         found = (
             (
                 await db.execute(
-                    select(UploadChange).where(UploadChange.upload_id == uuid.UUID(up["id"]))
+                    select(UploadChange).where(
+                        UploadChange.upload_id == uuid.UUID(up["id"]),
+                        UploadChange.entity_type == "holding_line",
+                    )
                 )
             )
             .scalars()
@@ -927,3 +941,83 @@ async def test_a_person_decides_an_instrument_and_the_checks_run_again(
     assert (
         load_workbook(BytesIO(out.getvalue()))["Equity"]["A2"].fill.fill_type is None
     )  # original untouched
+
+
+async def test_the_other_sheets_are_staged_and_missing_items_can_be_marked(
+    client: TestClient, tokens: Tokens, factory: async_sessionmaker[AsyncSession], files: Any
+) -> None:
+    cid, _ = _new_client(client, tokens)
+    ids = {}
+    for code in ("H-E1", "H-E2"):
+        body = {"holderCode": code, "name": f"Holder {code}", "holderType": "individual"}
+        made = client.post(f"{BASE}/clients/{cid}/holders", json=body, headers=tokens["analyst"])
+        ids[code] = made.json()["data"]["id"]
+    acct = {
+        "accountCode": "ACC-E", "holderId": ids["H-E1"], "accountType": "demat",
+        "provider": "Test Broker", "isAdvised": True,
+    }  # fmt: skip
+    client.post(f"{BASE}/clients/{cid}/accounts", json=acct, headers=tokens["analyst"])
+
+    wb = load_workbook(BytesIO(_download(client, tokens, cid)))
+
+    def column(sheet: str, header: str) -> int:
+        return next(c.column for c in wb[sheet][1] if c.value == header)
+
+    holders = wb["Holders"]
+    gone = next(r for r in range(2, 10) if holders.cell(r, 1).value == "H-E2")
+    for c in range(1, holders.max_column + 1):
+        holders.cell(gone, c).value = None  # H-E2 is not in the file any more
+    wb["Accounts"].cell(2, column("Accounts", "Provider")).value = "New Broker"
+    holders.cell(5, 1).value = "H-E3"  # a new holder
+    holders.cell(5, 2).value = "New Holder"
+    holders.cell(5, 3).value = "individual"
+    out = BytesIO()
+    wb.save(out)
+    up = _send(client, tokens, out.getvalue()).json()["data"]
+    await _process(factory, files, up["id"])
+    uid = up["id"]
+
+    def changes(sheet: str) -> list[dict[str, Any]]:
+        r = client.get(
+            f"{BASE}/uploads/{uid}/changes", params={"sheet": sheet}, headers=tokens["analyst"]
+        )
+        assert r.status_code == 200, r.text
+        data: list[dict[str, Any]] = r.json()["data"]
+        return data
+
+    kinds = {c["naturalKey"]: c["changeType"] for c in changes("Holders")}
+    assert kinds == {"h-e1": "unchanged", "h-e2": "missing", "h-e3": "added"}
+    (acc,) = changes("Accounts")
+    assert acc["changeType"] == "updated" and acc["newValues"]["provider"] == "New Broker"
+    assert acc["entityType"] == "account"
+    sheets = {
+        s["sheetName"]: s
+        for s in client.get(f"{BASE}/uploads/{uid}/review", headers=tokens["analyst"]).json()[
+            "data"
+        ]["sheets"]
+    }
+    assert sheets["Holders"]["missing"] == 1 and sheets["Holders"]["added"] == 1
+    one = client.get(f"{BASE}/uploads/{uid}", headers=tokens["analyst"]).json()["data"]
+    assert one["missingCount"] == 1 and one["addedCount"] >= 1 and one["updatedCount"] >= 1
+
+    missing = next(c for c in changes("Holders") if c["changeType"] == "missing")
+    assert missing["applyMissing"] is False and missing["rowNumber"] is None
+    url = f"{BASE}/uploads/{uid}/missing/{missing['id']}"
+    assert client.post(url, json={"apply": True}, headers=tokens["viewer"]).status_code == 403
+    r = client.post(url, json={"apply": True}, headers=tokens["analyst"])
+    assert r.status_code == 200 and r.json()["data"]["applyMissing"] is True
+    held = next(c for c in changes("Holders") if c["changeType"] == "added")
+    bad = client.post(
+        f"{BASE}/uploads/{uid}/missing/{held['id']}", json={"apply": True},
+        headers=tokens["analyst"],
+    )  # fmt: skip
+    assert bad.status_code == 422  # only a missing item can be marked
+
+    # The mark survives a re-run of the checks.
+    client.post(f"{BASE}/uploads/{uid}/reprocess", headers=tokens["analyst"])
+    await _process(factory, files, uid)
+    again = next(c for c in changes("Holders") if c["changeType"] == "missing")
+    assert again["applyMissing"] is True and again["id"] != missing["id"]
+    assert not any(
+        c["naturalKey"] == "h-e1" and c["changeType"] != "unchanged" for c in changes("Holders")
+    )

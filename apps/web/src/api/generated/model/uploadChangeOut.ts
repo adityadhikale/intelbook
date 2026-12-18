@@ -11,16 +11,19 @@ import type { UploadDecisionOut } from './uploadDecisionOut';
 
 export interface UploadChangeOut {
   accountCode: string | null;
+  applyMissing: boolean;
   asOfDate: string | null;
   candidates: UploadChangeOutCandidates;
   changeType: string;
   changedFields: string[];
   decision: UploadDecisionOut | null;
+  entityType: string;
   id: string;
   instrumentName: string | null;
   matchMethod: string | null;
   matchScore: string | null;
   matchedInstrumentId: string | null;
+  naturalKey: string | null;
   newValues: UploadChangeOutNewValues;
   oldValues: UploadChangeOutOldValues;
   rowNumber: number | null;
