@@ -2,8 +2,9 @@
 
 Reads the stored file with the template reader, finds the client, runs the duplicate and stale
 checks, stores every issue and moves the upload to `review_required`. Idempotent: an upload
-that is no longer `uploaded` or `processing` is left alone. Business rules, instrument
-matching and the change set come in week 4.
+that is no longer `uploaded` or `processing` is left alone. Routing and the business rules that
+need no instrument matching run here too (template/validate.py); instrument matching and the
+change set come next.
 """
 
 from __future__ import annotations
@@ -12,23 +13,28 @@ import asyncio
 import logging
 import uuid
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta, timezone
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.models.account import Account
 from app.models.client import Client
+from app.models.holder import Holder
+from app.models.setting import Setting
 from app.models.upload import Upload, UploadIssue
 from app.models.user import User
 from app.services.audit import AuditEvent, write_audit
 from app.storage.file_store import FileStore
 from app.template.reader import Issue, ReadResult, read_workbook
 from app.template.spec import LoadedSpec
+from app.template.validate import KnownCodes, Limits, referenced_codes, validate
 
 logger = logging.getLogger("intelbook.uploads")
 SpecLoader = Callable[[str], LoadedSpec]
 MAX_FAILURE_CHARS = 500
 MAX_ISSUES = 1000
+IST = timezone(timedelta(hours=5, minutes=30))  # India has no daylight saving
 
 
 def _issue(upload_id: uuid.UUID, issue: Issue, level: str | None = None) -> UploadIssue:
@@ -87,6 +93,61 @@ async def _identify(db: AsyncSession, result: ReadResult, extra: list[Issue]) ->
             select(Client).where(Client.client_code == code, Client.is_deleted.is_(False))
         )
     ).scalar_one_or_none()
+
+
+def today_in_india() -> date:
+    return datetime.now(IST).date()
+
+
+MAX_AGE_DAYS = 36_500  # a larger setting is a mistake, and would overflow date arithmetic
+LOOKUP_CHUNK = 5_000  # codes per query: far below the driver's limit on bound parameters
+
+
+async def _limits(db: AsyncSession) -> Limits:
+    value = (
+        await db.execute(select(Setting.value).where(Setting.key == "max_snapshot_age_days"))
+    ).scalar_one_or_none()
+    try:
+        days = int(str(value))
+    except ValueError:
+        return Limits()
+    return Limits(max_snapshot_age_days=min(days, MAX_AGE_DAYS)) if days > 0 else Limits()
+
+
+def _chunks(codes: set[str]) -> list[list[str]]:
+    ordered = sorted(codes)
+    return [ordered[i : i + LOOKUP_CHUNK] for i in range(0, len(ordered), LOOKUP_CHUNK)]
+
+
+async def _known_codes(db: AsyncSession, client: Client | None, result: ReadResult) -> KnownCodes:
+    """Which of the codes the file mentions exist for this client, and which only elsewhere."""
+    accounts, holders = referenced_codes(result)
+    mine_a: set[str] = set()
+    other_a: set[str] = set()
+    mine_h: set[str] = set()
+    other_h: set[str] = set()
+    for chunk in _chunks(accounts):
+        rows = await db.execute(
+            select(Account.account_code, Account.client_id).where(
+                Account.account_code.in_(chunk), Account.is_deleted.is_(False)
+            )
+        )
+        for code, owner in rows:
+            (mine_a if client is not None and owner == client.id else other_a).add(code)
+    for chunk in _chunks(holders):
+        rows = await db.execute(
+            select(Holder.holder_code, Holder.client_id).where(
+                Holder.holder_code.in_(chunk), Holder.is_deleted.is_(False)
+            )
+        )
+        for code, owner in rows:
+            (mine_h if client is not None and owner == client.id else other_h).add(code)
+    return KnownCodes(
+        accounts=frozenset(mine_a),
+        holders=frozenset(mine_h),
+        accounts_elsewhere=frozenset(other_a),
+        holders_elsewhere=frozenset(other_h),
+    )
 
 
 async def _checks(
@@ -190,6 +251,9 @@ async def _finish(
             upload.client_id = client.id
             upload.processed_against_version = client.data_version
         await _checks(db, upload, client, result, extra)
+        if result.structure_ok:
+            known = await _known_codes(db, client, result)
+            extra.extend(validate(result, known, today_in_india(), await _limits(db)))
         issues = capped([*result.issues, *extra])
         for issue in issues:
             db.add(_issue(upload_id, issue))

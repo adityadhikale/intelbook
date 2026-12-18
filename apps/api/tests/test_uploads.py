@@ -361,3 +361,117 @@ def test_the_upload_and_its_job_are_one_transaction_and_the_issue_list_is_capped
     assert kept[-1].code == "E-299" and "more problems" in kept[-1].message
     assert not any(i.code == "W-110" for i in kept)  # errors are kept before warnings
     assert capped(many[:10]) == many[:10]
+
+
+def _other_client_with_account(client: TestClient, tokens: Tokens) -> tuple[str, str]:
+    """A second client with holder OTHER-H and account OTHER-ACC: (client id, account id)."""
+    other, _ = _new_client(client, tokens)
+    h = client.post(
+        f"{BASE}/clients/{other}/holders",
+        json={"holderCode": "OTHER-H", "name": "Other Holder", "holderType": "individual"},
+        headers=tokens["analyst"],
+    )
+    assert h.status_code == 201, h.text
+    a = client.post(
+        f"{BASE}/clients/{other}/accounts",
+        json={
+            "accountCode": "OTHER-ACC",
+            "holderId": h.json()["data"]["id"],
+            "accountType": "demat",
+            "provider": "Test Broker",
+            "isAdvised": True,
+        },
+        headers=tokens["analyst"],
+    )
+    assert a.status_code == 201, a.text
+    return other, str(a.json()["data"]["id"])
+
+
+async def test_routing_rules_run_in_the_worker(
+    client: TestClient, tokens: Tokens, factory: async_sessionmaker[AsyncSession], files: Any
+) -> None:
+    _other_client_with_account(client, tokens)
+    cid, _ = _new_client(client, tokens)
+    wb = load_workbook(BytesIO(_download(client, tokens, cid)))
+    accounts = wb["Accounts"]
+    accounts["A2"], accounts["B2"] = "NEW-ACC", "OTHER-H"  # a holder of another client
+    equity = wb["Equity"]
+    equity["A2"], equity["A3"] = "OTHER-ACC", "NOPE-ACC"  # another client's, and nobody's
+    out = BytesIO()
+    wb.save(out)
+    up = _send(client, tokens, out.getvalue()).json()["data"]
+    await _process(factory, files, up["id"])
+    issues = _issues(client, tokens, up["id"])
+    by_code = {(i["code"], i["sheetName"], i["rowNumber"]): i["message"] for i in issues}
+    assert (
+        by_code[("E-208", "Accounts", 2)] == "Accounts row 2: 'OTHER-H' belongs to another client."
+    )
+    assert by_code[("E-208", "Equity", 2)] == "Equity row 2: 'OTHER-ACC' belongs to another client."
+    assert by_code[("E-206", "Equity", 3)].startswith("Equity row 3: Account Code 'NOPE-ACC'")
+    got = client.get(f"{BASE}/uploads/{up['id']}", headers=tokens["analyst"]).json()["data"]
+    assert got["status"] == "review_required" and got["errorCount"] >= 3
+
+
+async def test_a_code_of_this_client_is_known_from_the_database(
+    client: TestClient, tokens: Tokens, factory: async_sessionmaker[AsyncSession], files: Any
+) -> None:
+    other, _ = _other_client_with_account(client, tokens)
+    # The same codes exist under this client too: a reference then resolves to this client's own.
+    cid, _ = _new_client(client, tokens)
+    h = client.post(
+        f"{BASE}/clients/{cid}/holders",
+        json={"holderCode": "OTHER-H", "name": "Mine", "holderType": "individual"},
+        headers=tokens["analyst"],
+    )
+    client.post(
+        f"{BASE}/clients/{cid}/accounts",
+        json={
+            "accountCode": "OTHER-ACC", "holderId": h.json()["data"]["id"],
+            "accountType": "demat", "provider": "Test Broker", "isAdvised": True,
+        },
+        headers=tokens["analyst"],
+    )  # fmt: skip
+    wb = load_workbook(BytesIO(_download(client, tokens, cid)))
+    for sheet in ("Holders", "Accounts"):  # no definitions in the file: only the database knows
+        wb[sheet].delete_rows(2, 5)
+    wb["Equity"]["A2"] = "OTHER-ACC"
+    out = BytesIO()
+    wb.save(out)
+    up = _send(client, tokens, out.getvalue()).json()["data"]
+    await _process(factory, files, up["id"])
+    assert "E-206" not in [i["code"] for i in _issues(client, tokens, up["id"])]
+    assert "E-208" not in [i["code"] for i in _issues(client, tokens, up["id"])]
+    assert other != cid
+
+
+async def test_one_current_snapshot_per_account_and_date_and_flows_are_positive(
+    client: TestClient, tokens: Tokens, owner: asyncpg.Connection
+) -> None:
+    _, account_id = _other_client_with_account(client, tokens)
+    insert = (
+        "INSERT INTO ib_snapshots (account_id, as_of_date, version_num, status, source, "
+        "committed_at) VALUES ($1::uuid, '2026-12-01', $2, $3, 'template', now())"
+    )
+    await owner.execute(insert, account_id, 1, "current")
+    with pytest.raises(asyncpg.UniqueViolationError):
+        await owner.execute(insert, account_id, 2, "current")  # a second current one
+    await owner.execute(insert, account_id, 2, "superseded")  # an earlier version is fine
+    with pytest.raises(asyncpg.UniqueViolationError):
+        await owner.execute(insert, account_id, 2, "rolled_back")  # the same version twice
+    with pytest.raises(asyncpg.CheckViolationError):
+        await owner.execute(
+            "INSERT INTO ib_cash_flows (account_id, flow_date, flow_type, amount, is_external, "
+            "source) VALUES ($1::uuid, '2026-12-01', 'deposit', 0, true, 'template')",
+            account_id,
+        )
+
+
+def test_code_lookups_are_split_into_chunks_and_the_age_setting_is_capped() -> None:
+    from app.services.upload_processing import LOOKUP_CHUNK, MAX_AGE_DAYS, _chunks
+
+    codes = {f"C{i}" for i in range(LOOKUP_CHUNK * 2 + 1)}
+    parts = _chunks(codes)
+    assert [len(p) for p in parts] == [LOOKUP_CHUNK, LOOKUP_CHUNK, 1]
+    assert {c for p in parts for c in p} == codes
+    assert _chunks(set()) == []
+    assert MAX_AGE_DAYS == 36_500

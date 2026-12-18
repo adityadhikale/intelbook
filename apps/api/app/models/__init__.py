@@ -4,27 +4,34 @@ from app.models.account import Account
 from app.models.audit import AuditLog
 from app.models.client import Client, ClientBusinessLine
 from app.models.holder import Holder
+from app.models.holdings import CashFlow, HoldingLine, PmsStatementSummary, Snapshot
 from app.models.instrument import Instrument, InstrumentAlias
 from app.models.job import Job
 from app.models.product import ClientInvestment, FeeSchedule, Product
 from app.models.setting import Setting
-from app.models.upload import Upload, UploadIssue
+from app.models.upload import Upload, UploadBatch, UploadChange, UploadIssue
 from app.models.user import User, UserSession
 
 __all__ = [
     "Account",
     "AuditLog",
+    "CashFlow",
     "Client",
     "ClientBusinessLine",
     "ClientInvestment",
     "FeeSchedule",
     "Holder",
+    "HoldingLine",
     "Instrument",
     "InstrumentAlias",
     "Job",
+    "PmsStatementSummary",
     "Product",
     "Setting",
+    "Snapshot",
     "Upload",
+    "UploadBatch",
+    "UploadChange",
     "UploadIssue",
     "User",
     "UserSession",
