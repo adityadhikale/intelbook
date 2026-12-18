@@ -3,8 +3,8 @@
 Reads the stored file with the template reader, finds the client, runs the duplicate and stale
 checks, stores every issue and moves the upload to `review_required`. Idempotent: an upload
 that is no longer `uploaded` or `processing` is left alone. Routing and the business rules that
-need no instrument matching run here too (template/validate.py); instrument matching and the
-change set come next.
+need no instrument matching run here too (template/validate.py), then instrument matching and
+the checks on what matched (template/matcher.py); the change set comes next.
 """
 
 from __future__ import annotations
@@ -25,6 +25,7 @@ from app.models.setting import Setting
 from app.models.upload import Upload, UploadIssue
 from app.models.user import User
 from app.services.audit import AuditEvent, write_audit
+from app.services.instrument_matching import match_upload
 from app.storage.file_store import FileStore
 from app.template.reader import Issue, ReadResult, read_workbook
 from app.template.spec import LoadedSpec
@@ -55,7 +56,7 @@ def capped(issues: list[Issue]) -> list[Issue]:
     says how many were left out, so a junk file cannot fill the table."""
     if len(issues) <= MAX_ISSUES:
         return issues
-    rank = {"error": 0, "warning": 1, "info": 2}
+    rank = {"error": 0, "decision": 1, "warning": 2, "info": 3}
     kept = sorted(issues, key=lambda i: rank.get(i.level, 3))[: MAX_ISSUES - 1]
     kept_ids = {id(i) for i in kept}
     left = [i for i in issues if id(i) not in kept_ids]
@@ -224,20 +225,37 @@ async def process_upload(
     try:
         data = await store.get(path)
         result = await asyncio.to_thread(read_workbook, data, load_spec)
+        analysed = await _analyse(factory, result)
     except Exception as exc:
         logger.exception("Upload could not be read", extra={"upload_id": str(upload_id)})
         await _fail(factory, upload_id, f"{type(exc).__name__}")
         return
     try:
-        await _finish(factory, upload_id, result)
+        await _finish(factory, upload_id, result, analysed)
     except Exception as exc:
         # Never leave an upload in `processing`: say it failed (nothing was committed).
         logger.exception("Upload could not be stored", extra={"upload_id": str(upload_id)})
         await _fail(factory, upload_id, type(exc).__name__)
 
 
+async def _analyse(factory: async_sessionmaker[AsyncSession], result: ReadResult) -> list[Issue]:
+    """The business rules and the instrument matching. This is the slow part, so it runs in
+    its own read-only session: no row of the upload is locked while it works."""
+    if not result.structure_ok:
+        return []
+    async with factory() as db:
+        client = await _identify(db, result, [])  # E-104 is reported by _finish
+        known = await _known_codes(db, client, result)
+        issues = validate(result, known, today_in_india(), await _limits(db))
+        issues.extend((await match_upload(db, result, client)).issues)
+    return issues
+
+
 async def _finish(
-    factory: async_sessionmaker[AsyncSession], upload_id: uuid.UUID, result: ReadResult
+    factory: async_sessionmaker[AsyncSession],
+    upload_id: uuid.UUID,
+    result: ReadResult,
+    analysed: list[Issue],
 ) -> None:
     async with factory() as db:
         upload = (
@@ -251,9 +269,7 @@ async def _finish(
             upload.client_id = client.id
             upload.processed_against_version = client.data_version
         await _checks(db, upload, client, result, extra)
-        if result.structure_ok:
-            known = await _known_codes(db, client, result)
-            extra.extend(validate(result, known, today_in_india(), await _limits(db)))
+        extra.extend(analysed)
         issues = capped([*result.issues, *extra])
         for issue in issues:
             db.add(_issue(upload_id, issue))

@@ -29,7 +29,7 @@ from app.template.normalise import (
 )
 from app.template.spec import Column, LoadedSpec, Sheet, TemplateSpecError
 
-Level = Literal["error", "warning", "info"]
+Level = Literal["error", "warning", "decision", "info"]
 SpecLoader = Callable[[str], LoadedSpec]
 MAX_LISTED = 8
 MAX_SHOWN = 60  # characters of a cell's own text in a message

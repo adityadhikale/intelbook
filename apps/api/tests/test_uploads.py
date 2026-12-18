@@ -7,6 +7,7 @@ import json
 import uuid
 import zipfile
 from collections.abc import AsyncIterator, Iterator
+from datetime import date
 from io import BytesIO
 from typing import Any
 
@@ -475,3 +476,103 @@ def test_code_lookups_are_split_into_chunks_and_the_age_setting_is_capped() -> N
     assert {c for p in parts for c in p} == codes
     assert _chunks(set()) == []
     assert MAX_AGE_DAYS == 36_500
+
+
+# --- instrument matching, end to end ---------------------------------------------------------
+
+
+def _valid_isin(seed: str) -> str:
+    from app.template.validate import isin_check_digit_ok
+
+    body = ("INE" + seed.upper())[:11]
+    return next(body + d for d in "0123456789" if isin_check_digit_ok(body + d))
+
+
+def _instrument(client: TestClient, tokens: Tokens, **fields: Any) -> dict[str, Any]:
+    body: dict[str, Any] = {"assetClass": "equity", **fields}
+    r = client.post(f"{BASE}/instruments", json=body, headers=tokens["admin"])
+    assert r.status_code == 201, r.text
+    data: dict[str, Any] = r.json()["data"]
+    return data
+
+
+async def test_lines_are_matched_to_the_instrument_master_in_the_worker(
+    client: TestClient, tokens: Tokens, factory: async_sessionmaker[AsyncSession], files: Any
+) -> None:
+    tag = uuid.uuid4().hex[:6]
+    isin_a, isin_d = _valid_isin(uuid.uuid4().hex[:8]), _valid_isin(uuid.uuid4().hex[:8])
+    _instrument(client, tokens, name=f"Dbmatch Alpha {tag} Ltd", isin=isin_a)  # by ISIN
+    _instrument(client, tokens, name=f"Dbmatch Beta Industries {tag} Ltd")  # by fuzzy name
+    gamma = _instrument(client, tokens, name=f"Dbmatch Gamma {tag} Ltd")  # by alias
+    r = client.post(f"{BASE}/instruments/{gamma['id']}/aliases",
+                    json={"alias": f"Dbmatch Gamma {tag}"}, headers=tokens["admin"])  # fmt: skip
+    assert r.status_code == 201, r.text
+    old = _instrument(client, tokens, name=f"Dbmatch Old {tag} Ltd", isin=isin_d)
+    survivor = _instrument(client, tokens, name=f"Dbmatch Survivor {tag} Ltd", status="unverified")
+    merged = client.post(f"{BASE}/instruments/{old['id']}/merge",
+                         json={"targetId": survivor["id"], "reason": "duplicate"},
+                         headers=tokens["admin"])  # fmt: skip
+    assert merged.status_code == 200, merged.text
+
+    sym = _instrument(client, tokens, name=f"Dbmatch Symbolic {tag} Ltd")
+    r = client.post(f"{BASE}/instruments/{sym['id']}/aliases", headers=tokens["admin"],
+                    json={"alias": f"Zzqx Wvut {tag}", "aliasType": "symbol"})  # fmt: skip
+    assert r.status_code == 201, r.text
+
+    cid, _ = _new_client(client, tokens)
+    holder = {"holderCode": "H-M", "name": "Holder", "holderType": "individual"}
+    h = client.post(f"{BASE}/clients/{cid}/holders", json=holder, headers=tokens["analyst"])
+    acct = {
+        "accountCode": "ACC-M", "holderId": h.json()["data"]["id"], "accountType": "demat",
+        "provider": "Test Broker", "isAdvised": True,
+    }  # fmt: skip
+    client.post(f"{BASE}/clients/{cid}/accounts", json=acct, headers=tokens["analyst"])
+    wb = load_workbook(BytesIO(_download(client, tokens, cid)))
+    rows = [
+        (f"Dbmatch Alpha {tag}", isin_a),  # row 2: ISIN
+        (f"Dbmatch Beta Industries {tag} Limited", None),  # row 3: fuzzy, 100
+        (f"Unknown Entity {uuid.uuid4().hex[:8]}", None),  # row 4: nothing
+        (f"Dbmatch Gamma {tag}", None),  # row 5: alias
+        (f"Dbmatch Old {tag}", isin_d),  # row 6: a merged instrument's ISIN
+        (f"Zzqx Wvut {tag}", None),  # row 7: only a symbol alias: not a name match
+    ]
+    ws = wb["Equity"]
+    for offset, (name, isin) in enumerate(rows):
+        row = 2 + offset
+        ws[f"A{row}"], ws[f"B{row}"], ws[f"C{row}"], ws[f"D{row}"] = (
+            "ACC-M", date(2026, 12, 1), name, isin,
+        )  # fmt: skip
+        ws[f"F{row}"], ws[f"G{row}"], ws[f"I{row}"], ws[f"K{row}"] = "Y", 1, 100, 120
+    glob = wb["Global & Offshore"]
+    for col, value in zip("ABCEFIJKL", ("ACC-M", date(2026, 12, 1), f"Dbmatch Fx {tag}",
+                          "other", 1, 1, 1, "USD", 84), strict=True):  # fmt: skip
+        glob[f"{col}2"] = value
+    out = BytesIO()
+    wb.save(out)
+    up = _send(client, tokens, out.getvalue()).json()["data"]
+    await _process(factory, files, up["id"])
+
+    issues = _issues(client, tokens, up["id"])
+    seen = {(i["code"], i["sheetName"], i["rowNumber"]): i for i in issues}
+    assert not {k for k in seen if k[0].startswith("E-")}, [i["message"] for i in issues]
+    assert (("W-320", "Equity", 3)) in seen and seen[("W-320", "Equity", 3)]["level"] == "warning"
+    assert seen[("D-322", "Equity", 4)]["level"] == "decision"
+    assert ("W-323", "Equity", 6) in seen  # the survivor is unverified: the merge was followed
+    assert survivor["name"] in seen[("W-323", "Equity", 6)]["message"]
+    for row in (2, 5):  # exact matches raise nothing
+        assert not [k for k in seen if k[1] == "Equity" and k[2] == row], seen
+    assert ("D-324", "Equity", 6) not in seen  # the merge target's name is not "very different"
+    assert ("D-322", "Equity", 7) in seen  # a symbol alias does not match a free-text name
+    assert ("D-322", "Global & Offshore", 2) in seen  # no such instrument
+    assert ("W-312", "Global & Offshore", 2) in seen  # USD line on an INR account
+    got = client.get(f"{BASE}/uploads/{up['id']}", headers=tokens["analyst"]).json()["data"]
+    assert got["status"] == "review_required" and got["errorCount"] == 0
+
+
+def test_matching_lookups_are_chunked() -> None:
+    from app.services.instrument_matching import CHUNK, SYMBOL_CHUNK, _chunks
+
+    values = {f"S{i}" for i in range(SYMBOL_CHUNK * 2 + 1)}
+    assert [len(c) for c in _chunks(values, SYMBOL_CHUNK)] == [SYMBOL_CHUNK, SYMBOL_CHUNK, 1]
+    assert 3 * SYMBOL_CHUNK < 32_767 and CHUNK < 32_767
+    assert _chunks(set()) == []
