@@ -39,8 +39,8 @@ from app.template.changeset import (
     candidates_json,
 )
 from app.template.matcher import Outcome
-from app.template.reader import ReadResult
-from app.template.sheetdiff import stage_sheets
+from app.template.reader import Issue, ReadResult
+from app.template.sheetdiff import RULES, stage_sheets
 
 CHUNK = 5_000  # ids per query: far below the driver's limit on bound parameters
 SETTING_KEYS = {
@@ -233,7 +233,32 @@ async def build_for_upload(
         build_change_set, result, outcome.matches, accounts, priors, limits
     )
     change_set.others = await asyncio.to_thread(stage_sheets, result, held)
+    change_set.issues.extend(_unsaved_sheets(result))
     return change_set
+
+
+def _unsaved_sheets(result: ReadResult) -> list[Issue]:
+    """I-402: a sheet with rows that the commit does not save (the advisory sheets, until
+    their tables exist). The commit says so rather than let a person think they were kept."""
+    if result.spec is None:
+        return []
+    staged = {rule.sheet for rule in RULES}
+    out: list[Issue] = []
+    for sheet in result.spec.spec.sheets:
+        if not sheet.columns or sheet.apply == "holdings_snapshot" or sheet.name in staged:
+            continue
+        n = len(result.sheets.get(sheet.name, []))
+        if n:
+            out.append(
+                Issue(
+                    "I-402",
+                    "info",
+                    f"{sheet.name}: {n:,} row{'s' if n != 1 else ''} will not be saved. "
+                    "This sheet is not saved yet.",
+                    sheet=sheet.name,
+                )
+            )
+    return out
 
 
 async def current_sheets(
@@ -289,12 +314,14 @@ async def current_sheets(
     ]
     if days and ids:
         flows = await db.execute(
-            select(CashFlow).where(
+            select(CashFlow)
+            .where(
                 CashFlow.account_id.in_(list(ids.values())),
                 CashFlow.flow_date >= min(days),
                 CashFlow.flow_date <= max(days),
                 CashFlow.is_deleted.is_(False),
             )
+            .order_by(CashFlow.created_at, CashFlow.id)  # the order the commit pairs them in
         )
         held["Cash Flows"] = [
             {

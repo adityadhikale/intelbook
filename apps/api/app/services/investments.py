@@ -196,6 +196,7 @@ async def create_investment(
     subscribed_amount: Decimal | None,
     currency: str,
     status: str,
+    commit: bool = True,
 ) -> InvestmentRow:
     check_amounts(committed_amount, subscribed_amount)
     check_dates(start_date, end_date)
@@ -235,7 +236,8 @@ async def create_investment(
     await write_audit(
         db, _event(ctx, auth, "CREATE", inv, client_id, after=investment_summary(inv))
     )
-    await db.commit()
+    if commit:
+        await db.commit()
     return await get_investment(db, inv.id)
 
 
@@ -247,6 +249,7 @@ async def update_investment(
     changes: dict[str, Any],
     *,
     expected_version: int | None,
+    commit: bool = True,
 ) -> InvestmentRow:
     """`changes` holds only the fields sent; an optional field sent as null is cleared. The
     account and the product do not change: a new investment is a new row."""
@@ -303,7 +306,8 @@ async def update_investment(
             _event(ctx, auth, "UPDATE", inv, client_id, before=before,
                    after=investment_summary(inv)),
         )  # fmt: skip
-    await db.commit()
+    if commit:
+        await db.commit()
     return await get_investment(db, investment_id)
 
 
@@ -360,6 +364,7 @@ async def add_investment_fees(
     *,
     investment_id: uuid.UUID,
     approved: bool,
+    commit: bool = True,
     **terms: Any,
 ) -> Any:
     """New effective-dated fee terms for one of this account's investments."""
@@ -383,7 +388,7 @@ async def add_investment_fees(
         raise _err("Investment not found on this account.", "investment_id", "NOT_FOUND")
     return await fees.add_fee_schedule(
         db, ctx, auth, scope="client_investment", scope_id=inv.id, client_id=client_id,
-        approved=approved, **terms,
+        approved=approved, commit=commit, **terms,
     )  # fmt: skip
 
 

@@ -1,0 +1,331 @@
+# ruff: noqa: F811
+"""Committing the sheets that are not holdings (PLAN.md §9.6, §10.7). Synthetic data only."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import date
+from decimal import Decimal
+from io import BytesIO
+from typing import Any
+
+from fastapi.testclient import TestClient
+from openpyxl import Workbook, load_workbook
+from sqlalchemy import select, text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from tests.test_uploads import (  # noqa: F401  (fixtures and helpers)
+    BASE,
+    Tokens,
+    _clear_warnings,
+    _download,
+    _instrument,
+    _issues,
+    _new_client,
+    _process,
+    _send,
+    _valid_isin,
+    client,
+    factory,
+    files,
+    fresh_schema,
+    pytestmark,
+    tokens,
+    users,
+)
+
+PAN = "ABCPE1234F"  # a made-up PAN; the 4th letter P is an individual
+
+
+def _fill(wb: Workbook, sheet: str, row: int, values: dict[str, Any]) -> None:
+    ws = wb[sheet]
+    headers = {str(c.value): c.column for c in ws[1] if c.value}
+    for header, value in values.items():
+        cell = ws.cell(row, headers[header])
+        cell.value = value
+        if "%" in header:
+            cell.number_format = "0.00"  # percentage points, as typed
+
+
+def _bytes(wb: Workbook) -> bytes:
+    out = BytesIO()
+    wb.save(out)
+    return out.getvalue()
+
+
+async def _commit(
+    client: TestClient, tokens: Tokens, factory: Any, files: Any, data: bytes, who: str = "analyst"
+) -> tuple[str, Any]:
+    uid = _send(client, tokens, data, who=who).json()["data"]["id"]
+    await _process(factory, files, uid)
+    await _clear_warnings(client, tokens, uid)
+    return uid, client.post(f"{BASE}/uploads/{uid}/commit", headers=tokens[who])
+
+
+async def test_a_new_client_file_applies_every_sheet_with_its_holdings(
+    client: TestClient, tokens: Tokens, factory: async_sessionmaker[AsyncSession], files: Any
+) -> None:
+    from app.models.account import Account
+    from app.models.client import Client
+    from app.models.holder import Holder
+    from app.models.holdings import CashFlow, HoldingLine, PmsStatementSummary, Snapshot
+    from app.models.product import ClientInvestment, FeeSchedule
+
+    tag = uuid.uuid4().hex[:6]
+    product = client.post(
+        f"{BASE}/products",
+        json={"name": f"Apply Fund {tag}", "businessLine": "pms", "productType": "pms"},
+        headers=tokens["admin"],
+    ).json()["data"]
+    isin = _valid_isin(uuid.uuid4().hex[:8])
+    stock = _instrument(client, tokens, name=f"Apply Stock {tag} Ltd", isin=isin)
+    cid, _ = _new_client(client, tokens)
+
+    wb = load_workbook(BytesIO(_download(client, tokens, cid)))
+    _fill(wb, "Holders", 2, {
+        "Holder Code": "H-N1", "Holder Name": "New Holder", "Holder Type": "individual",
+        "PAN": PAN,
+    })  # fmt: skip
+    _fill(wb, "Accounts", 2, {
+        "Account Code": "ACC-N1", "Holder Code": "H-N1", "Account Type": "demat",
+        "Provider": "Test Broker", "Currency": "INR", "Advised (Y/N)": "Y", "Status": "active",
+    })  # fmt: skip
+    _fill(wb, "Accounts", 3, {
+        "Account Code": "ACC-N2", "Holder Code": "H-N1", "Account Type": "pms",
+        "Provider": "Test PMS", "Currency": "INR", "Advised (Y/N)": "N", "Status": "active",
+        "Product": product["name"],
+    })  # fmt: skip
+    _fill(wb, "Products & Fees", 2, {
+        "Account Code": "ACC-N2", "Product": product["name"], "Start Date": date(2026, 4, 1),
+        "Committed Amount (₹)": 1_000_000, "Management Fee %": 1.5,
+        "Effective From": date(2026, 4, 1),
+    })  # fmt: skip
+    _fill(wb, "PMS Summary", 2, {
+        "Account Code": "ACC-N2", "As-of Date": date(2026, 12, 1), "Product": product["name"],
+        "Total Portfolio Value (₹)": 2_500_000, "Reported Return %": 12.5,
+    })  # fmt: skip
+    _fill(wb, "Cash Flows", 2, {
+        "Account Code": "ACC-N2", "Date": date(2026, 5, 1), "Type": "deposit", "Amount": 500_000,
+        "Currency": "INR",
+    })  # fmt: skip
+    ws = wb["Equity"]
+    ws["A2"], ws["B2"], ws["C2"], ws["D2"] = "ACC-N1", date(2026, 12, 1), stock["name"], isin
+    ws["F2"], ws["G2"], ws["I2"], ws["K2"] = "Y", 10, 1000, 1200
+
+    uid = _send(client, tokens, _bytes(wb)).json()["data"]["id"]
+    await _process(factory, files, uid)
+    review = client.get(f"{BASE}/uploads/{uid}/review", headers=tokens["analyst"]).json()["data"]
+    codes = {b["code"] for b in review["blockers"]}
+    assert "other_sheets" not in codes and "new_account" not in codes, codes
+    await _clear_warnings(client, tokens, uid)
+    r = client.post(f"{BASE}/uploads/{uid}/commit", headers=tokens["analyst"])
+    assert r.status_code == 200, r.text
+
+    async with factory() as db:
+        holder = (await db.execute(select(Holder).where(Holder.holder_code == "H-N1"))).scalar_one()
+        assert holder.client_id == uuid.UUID(cid) and holder.pan_last_four == "234F"
+        accounts = {
+            a.account_code: a
+            for a in (
+                await db.execute(select(Account).where(Account.client_id == uuid.UUID(cid)))
+            ).scalars()
+        }
+        assert set(accounts) == {"ACC-N1", "ACC-N2"}
+        assert accounts["ACC-N2"].product_id == uuid.UUID(product["id"])
+        assert accounts["ACC-N1"].is_advised is True and accounts["ACC-N2"].is_advised is False
+
+        snap = (
+            await db.execute(select(Snapshot).where(Snapshot.account_id == accounts["ACC-N1"].id))
+        ).scalar_one()
+        assert (snap.version_num, snap.status, snap.line_count) == (1, "current", 1)
+        line = (
+            await db.execute(select(HoldingLine).where(HoldingLine.snapshot_id == snap.id))
+        ).scalar_one()
+        assert line.instrument_id == uuid.UUID(stock["id"])
+
+        inv = (
+            await db.execute(
+                select(ClientInvestment).where(ClientInvestment.account_id == accounts["ACC-N2"].id)
+            )
+        ).scalar_one()
+        assert inv.committed_amount == Decimal(1_000_000) and inv.status == "active"
+        fee = (
+            await db.execute(select(FeeSchedule).where(FeeSchedule.scope_id == inv.id))
+        ).scalar_one()
+        assert fee.management_fee_pct == Decimal("1.5") and fee.fee_party == "product_manager"
+        assert fee.approved_by is None  # an Analyst's terms wait for an Admin
+
+        pms = (
+            await db.execute(
+                select(PmsStatementSummary).where(
+                    PmsStatementSummary.account_id == accounts["ACC-N2"].id
+                )
+            )
+        ).scalar_one()
+        assert pms.total_value == Decimal(2_500_000)
+        assert pms.return_reported == Decimal("12.5")  # percentage points, as typed
+        assert pms.upload_id == uuid.UUID(uid)
+        flow = (
+            await db.execute(select(CashFlow).where(CashFlow.account_id == accounts["ACC-N2"].id))
+        ).scalar_one()
+        assert (flow.flow_type, flow.amount, flow.amount_inr) == (
+            "deposit", Decimal(500_000), Decimal(500_000),
+        )  # fmt: skip
+        assert flow.is_external is True and flow.source == "template"
+
+        trail = (
+            await db.execute(
+                text("SELECT after_state::text FROM ib_audit_log WHERE client_id = :c"),
+                {"c": uuid.UUID(cid)},
+            )
+        ).scalars()
+        joined = " ".join(t or "" for t in trail)
+        assert PAN not in joined and "ACC-N2" in joined  # entities audited, PAN never in clear
+        version = (
+            await db.execute(select(Client.data_version).where(Client.id == uuid.UUID(cid)))
+        ).scalar_one()
+        assert version >= 1
+
+    # The same file again changes nothing and is not blocked by the other sheets.
+    _uid2, again = await _commit(client, tokens, factory, files, _bytes(wb))
+    assert again.status_code == 409  # a stale file: nothing is applied twice
+    async with factory() as db:
+        count = (
+            await db.execute(
+                text("SELECT count(*) FROM ib_cash_flows WHERE account_id = :a"),
+                {"a": accounts["ACC-N2"].id},
+            )
+        ).scalar_one()
+        assert count == 1
+
+    # An update: the reported return is corrected (still stored as points).
+    wb2 = load_workbook(BytesIO(_download(client, tokens, cid)))
+    _fill(wb2, "PMS Summary", 2, {
+        "Account Code": "ACC-N2", "As-of Date": date(2026, 12, 1), "Product": product["name"],
+        "Total Portfolio Value (₹)": 2_500_000, "Reported Return %": 13.25,
+    })  # fmt: skip
+    _uid3, r = await _commit(client, tokens, factory, files, _bytes(wb2))
+    errs = [i["message"] for i in _issues(client, tokens, _uid3) if i["level"] == "error"]
+    assert r.status_code == 200, (r.text, errs)
+    async with factory() as db:
+        value = (
+            await db.execute(
+                select(PmsStatementSummary.return_reported).where(
+                    PmsStatementSummary.account_id == accounts["ACC-N2"].id
+                )
+            )
+        ).scalar_one()
+        assert value == Decimal("13.25")
+
+
+async def test_ticked_missing_items_are_closed_not_deleted_and_a_failure_rolls_back(
+    client: TestClient, tokens: Tokens, factory: async_sessionmaker[AsyncSession], files: Any
+) -> None:
+    from app.models.account import Account
+    from app.models.holder import Holder
+
+    cid, _ = _new_client(client, tokens)
+    ids: dict[str, str] = {}
+    for code in ("H-A", "H-B", "H-C"):
+        body = {"holderCode": code, "name": f"Holder {code}", "holderType": "individual"}
+        made = client.post(f"{BASE}/clients/{cid}/holders", json=body, headers=tokens["analyst"])
+        ids[code] = made.json()["data"]["id"]
+    for code, holder in (("ACC-A", "H-A"), ("ACC-B", "H-B")):
+        body = {
+            "accountCode": code, "holderId": ids[holder], "accountType": "demat",
+            "provider": "Test Broker", "isAdvised": True,
+        }  # fmt: skip
+        client.post(f"{BASE}/clients/{cid}/accounts", json=body, headers=tokens["analyst"])
+
+    def blank(wb: Workbook, sheet: str, code: str) -> None:
+        ws = wb[sheet]
+        row = next(r for r in range(2, 12) if ws.cell(r, 1).value == code)
+        for c in range(1, ws.max_column + 1):
+            ws.cell(row, c).value = None
+
+    async def upload(wb: Workbook) -> str:
+        uid = _send(client, tokens, _bytes(wb)).json()["data"]["id"]
+        await _process(factory, files, uid)
+        return str(uid)
+
+    def tick(uid: str, sheet: str, key: str, who: str = "analyst") -> None:
+        rows = client.get(
+            f"{BASE}/uploads/{uid}/changes", params={"sheet": sheet}, headers=tokens["analyst"]
+        ).json()["data"]
+        missing = next(c for c in rows if c["changeType"] == "missing" and c["naturalKey"] == key)
+        done = client.post(
+            f"{BASE}/uploads/{uid}/missing/{missing['id']}",
+            json={"apply": True},
+            headers=tokens[who],
+        )
+        assert done.status_code == 200
+
+    # A failure after other changes: H-B still has ACC-B, so it cannot be removed; the new
+    # holder H-NEW, added by the same file, must not be kept.
+    wb = load_workbook(BytesIO(_download(client, tokens, cid)))
+    blank(wb, "Holders", "H-B")
+    _fill(wb, "Holders", 5, {"Holder Code": "H-NEW", "Holder Name": "N", "Holder Type": "huf"})
+    uid = await upload(wb)
+    tick(uid, "Holders", "h-b", "admin")
+    await _clear_warnings(client, tokens, uid)
+    r = client.post(f"{BASE}/uploads/{uid}/commit", headers=tokens["analyst"])
+    assert r.status_code == 409 and "still have accounts" in r.json()["message"]
+    assert "holder_accounts" in {e["code"] for e in r.json()["errors"]}
+    async with factory() as db:
+        codes = set((await db.execute(select(Holder.holder_code))).scalars())
+        assert "H-NEW" not in codes
+        row = (await db.execute(select(Holder).where(Holder.holder_code == "H-B"))).scalar_one()
+        assert row.is_deleted is False
+    client.post(f"{BASE}/uploads/{uid}/discard", json={}, headers=tokens["analyst"])
+
+    # Ticked: ACC-B is closed (not deleted); H-C, with no account, is soft-deleted.
+    wb = load_workbook(BytesIO(_download(client, tokens, cid)))
+    blank(wb, "Accounts", "ACC-B")
+    blank(wb, "Holders", "H-C")
+    uid = await upload(wb)
+    tick(uid, "Accounts", "acc-b")
+    tick(uid, "Holders", "h-c", "admin")
+    await _clear_warnings(client, tokens, uid)
+    r = client.post(f"{BASE}/uploads/{uid}/commit", headers=tokens["analyst"])
+    assert r.status_code == 200, r.text
+    async with factory() as db:
+        acc_b = (
+            await db.execute(select(Account).where(Account.account_code == "ACC-B"))
+        ).scalar_one()
+        assert acc_b.status == "closed" and acc_b.closed_on is not None and not acc_b.is_deleted
+        acc_a = (
+            await db.execute(select(Account).where(Account.account_code == "ACC-A"))
+        ).scalar_one()
+        assert acc_a.status == "active"  # listed in the file: untouched
+        h_c = (await db.execute(select(Holder).where(Holder.holder_code == "H-C"))).scalar_one()
+        assert h_c.is_deleted is True and "Not in upload" in (h_c.deleted_reason or "")
+        h_b = (await db.execute(select(Holder).where(Holder.holder_code == "H-B"))).scalar_one()
+        assert h_b.is_deleted is False  # never ticked
+
+    # Not ticked, a missing row changes nothing.
+    wb = load_workbook(BytesIO(_download(client, tokens, cid)))
+    blank(wb, "Holders", "H-A")
+    uid, r = await _commit(client, tokens, factory, files, _bytes(wb))
+    assert r.status_code == 200, r.text
+    async with factory() as db:
+        h_a = (await db.execute(select(Holder).where(Holder.holder_code == "H-A"))).scalar_one()
+        assert h_a.is_deleted is False
+
+
+async def test_holdings_for_an_unknown_account_still_block_the_commit(
+    client: TestClient, tokens: Tokens, factory: async_sessionmaker[AsyncSession], files: Any
+) -> None:
+    cid, _ = _new_client(client, tokens)
+    wb = load_workbook(BytesIO(_download(client, tokens, cid)))
+    isin = _valid_isin(uuid.uuid4().hex[:8])
+    stock = _instrument(client, tokens, name=f"Ghost Stock {uuid.uuid4().hex[:6]} Ltd", isin=isin)
+    ws = wb["Equity"]
+    ws["A2"], ws["B2"], ws["C2"], ws["D2"] = "ACC-GHOST", date(2026, 12, 1), stock["name"], isin
+    ws["F2"], ws["G2"], ws["I2"], ws["K2"] = "Y", 1, 10, 12
+    uid = _send(client, tokens, _bytes(wb)).json()["data"]["id"]
+    await _process(factory, files, uid)
+    review = client.get(f"{BASE}/uploads/{uid}/review", headers=tokens["analyst"]).json()["data"]
+    codes = {b["code"] for b in review["blockers"]}
+    # An error (E-207: the account is nowhere) or the new-account blocker: never committable.
+    assert client.post(f"{BASE}/uploads/{uid}/commit", headers=tokens["analyst"]).status_code == 409
+    assert "errors" in codes

@@ -2,7 +2,7 @@
 
 Generated from `packages/template-spec/spec/IB-T1.0.json` by `python -m app.cli template-docs`. Do not edit by hand.
 
-Spec checksum (SHA-256 of the canonical JSON): `83c51ac1933421b9f62d963f97a9d96599b08f605fb4c48f41c9919fb122eb43`
+Spec checksum (SHA-256 of the canonical JSON): `8c6d71631e702ee07b187aa3e636f07d492a9dd2569524f0c21f32d969cd78f7`
 
 Maximum data rows per sheet: 20,000.
 
@@ -56,7 +56,7 @@ Percent columns are not formatted as percentages (Excel would turn a typed 0.5 i
 | Holder Name | `name` | R | text |  |  | ib_holders.name |
 | Holder Type | `holder_type` | R | code | Individual, HUF, Company, Trust, LLP, Partnership |  | ib_holders.holder_type |
 | Relation | `relation` |  | text |  | e.g. Self, Spouse, Son, HUF | ib_holders.relation |
-| PAN | `pan` |  | text |  | AAAAA9999A; 4th character must match Holder Type (P individual, H HUF, C company, T trust, F LLP/partnership). Pre-filled files show XXXXXX1234: leave it unchanged to keep the stored PAN Pattern `^([A-Z]{5}[0-9]{4}[A-Z]\|X{6}[0-9]{4})$`. | ib_holders.pan_encrypted, ib_holders.pan_last_four |
+| PAN | `pan` |  | text |  | AAAAA9999A; 4th character must match Holder Type (P individual, H HUF, C company, T trust, F LLP/partnership). Pre-filled files show XXXXXX1234: leave it unchanged to keep the stored PAN Pattern `^([A-Z]{5}[0-9]{4}[A-Z]\|X{6}([0-9]{4}\|[0-9]{3}[A-Z]))$`. | ib_holders.pan_encrypted, ib_holders.pan_last_four |
 | Date of Birth | `date_of_birth` |  | date |  |  | ib_holders.date_of_birth |
 | Tax Status | `tax_status` |  | code | Resident, NRI, HUF, Company, Trust, Other |  | ib_holders.tax_status |
 | Notes | `notes` |  | text |  |  | ib_holders.notes |

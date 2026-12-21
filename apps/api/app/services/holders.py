@@ -278,6 +278,7 @@ async def create_holder(
     tax_status: str | None,
     kyc_status: str | None,
     notes: str | None,
+    commit: bool = True,
 ) -> Saved:
     code = normalise_code(holder_code)
     if not name:
@@ -324,7 +325,8 @@ async def create_holder(
         raise
     await db.refresh(holder)
     await write_audit(db, _event(ctx, auth, "CREATE", holder, after=holder_summary(holder)))
-    await db.commit()
+    if commit:
+        await db.commit()
     return Saved(await get_holder(db, holder.id), warnings)
 
 
@@ -369,6 +371,7 @@ async def update_holder(
     changes: dict[str, Any],
     *,
     expected_version: int | None,
+    commit: bool = True,
 ) -> Saved:
     """`changes` holds only the fields sent; a nullable field sent as null is cleared, and
     `pan` sent as null removes the PAN."""
@@ -427,7 +430,8 @@ async def update_holder(
             current = new_pan or _try_open(pans, holder)
             if current:
                 warnings += _type_warning(current, holder.holder_type)
-    await db.commit()
+    if commit:
+        await db.commit()
     return Saved(await get_holder(db, holder_id), warnings)
 
 
@@ -439,6 +443,7 @@ async def delete_holder(
     *,
     reason: str,
     expected_version: int | None,
+    commit: bool = True,
 ) -> None:
     """Soft delete with a reason (Admin). The row, its encrypted PAN and its Holder Code stay,
     so the Admin restore screen (§22.5) can bring it back."""
@@ -472,7 +477,8 @@ async def delete_holder(
         _event(ctx, auth, "DELETE", holder, before=before, after=holder_summary(holder),
                reason=reason),
     )  # fmt: skip
-    await db.commit()
+    if commit:
+        await db.commit()
 
 
 async def reveal_pan(

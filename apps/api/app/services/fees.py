@@ -92,6 +92,7 @@ async def add_fee_schedule(
     effective_from: date,
     approved: bool,
     notes: str | None,
+    commit: bool = True,
 ) -> FeeSchedule:
     """Close the open terms of this party and scope, and add the new row (commits)."""
     values = {
@@ -172,7 +173,8 @@ async def add_fee_schedule(
             request_id=ctx.request_id,
         ),
     )
-    await db.commit()
+    if commit:
+        await db.commit()
     return row
 
 

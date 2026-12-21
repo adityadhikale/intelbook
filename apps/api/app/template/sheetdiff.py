@@ -16,6 +16,9 @@ from app.template.reader import ReadResult, Row
 
 PAN_MASK = "XXXXXX"
 LABEL = "_record"  # how a person names the record; staged with the values, not a column
+# Columns the commit does not store as a change of their own, so they never show as updated:
+# the default benchmark (no field yet) and a note on an investment (it rides on a fee row).
+NOT_COMPARED = {("Client", "default_benchmark"), ("Products & Fees", "notes")}
 # Digits the database keeps; a file value with more is compared at the stored scale.
 SCALE = {"fx_rate": 6, "return_reported": 6}
 DEFAULT_SCALE = 4
@@ -132,7 +135,10 @@ def _stage_row(rule: SheetRule, row: Row, now: Mapping[str, Any] | None, key: st
     changed = [
         k
         for k, v in new.items()
-        if k not in rule.key and v is not None and not _same(k, v, old.get(k))
+        if k not in rule.key
+        and v is not None
+        and (rule.sheet, k) not in NOT_COMPARED
+        and not _same(k, v, old.get(k))
     ]
     if not changed:  # as IntelBook has it: nothing to show
         return StagedRow(rule.sheet, row.number, rule.entity, key, "unchanged", None, label)

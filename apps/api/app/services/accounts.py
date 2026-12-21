@@ -262,6 +262,7 @@ async def create_account(
     opened_on: date | None,
     closed_on: date | None,
     notes: str | None,
+    commit: bool = True,
 ) -> AccountRow:
     code = normalise_code(account_code)
     if not provider:
@@ -310,7 +311,8 @@ async def create_account(
         raise
     await db.refresh(account)
     await write_audit(db, _event(ctx, auth, "CREATE", account, after=account_summary(account)))
-    await db.commit()
+    if commit:
+        await db.commit()
     return await get_account(db, account.id)
 
 
@@ -354,6 +356,7 @@ async def update_account(
     changes: dict[str, Any],
     *,
     expected_version: int | None,
+    commit: bool = True,
 ) -> AccountRow:
     """`changes` holds only the fields sent; a nullable field sent as null is cleared."""
     unknown = set(changes) - set(EDITABLE)
@@ -408,7 +411,8 @@ async def update_account(
             if key in changed and old != changed[key]:
                 after[f"{key}_changed"] = True
         await write_audit(db, _event(ctx, auth, "UPDATE", account, before=before, after=after))
-    await db.commit()
+    if commit:
+        await db.commit()
     return await get_account(db, account_id)
 
 

@@ -18,6 +18,7 @@ from app.api.deps import (
     DbSession,
     Role,
     get_file_store,
+    get_pan_guard,
     request_info,
     require_role,
 )
@@ -37,6 +38,7 @@ from app.api.schemas import (
 )
 from app.core.envelope import ok
 from app.core.errors import AppError
+from app.core.security.pan import PanGuard
 from app.services import upload_actions as actions
 from app.services import upload_commit as commits
 from app.services import uploads as service
@@ -49,6 +51,7 @@ Writer = Annotated[AuthContext, require_role(Role.ANALYST)]
 Admin = Annotated[AuthContext, require_role(Role.ADMIN)]
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 Store = Annotated[FileStore, Depends(get_file_store)]
+Pans = Annotated[PanGuard, Depends(get_pan_guard)]
 
 
 async def _body(request: Request) -> bytes:
@@ -202,7 +205,7 @@ async def tick_missing(
     db: DbSession,
 ) -> Any:
     """Tick or untick "make inactive / archive" for an item that is missing from the file."""
-    change = await actions.tick_missing(db, upload_id, change_id, body.apply)
+    change = await actions.tick_missing(db, upload_id, change_id, body.apply, auth.role)
     rows, _ = await service.list_changes(
         db, upload_id, sheet=None, change_type=None, page=1, page_size=1, change_id=change.id
     )
@@ -250,7 +253,7 @@ async def error_file(
 
 @router.post("/{upload_id}/commit", response_model=Envelope[UploadOut], **OUT)
 async def commit_upload(
-    upload_id: uuid.UUID, request: Request, auth: Writer, db: DbSession, store: Store
+    upload_id: uuid.UUID, request: Request, auth: Writer, db: DbSession, store: Store, pans: Pans
 ) -> Any:
     """Apply the upload: one transaction, 409 when anything is not met or the data changed."""
     directory = request.app.state.settings.template_spec_dir
@@ -261,6 +264,7 @@ async def commit_upload(
         request_info(request),
         auth,
         upload_id,
+        pans,
     )
     return ok(service.upload_view(await service.get_upload(db, upload_id)), "Upload committed.")
 

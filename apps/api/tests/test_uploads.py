@@ -1004,7 +1004,8 @@ async def test_the_other_sheets_are_staged_and_missing_items_can_be_marked(
     assert missing["applyMissing"] is False and missing["rowNumber"] is None
     url = f"{BASE}/uploads/{uid}/missing/{missing['id']}"
     assert client.post(url, json={"apply": True}, headers=tokens["viewer"]).status_code == 403
-    r = client.post(url, json={"apply": True}, headers=tokens["analyst"])
+    assert client.post(url, json={"apply": True}, headers=tokens["analyst"]).status_code == 403
+    r = client.post(url, json={"apply": True}, headers=tokens["admin"])  # removing a holder
     assert r.status_code == 200 and r.json()["data"]["applyMissing"] is True
     held = next(c for c in changes("Holders") if c["changeType"] == "added")
     bad = client.post(

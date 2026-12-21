@@ -4,8 +4,9 @@ The commit is one transaction. It locks the client, checks that nothing changed 
 review and that every condition of the review screen is met, then writes: new instruments
 (unverified), aliases for the decisions made, and one new snapshot version per account and
 date. It does not delete anything: a snapshot it replaces is marked superseded. The other
-sheets (Client, Holders, Accounts, Products & Fees, PMS Summary, Cash Flows) and the advisory
-sheets are not applied yet: while an upload has changes there, it cannot be committed.
+sheets (Client, Holders, Accounts, Products & Fees, PMS Summary, Cash Flows) and the missing
+items that were ticked are applied by `upload_apply`, in the same transaction. The advisory
+sheets are not saved yet (week 6, slice 2); the review screen says so.
 """
 
 from __future__ import annotations
@@ -23,8 +24,10 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
+from app.core.security.pan import PanGuard
 from app.models.account import Account
 from app.models.client import Client
+from app.models.holder import Holder
 from app.models.holdings import HoldingLine, Snapshot
 from app.models.instrument import Instrument, InstrumentAlias
 from app.models.upload import Upload, UploadBatch, UploadChange, UploadIssue
@@ -32,6 +35,7 @@ from app.services.audit import AuditEvent, write_audit
 from app.services.auth import AuthContext, RequestInfo
 from app.services.instrument_matching import ended_in
 from app.services.instruments import normalise_name
+from app.services.upload_apply import Applier, apply_records, apply_structure
 from app.services.uploads import get_upload
 from app.storage.file_store import FileStore, FileStoreError
 from app.template.holdingline import CommitError, line_fields, new_instrument_fields
@@ -55,6 +59,66 @@ class Blocker:
 
 async def _count(db: AsyncSession, *where: Any) -> int:
     return int((await db.execute(select(func.count()).where(*where))).scalar_one())
+
+
+async def _ticked_holders_with_accounts(db: AsyncSession, upload: Upload) -> list[str]:
+    """Holders ticked as missing that still have an account (a closed one counts)."""
+    ticked = (
+        await db.execute(
+            select(UploadChange.old_values["holder_code"].astext).where(
+                UploadChange.upload_id == upload.id,
+                UploadChange.run_no == upload.run_no,
+                UploadChange.entity_type == "holder",
+                UploadChange.change_type == "missing",
+                UploadChange.apply_missing.is_(True),
+            )
+        )
+    ).scalars()
+    codes = {c.upper() for c in ticked if c}
+    if not codes or upload.client_id is None:
+        return []
+    found = (
+        await db.execute(
+            select(Holder.holder_code)
+            .join(Account, Account.holder_id == Holder.id)
+            .where(
+                Holder.client_id == upload.client_id,
+                Holder.is_deleted.is_(False),
+                Account.is_deleted.is_(False),
+                func.upper(Holder.holder_code).in_(codes),
+            )
+            .distinct()
+        )
+    ).scalars()
+    return sorted(found)
+
+
+async def _unknown_accounts(db: AsyncSession, upload: Upload) -> list[str]:
+    """Account codes that holdings name but nothing creates: not in IntelBook, and not added
+    by the Accounts sheet of this upload."""
+    named = (
+        await db.execute(
+            select(UploadBatch.account_code).where(
+                UploadBatch.upload_id == upload.id,
+                UploadBatch.run_no == upload.run_no,
+                UploadBatch.account_id.is_(None),
+            )
+        )
+    ).scalars()
+    added = {
+        (key or "").upper()
+        for key in (
+            await db.execute(
+                select(UploadChange.natural_key).where(
+                    UploadChange.upload_id == upload.id,
+                    UploadChange.run_no == upload.run_no,
+                    UploadChange.entity_type == "account",
+                    UploadChange.change_type == "added",
+                )
+            )
+        ).scalars()
+    }
+    return sorted({(c or "?") for c in named if (c or "").upper() not in added})
 
 
 async def blockers(db: AsyncSession, upload: Upload) -> list[Blocker]:
@@ -94,37 +158,26 @@ async def blockers(db: AsyncSession, upload: Upload) -> list[Blocker]:
     stale = await _count(db, *run, UploadIssue.code == STALE)
     if stale and upload.stale_override_by is None:
         out.append(Blocker("stale", "This file is out of date: re-download it, or ask an Admin."))
-    sheets = (
-        await db.execute(
-            select(UploadChange.sheet_name)
-            .where(
-                UploadChange.upload_id == upload.id,
-                UploadChange.run_no == upload.run_no,
-                UploadChange.entity_type != "holding_line",
-                (UploadChange.change_type.in_(("added", "updated")))
-                | ((UploadChange.change_type == "missing") & UploadChange.apply_missing.is_(True)),
-            )
-            .distinct()
-        )
-    ).scalars()
-    names = sorted(sheets)
-    if names:
+    with_accounts = await _ticked_holders_with_accounts(db, upload)
+    if with_accounts:
         out.append(
             Blocker(
-                "other_sheets",
-                "Changes to " + ", ".join(names) + " cannot be committed yet.",
-                len(names),
+                "holder_accounts",
+                "Holder(s) still have accounts, so they cannot be removed: "
+                + ", ".join(with_accounts)
+                + ". Untick them.",
+                len(with_accounts),
             )
         )
-    new_accounts = await _count(
-        db,
-        UploadBatch.upload_id == upload.id,
-        UploadBatch.run_no == upload.run_no,
-        UploadBatch.account_id.is_(None),
-    )
+    new_accounts = await _unknown_accounts(db, upload)
     if new_accounts:
         out.append(
-            Blocker("new_account", "Holdings for an account that is not in IntelBook yet.", 1)
+            Blocker(
+                "new_account",
+                "Holdings for account(s) that are not in IntelBook and not on the Accounts "
+                "sheet: " + ", ".join(new_accounts) + ".",
+                len(new_accounts),
+            )
         )
     version = (
         await db.execute(select(Client.data_version).where(Client.id == upload.client_id))
@@ -191,6 +244,7 @@ async def commit(
     ctx: RequestInfo,
     auth: AuthContext,
     upload_id: uuid.UUID,
+    pans: PanGuard,
 ) -> Upload:
     upload, client = await _lock(db, upload_id)
     found = await blockers(db, upload)
@@ -204,19 +258,17 @@ async def commit(
     rows: dict[tuple[str, int], Row] = {
         (sheet, r.number): r for sheet, found_rows in result.sheets.items() for r in found_rows
     }
-    changes = list(
+    staged = list(
         (
             await db.execute(
                 select(UploadChange)
-                .where(
-                    UploadChange.upload_id == upload.id,
-                    UploadChange.run_no == upload.run_no,
-                    UploadChange.entity_type == "holding_line",
-                )
+                .where(UploadChange.upload_id == upload.id, UploadChange.run_no == upload.run_no)
                 .order_by(UploadChange.sheet_name, UploadChange.row_number)
             )
         ).scalars()
     )
+    changes = [c for c in staged if c.entity_type == "holding_line"]
+    others = [c for c in staged if c.entity_type != "holding_line"]
     batches = list(
         (
             await db.execute(
@@ -228,7 +280,8 @@ async def commit(
     )
     now = datetime.now(UTC)
     try:
-        written = await _apply(db, ctx, auth, upload, client, rows, changes, batches, now)
+        applier = Applier(db, ctx, auth, pans, upload, client, rows, others, now)
+        written = await _apply(db, ctx, auth, upload, client, rows, changes, batches, now, applier)
     except CommitError as exc:
         raise AppError(409, str(exc)) from None
     client.data_version += 1
@@ -252,7 +305,9 @@ async def _apply(
     changes: list[UploadChange],
     batches: list[UploadBatch],
     now: datetime,
+    applier: Applier,
 ) -> dict[str, Any]:
+    new_accounts = await apply_structure(applier)
     wanted = {c.matched_instrument_id for c in changes if c.matched_instrument_id}
     survivors: dict[uuid.UUID, Instrument] = {}
     if wanted:
@@ -318,9 +373,12 @@ async def _apply(
     lines_written = 0
     for batch in batches:
         mine = by_batch.get(batch.id, [])
-        if batch.account_id is None:
-            raise CommitError(f"Account {batch.account_code} is not in IntelBook.")
-        account = await db.get(Account, batch.account_id)
+        if batch.account_id is None:  # an account this upload adds
+            account = new_accounts.get((batch.account_code or "").upper())
+            if account is None:
+                raise CommitError(f"Account {batch.account_code} is not in IntelBook.")
+        else:
+            account = await db.get(Account, batch.account_id)
         if account is None or account.is_deleted or account.client_id != upload.client_id:
             raise CommitError(f"Account {batch.account_code} is not available.")
         wrote = await _snapshot(
@@ -328,9 +386,11 @@ async def _apply(
         )
         snapshots += 1 if wrote else 0
         lines_written += wrote
+    records = await apply_records(applier)
     return {
         "snapshots": snapshots,
         "lines": lines_written,
+        **records,
         "instruments_created": len(created),
         "aliases_added": saved_aliases,
         "run": upload.run_no,

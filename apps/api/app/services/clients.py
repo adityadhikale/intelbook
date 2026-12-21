@@ -478,6 +478,7 @@ async def update_client(
     changes: dict[str, Any],
     *,
     expected_version: int | None,
+    commit: bool = True,
 ) -> ClientRow:
     """`changes` holds only the fields sent; a nullable field sent as null is cleared.
     `business_lines`, when sent, is the client's whole set of lines."""
@@ -531,7 +532,8 @@ async def update_client(
             _event(ctx, auth, "UPDATE", client, before=before,
                    after=client_summary(client, after_lines)),
         )  # fmt: skip
-    await db.commit()
+    if commit:
+        await db.commit()
     return await get_client(db, client_id)
 
 
