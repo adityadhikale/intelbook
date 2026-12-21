@@ -57,6 +57,7 @@ import type {
   EnvelopeListOwnSessionOut,
   EnvelopeListPersonOut,
   EnvelopeListProductOut,
+  EnvelopeListSnapshotOut,
   EnvelopeListUploadChangeOut,
   EnvelopeListUploadIssueOut,
   EnvelopeListUploadOut,
@@ -67,6 +68,9 @@ import type {
   EnvelopeRevokedOut,
   EnvelopeSessionOut,
   EnvelopeSignInOut,
+  EnvelopeSnapshotDetailOut,
+  EnvelopeSnapshotDiffOut,
+  EnvelopeSnapshotOut,
   EnvelopeStatus,
   EnvelopeUnionSignInOutNoneType,
   EnvelopeUploadAcknowledgedOut,
@@ -91,6 +95,8 @@ import type {
   ProductCreateBody,
   ProductDeleteBody,
   ProductUpdateBody,
+  RestoreBody,
+  SnapshotsSnapshotDiffParams,
   TemplatesDownloadForClientParams,
   TokenPasswordBody,
   UpdateBody,
@@ -673,6 +679,99 @@ export const useProductsCreateInvestment = <TError = ErrorType<HTTPValidationErr
       > => {
       return useMutation(getProductsCreateInvestmentMutationOptions(options), queryClient);
     }
+
+/**
+ * @summary Snapshot Timeline
+ */
+export const snapshotsSnapshotTimeline = (
+    accountId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListSnapshotOut>(
+      {url: `/api/v1/intelbook/accounts/${accountId}/snapshots`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getSnapshotsSnapshotTimelineQueryKey = (accountId: string,) => {
+    return [
+    `/api/v1/intelbook/accounts/${accountId}/snapshots`
+    ] as const;
+    }
+
+
+export const getSnapshotsSnapshotTimelineQueryOptions = <TData = Awaited<ReturnType<typeof snapshotsSnapshotTimeline>>, TError = ErrorType<HTTPValidationError>>(accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof snapshotsSnapshotTimeline>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSnapshotsSnapshotTimelineQueryKey(accountId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof snapshotsSnapshotTimeline>>> = ({ signal }) => snapshotsSnapshotTimeline(accountId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: accountId !== null && accountId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof snapshotsSnapshotTimeline>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type SnapshotsSnapshotTimelineQueryResult = NonNullable<Awaited<ReturnType<typeof snapshotsSnapshotTimeline>>>
+export type SnapshotsSnapshotTimelineQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary Snapshot Timeline */
+export function useSnapshotsSnapshotTimeline<TData = Awaited<ReturnType<typeof snapshotsSnapshotTimeline>>, TError = ErrorType<HTTPValidationError>>(
+ accountId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof snapshotsSnapshotTimeline>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof snapshotsSnapshotTimeline>>,
+          TError,
+          Awaited<ReturnType<typeof snapshotsSnapshotTimeline>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Snapshot Timeline */
+export function useSnapshotsSnapshotTimeline<TData = Awaited<ReturnType<typeof snapshotsSnapshotTimeline>>, TError = ErrorType<HTTPValidationError>>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof snapshotsSnapshotTimeline>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof snapshotsSnapshotTimeline>>,
+          TError,
+          Awaited<ReturnType<typeof snapshotsSnapshotTimeline>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Snapshot Timeline */
+export function useSnapshotsSnapshotTimeline<TData = Awaited<ReturnType<typeof snapshotsSnapshotTimeline>>, TError = ErrorType<HTTPValidationError>>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof snapshotsSnapshotTimeline>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Snapshot Timeline */
+export function useSnapshotsSnapshotTimeline<TData = Awaited<ReturnType<typeof snapshotsSnapshotTimeline>>, TError = ErrorType<HTTPValidationError>>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof snapshotsSnapshotTimeline>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getSnapshotsSnapshotTimelineQueryOptions(accountId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 /**
  * @summary List Users
@@ -4735,6 +4834,260 @@ export const useProductsAddProductFees = <TError = ErrorType<HTTPValidationError
         TContext
       > => {
       return useMutation(getProductsAddProductFeesMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary Snapshot Diff
+ */
+export const snapshotsSnapshotDiff = (
+    params: SnapshotsSnapshotDiffParams,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeSnapshotDiffOut>(
+      {url: `/api/v1/intelbook/snapshots/diff`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getSnapshotsSnapshotDiffQueryKey = (params?: SnapshotsSnapshotDiffParams,) => {
+    return [
+    `/api/v1/intelbook/snapshots/diff`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getSnapshotsSnapshotDiffQueryOptions = <TData = Awaited<ReturnType<typeof snapshotsSnapshotDiff>>, TError = ErrorType<HTTPValidationError>>(params: SnapshotsSnapshotDiffParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof snapshotsSnapshotDiff>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSnapshotsSnapshotDiffQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof snapshotsSnapshotDiff>>> = ({ signal }) => snapshotsSnapshotDiff(params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof snapshotsSnapshotDiff>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type SnapshotsSnapshotDiffQueryResult = NonNullable<Awaited<ReturnType<typeof snapshotsSnapshotDiff>>>
+export type SnapshotsSnapshotDiffQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary Snapshot Diff */
+export function useSnapshotsSnapshotDiff<TData = Awaited<ReturnType<typeof snapshotsSnapshotDiff>>, TError = ErrorType<HTTPValidationError>>(
+ params: SnapshotsSnapshotDiffParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof snapshotsSnapshotDiff>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof snapshotsSnapshotDiff>>,
+          TError,
+          Awaited<ReturnType<typeof snapshotsSnapshotDiff>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Snapshot Diff */
+export function useSnapshotsSnapshotDiff<TData = Awaited<ReturnType<typeof snapshotsSnapshotDiff>>, TError = ErrorType<HTTPValidationError>>(
+ params: SnapshotsSnapshotDiffParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof snapshotsSnapshotDiff>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof snapshotsSnapshotDiff>>,
+          TError,
+          Awaited<ReturnType<typeof snapshotsSnapshotDiff>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Snapshot Diff */
+export function useSnapshotsSnapshotDiff<TData = Awaited<ReturnType<typeof snapshotsSnapshotDiff>>, TError = ErrorType<HTTPValidationError>>(
+ params: SnapshotsSnapshotDiffParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof snapshotsSnapshotDiff>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Snapshot Diff */
+export function useSnapshotsSnapshotDiff<TData = Awaited<ReturnType<typeof snapshotsSnapshotDiff>>, TError = ErrorType<HTTPValidationError>>(
+ params: SnapshotsSnapshotDiffParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof snapshotsSnapshotDiff>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getSnapshotsSnapshotDiffQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Get Snapshot
+ */
+export const snapshotsGetSnapshot = (
+    snapshotId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeSnapshotDetailOut>(
+      {url: `/api/v1/intelbook/snapshots/${snapshotId}`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getSnapshotsGetSnapshotQueryKey = (snapshotId: string,) => {
+    return [
+    `/api/v1/intelbook/snapshots/${snapshotId}`
+    ] as const;
+    }
+
+
+export const getSnapshotsGetSnapshotQueryOptions = <TData = Awaited<ReturnType<typeof snapshotsGetSnapshot>>, TError = ErrorType<HTTPValidationError>>(snapshotId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof snapshotsGetSnapshot>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSnapshotsGetSnapshotQueryKey(snapshotId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof snapshotsGetSnapshot>>> = ({ signal }) => snapshotsGetSnapshot(snapshotId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: snapshotId !== null && snapshotId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof snapshotsGetSnapshot>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type SnapshotsGetSnapshotQueryResult = NonNullable<Awaited<ReturnType<typeof snapshotsGetSnapshot>>>
+export type SnapshotsGetSnapshotQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary Get Snapshot */
+export function useSnapshotsGetSnapshot<TData = Awaited<ReturnType<typeof snapshotsGetSnapshot>>, TError = ErrorType<HTTPValidationError>>(
+ snapshotId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof snapshotsGetSnapshot>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof snapshotsGetSnapshot>>,
+          TError,
+          Awaited<ReturnType<typeof snapshotsGetSnapshot>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Snapshot */
+export function useSnapshotsGetSnapshot<TData = Awaited<ReturnType<typeof snapshotsGetSnapshot>>, TError = ErrorType<HTTPValidationError>>(
+ snapshotId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof snapshotsGetSnapshot>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof snapshotsGetSnapshot>>,
+          TError,
+          Awaited<ReturnType<typeof snapshotsGetSnapshot>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Snapshot */
+export function useSnapshotsGetSnapshot<TData = Awaited<ReturnType<typeof snapshotsGetSnapshot>>, TError = ErrorType<HTTPValidationError>>(
+ snapshotId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof snapshotsGetSnapshot>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Snapshot */
+export function useSnapshotsGetSnapshot<TData = Awaited<ReturnType<typeof snapshotsGetSnapshot>>, TError = ErrorType<HTTPValidationError>>(
+ snapshotId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof snapshotsGetSnapshot>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getSnapshotsGetSnapshotQueryOptions(snapshotId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Restore Snapshot
+ */
+export const snapshotsRestoreSnapshot = (
+    snapshotId: string,
+    restoreBody: BodyType<RestoreBody>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeSnapshotOut>(
+      {url: `/api/v1/intelbook/snapshots/${snapshotId}/restore`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: restoreBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getSnapshotsRestoreSnapshotMutationKey = () => ['snapshotsRestoreSnapshot'] as const;
+
+export const getSnapshotsRestoreSnapshotMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof snapshotsRestoreSnapshot>>, TError,SnapshotsRestoreSnapshotMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof snapshotsRestoreSnapshot>>, TError,SnapshotsRestoreSnapshotMutationVariables, TContext> => {
+
+const mutationKey = getSnapshotsRestoreSnapshotMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof snapshotsRestoreSnapshot>>, SnapshotsRestoreSnapshotMutationVariables> = (props) => {
+          const {snapshotId,data} = props ?? {};
+
+          return  snapshotsRestoreSnapshot(snapshotId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SnapshotsRestoreSnapshotMutationResult = NonNullable<Awaited<ReturnType<typeof snapshotsRestoreSnapshot>>>
+    export type SnapshotsRestoreSnapshotMutationBody = BodyType<RestoreBody>
+    export type SnapshotsRestoreSnapshotMutationError = ErrorType<HTTPValidationError>
+    export type SnapshotsRestoreSnapshotMutationVariables = {snapshotId: string;data: BodyType<RestoreBody>}
+
+    /** @summary Restore Snapshot */
+export const useSnapshotsRestoreSnapshot = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof snapshotsRestoreSnapshot>>, TError,SnapshotsRestoreSnapshotMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof snapshotsRestoreSnapshot>>,
+        TError,
+        SnapshotsRestoreSnapshotMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSnapshotsRestoreSnapshotMutationOptions(options), queryClient);
     }
 
 /**

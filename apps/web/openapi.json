@@ -1916,6 +1916,108 @@
         "title": "Envelope[SignInOut]",
         "type": "object"
       },
+      "Envelope_SnapshotDetailOut_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SnapshotDetailOut"
+          },
+          "isSuccess": {
+            "title": "Issuccess",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "required": [
+          "isSuccess",
+          "message",
+          "data"
+        ],
+        "title": "Envelope[SnapshotDetailOut]",
+        "type": "object"
+      },
+      "Envelope_SnapshotDiffOut_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SnapshotDiffOut"
+          },
+          "isSuccess": {
+            "title": "Issuccess",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "required": [
+          "isSuccess",
+          "message",
+          "data"
+        ],
+        "title": "Envelope[SnapshotDiffOut]",
+        "type": "object"
+      },
+      "Envelope_SnapshotOut_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SnapshotOut"
+          },
+          "isSuccess": {
+            "title": "Issuccess",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "required": [
+          "isSuccess",
+          "message",
+          "data"
+        ],
+        "title": "Envelope[SnapshotOut]",
+        "type": "object"
+      },
       "Envelope_Status_": {
         "properties": {
           "data": {
@@ -2543,6 +2645,44 @@
           "data"
         ],
         "title": "Envelope[list[ProductOut]]",
+        "type": "object"
+      },
+      "Envelope_list_SnapshotOut__": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/SnapshotOut"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "isSuccess": {
+            "title": "Issuccess",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "required": [
+          "isSuccess",
+          "message",
+          "data"
+        ],
+        "title": "Envelope[list[SnapshotOut]]",
         "type": "object"
       },
       "Envelope_list_UploadChangeOut__": {
@@ -5413,6 +5553,22 @@
         "title": "ProductUpdateBody",
         "type": "object"
       },
+      "RestoreBody": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "maxLength": 1000,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "RestoreBody",
+        "type": "object"
+      },
       "RevokedOut": {
         "properties": {
           "sessionsRevoked": {
@@ -5557,6 +5713,503 @@
           }
         },
         "title": "SignInOut",
+        "type": "object"
+      },
+      "SnapshotDetailOut": {
+        "properties": {
+          "accountId": {
+            "title": "Accountid",
+            "type": "string"
+          },
+          "asOfDate": {
+            "title": "Asofdate",
+            "type": "string"
+          },
+          "committedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Committedat"
+          },
+          "committedBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Committedby"
+          },
+          "editReason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Editreason"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "investedInr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Investedinr"
+          },
+          "lineCount": {
+            "title": "Linecount",
+            "type": "integer"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/SnapshotLineOut"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "marketValueInr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marketvalueinr"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "supersedesId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supersedesid"
+          },
+          "uploadId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uploadid"
+          },
+          "versionNum": {
+            "title": "Versionnum",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "accountId",
+          "asOfDate",
+          "versionNum",
+          "status",
+          "source",
+          "uploadId",
+          "supersedesId",
+          "editReason",
+          "investedInr",
+          "marketValueInr",
+          "lineCount",
+          "committedBy",
+          "committedAt",
+          "lines"
+        ],
+        "title": "SnapshotDetailOut",
+        "type": "object"
+      },
+      "SnapshotDiffOut": {
+        "properties": {
+          "from": {
+            "$ref": "#/components/schemas/SnapshotOut"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/SnapshotDiffRowOut"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "to": {
+            "$ref": "#/components/schemas/SnapshotOut"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "rows"
+        ],
+        "title": "SnapshotDiffOut",
+        "type": "object"
+      },
+      "SnapshotDiffRowOut": {
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          },
+          "changeType": {
+            "title": "Changetype",
+            "type": "string"
+          },
+          "changedFields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changedfields",
+            "type": "array"
+          },
+          "instrumentId": {
+            "title": "Instrumentid",
+            "type": "string"
+          },
+          "instrumentName": {
+            "title": "Instrumentname",
+            "type": "string"
+          },
+          "isin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isin"
+          },
+          "rowKey": {
+            "title": "Rowkey",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rowKey",
+          "instrumentId",
+          "instrumentName",
+          "isin",
+          "changeType",
+          "changedFields",
+          "before",
+          "after"
+        ],
+        "title": "SnapshotDiffRowOut",
+        "type": "object"
+      },
+      "SnapshotLineOut": {
+        "properties": {
+          "assetClass": {
+            "title": "Assetclass",
+            "type": "string"
+          },
+          "avgCost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avgcost"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "fxRate": {
+            "title": "Fxrate",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "instrumentId": {
+            "title": "Instrumentid",
+            "type": "string"
+          },
+          "instrumentName": {
+            "title": "Instrumentname",
+            "type": "string"
+          },
+          "investedInr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Investedinr"
+          },
+          "isAdvised": {
+            "title": "Isadvised",
+            "type": "boolean"
+          },
+          "isin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isin"
+          },
+          "marketValueInr": {
+            "title": "Marketvalueinr",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "string"
+          },
+          "sourceSheet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sourcesheet"
+          },
+          "unrealisedPnlInr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unrealisedpnlinr"
+          }
+        },
+        "required": [
+          "id",
+          "instrumentId",
+          "instrumentName",
+          "isin",
+          "assetClass",
+          "sourceSheet",
+          "quantity",
+          "avgCost",
+          "currency",
+          "fxRate",
+          "investedInr",
+          "marketValueInr",
+          "unrealisedPnlInr",
+          "isAdvised"
+        ],
+        "title": "SnapshotLineOut",
+        "type": "object"
+      },
+      "SnapshotOut": {
+        "properties": {
+          "accountId": {
+            "title": "Accountid",
+            "type": "string"
+          },
+          "asOfDate": {
+            "title": "Asofdate",
+            "type": "string"
+          },
+          "committedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Committedat"
+          },
+          "committedBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Committedby"
+          },
+          "editReason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Editreason"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "investedInr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Investedinr"
+          },
+          "lineCount": {
+            "title": "Linecount",
+            "type": "integer"
+          },
+          "marketValueInr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marketvalueinr"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "supersedesId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supersedesid"
+          },
+          "uploadId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uploadid"
+          },
+          "versionNum": {
+            "title": "Versionnum",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "accountId",
+          "asOfDate",
+          "versionNum",
+          "status",
+          "source",
+          "uploadId",
+          "supersedesId",
+          "editReason",
+          "investedInr",
+          "marketValueInr",
+          "lineCount",
+          "committedBy",
+          "committedAt"
+        ],
+        "title": "SnapshotOut",
         "type": "object"
       },
       "Status": {
@@ -6887,6 +7540,49 @@
         "summary": "Create Investment",
         "tags": [
           "products"
+        ]
+      }
+    },
+    "/api/v1/intelbook/accounts/{account_id}/snapshots": {
+      "get": {
+        "operationId": "snapshots_snapshot_timeline",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_list_SnapshotOut__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Snapshot Timeline",
+        "tags": [
+          "snapshots"
         ]
       }
     },
@@ -9528,6 +10224,155 @@
         "summary": "Add Product Fees",
         "tags": [
           "products"
+        ]
+      }
+    },
+    "/api/v1/intelbook/snapshots/diff": {
+      "get": {
+        "operationId": "snapshots_snapshot_diff",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "To",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_SnapshotDiffOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Snapshot Diff",
+        "tags": [
+          "snapshots"
+        ]
+      }
+    },
+    "/api/v1/intelbook/snapshots/{snapshot_id}": {
+      "get": {
+        "operationId": "snapshots_get_snapshot",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "snapshot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Snapshot Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_SnapshotDetailOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Snapshot",
+        "tags": [
+          "snapshots"
+        ]
+      }
+    },
+    "/api/v1/intelbook/snapshots/{snapshot_id}/restore": {
+      "post": {
+        "operationId": "snapshots_restore_snapshot",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "snapshot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Snapshot Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_SnapshotOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore Snapshot",
+        "tags": [
+          "snapshots"
         ]
       }
     },

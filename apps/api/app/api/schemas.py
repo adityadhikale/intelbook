@@ -12,7 +12,7 @@ import uuid
 from datetime import date, datetime
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
 from app.core.roles import Role
@@ -372,6 +372,61 @@ class UploadIssueCountsOut(OutModel):
     decision: int
     warning: int
     info: int
+
+
+class SnapshotOut(OutModel):
+    id: str
+    account_id: str
+    as_of_date: str
+    version_num: int
+    status: str
+    source: str
+    upload_id: str | None
+    supersedes_id: str | None
+    edit_reason: str | None
+    invested_inr: str | None
+    market_value_inr: str | None
+    line_count: int
+    committed_by: str | None
+    committed_at: str | None
+
+
+class SnapshotLineOut(OutModel):
+    id: str
+    instrument_id: str
+    instrument_name: str
+    isin: str | None
+    asset_class: str
+    source_sheet: str | None
+    quantity: str
+    avg_cost: str | None
+    currency: str
+    fx_rate: str
+    invested_inr: str | None
+    market_value_inr: str
+    unrealised_pnl_inr: str | None
+    is_advised: bool
+
+
+class SnapshotDetailOut(SnapshotOut):
+    lines: list[SnapshotLineOut]
+
+
+class SnapshotDiffRowOut(OutModel):
+    row_key: str
+    instrument_id: str
+    instrument_name: str
+    isin: str | None
+    change_type: str
+    changed_fields: list[str]
+    before: dict[str, str | bool | None] | None
+    after: dict[str, str | bool | None] | None
+
+
+class SnapshotDiffOut(OutModel):
+    from_: SnapshotOut = Field(alias="from")
+    to: SnapshotOut
+    rows: list[SnapshotDiffRowOut]
 
 
 class UploadBlockerOut(OutModel):

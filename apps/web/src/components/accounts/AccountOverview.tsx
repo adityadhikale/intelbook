@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { useAccountsGetAccount } from "@/api/generated/intelbook";
+import { SnapshotTimeline } from "@/components/accounts/SnapshotTimeline";
 import { AccountDialog } from "@/components/accounts/AccountDialog";
 import { InvestmentsSection } from "@/components/investments/InvestmentsSection";
 import { Badge } from "@/components/ui/badge";
@@ -110,6 +111,8 @@ export function AccountOverview({ clientId, accountId }: { clientId: string; acc
         <h2 className="text-base font-semibold">Holdings</h2>
         <p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">No holdings yet.</p>
       </section>
+
+      <SnapshotTimeline accountId={accountId} />
 
       {can("edit_in_portal") ? (
         <AccountDialog open={editing} onOpenChange={setEditing} clientId={clientId} account={a} />

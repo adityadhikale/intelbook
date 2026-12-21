@@ -62,6 +62,7 @@ beforeEach(() => {
   server.on("GET /clients/c1/holders", [200, ok([holder])]);
   server.on("GET /accounts/a1", [200, ok(account)]);
   server.on("GET /accounts/a1/investments", [200, ok([])]);
+  server.on("GET /accounts/a1/snapshots", [200, ok([])]);
   server.on("GET /accounts/a1/fee-schedules", [200, ok([])]);
   server.on("GET /products", [200, ok([])]);
 });

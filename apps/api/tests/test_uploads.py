@@ -1201,3 +1201,122 @@ async def test_an_upload_is_committed_as_new_snapshot_versions(
             .all()
         )
         assert len(count) == 2
+
+
+async def test_snapshot_timeline_diff_and_restore(
+    client: TestClient, tokens: Tokens, factory: async_sessionmaker[AsyncSession]
+) -> None:
+    from datetime import UTC, datetime
+    from decimal import Decimal
+
+    from sqlalchemy import select
+
+    from app.models.audit import AuditLog
+    from app.models.client import Client
+    from app.models.holdings import HoldingLine, Snapshot
+
+    tag = uuid.uuid4().hex[:6]
+    alpha = _instrument(client, tokens, name=f"Snap Alpha {tag} Ltd", isin=_valid_isin(tag + "aa"))
+    beta = _instrument(client, tokens, name=f"Snap Beta {tag} Ltd", isin=_valid_isin(tag + "bb"))
+    cid, _ = _new_client(client, tokens)
+    holder = {"holderCode": "H-S", "name": "Holder", "holderType": "individual"}
+    h = client.post(f"{BASE}/clients/{cid}/holders", json=holder, headers=tokens["analyst"])
+    acct = {
+        "accountCode": "ACC-S", "holderId": h.json()["data"]["id"], "accountType": "demat",
+        "provider": "Test Broker", "isAdvised": True,
+    }  # fmt: skip
+    made = client.post(f"{BASE}/clients/{cid}/accounts", json=acct, headers=tokens["analyst"])
+    account_id = uuid.UUID(made.json()["data"]["id"])
+    day = date(2026, 12, 1)
+
+    def line(snapshot: Snapshot, instrument: str, qty: int) -> HoldingLine:
+        return HoldingLine(
+            id=uuid.uuid4(), snapshot_id=snapshot.id, instrument_id=uuid.UUID(instrument),
+            quantity=Decimal(qty), currency="INR", fx_rate=Decimal(1),
+            invested_inr=Decimal(qty * 100), market_value_native=Decimal(qty * 120),
+            market_value_inr=Decimal(qty * 120), is_advised=True,
+        )  # fmt: skip
+
+    async with factory() as db:
+        v1 = Snapshot(id=uuid.uuid4(), account_id=account_id, as_of_date=day, version_num=1,
+                      status="superseded", source="template", line_count=2,
+                      invested_inr=Decimal(1500), market_value_inr=Decimal(1800),
+                      committed_at=datetime.now(UTC))  # fmt: skip
+        db.add(v1)
+        await db.flush()
+        db.add_all([line(v1, alpha["id"], 10), line(v1, beta["id"], 5)])
+        v2 = Snapshot(id=uuid.uuid4(), account_id=account_id, as_of_date=day, version_num=2,
+                      status="current", source="template", supersedes_id=v1.id, line_count=1,
+                      invested_inr=Decimal(1200), market_value_inr=Decimal(1440),
+                      committed_at=datetime.now(UTC))  # fmt: skip
+        db.add(v2)
+        await db.flush()
+        db.add(line(v2, alpha["id"], 12))
+        await db.commit()
+        ids = (str(v1.id), str(v2.id))
+
+    h_ = tokens["viewer"]
+    t = client.get(f"{BASE}/accounts/{account_id}/snapshots", headers=h_).json()["data"]
+    assert [(s["versionNum"], s["status"]) for s in t] == [(2, "current"), (1, "superseded")]
+    one = client.get(f"{BASE}/snapshots/{ids[0]}", headers=h_).json()["data"]
+    assert len(one["lines"]) == 2 and one["lines"][0]["instrumentName"].startswith("Snap Alpha")
+
+    d = client.get(f"{BASE}/snapshots/diff", params={"from": ids[0], "to": ids[1]}, headers=h_)
+    assert d.status_code == 200, d.text
+    rows = {r["instrumentName"]: r for r in d.json()["data"]["rows"]}
+    assert rows[alpha["name"]]["changeType"] == "changed"
+    assert "quantity" in rows[alpha["name"]]["changedFields"]
+    assert rows[beta["name"]]["changeType"] == "removed"
+
+    url = f"{BASE}/snapshots/{ids[0]}/restore"
+    assert (
+        client.post(url, json={"reason": "wrong commit"}, headers=tokens["analyst"]).status_code
+        == 403
+    )
+    assert client.post(url, json={"reason": "x"}, headers=tokens["admin"]).status_code == 422
+    assert (
+        client.post(
+            f"{BASE}/snapshots/{ids[1]}/restore",
+            json={"reason": "no need"},
+            headers=tokens["admin"],
+        ).status_code
+        == 409
+    )
+    r = client.post(url, json={"reason": "wrong commit"}, headers=tokens["admin"])
+    assert r.status_code == 200, r.text
+    assert r.json()["data"]["versionNum"] == 3 and r.json()["data"]["lineCount"] == 2
+    async with factory() as db:
+        snaps = list(
+            (
+                await db.execute(
+                    select(Snapshot)
+                    .where(Snapshot.account_id == account_id)
+                    .order_by(Snapshot.version_num)
+                )
+            ).scalars()
+        )
+        assert [(s.version_num, s.status) for s in snaps] == [
+            (1, "superseded"),
+            (2, "superseded"),
+            (3, "current"),
+        ]
+        assert snaps[2].supersedes_id == snaps[1].id and "Restored version 1" in (
+            snaps[2].edit_reason or ""
+        )
+        copied = (
+            (await db.execute(select(HoldingLine).where(HoldingLine.snapshot_id == snaps[2].id)))
+            .scalars()
+            .all()
+        )
+        assert sorted(line_.quantity for line_ in copied) == [Decimal(5), Decimal(10)]
+        kinds = {
+            e.event_type
+            for e in (
+                await db.execute(select(AuditLog).where(AuditLog.client_id == uuid.UUID(cid)))
+            ).scalars()
+        }
+        assert "SNAPSHOT_RESTORE" in kinds
+        version = (
+            await db.execute(select(Client.data_version).where(Client.id == uuid.UUID(cid)))
+        ).scalar_one()
+        assert version >= 1

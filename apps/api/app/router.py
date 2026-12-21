@@ -11,6 +11,7 @@ from app.api.endpoints import (
     holders,
     instruments,
     products,
+    snapshots,
     templates,
     uploads,
 )
@@ -26,6 +27,7 @@ api_router.include_router(clients.router)
 api_router.include_router(holders.router)
 api_router.include_router(accounts.router)
 api_router.include_router(products.router)
+api_router.include_router(snapshots.router)
 api_router.include_router(instruments.router)
 api_router.include_router(templates.router)
 api_router.include_router(uploads.router)
