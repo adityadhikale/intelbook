@@ -1,14 +1,15 @@
 """Applying the sheets that are not holdings when an upload is committed (PLAN.md §9.6, §10.7).
 
 Client, Holders, Accounts and Products & Fees come first (`apply_structure`): a holdings batch
-for a new account needs the account to exist. PMS Summary, Cash Flows and the missing items the
-user ticked come after the snapshots (`apply_records`). Everything runs in the commit's own
-transaction: the create and update services are called with `commit=False`, so they validate
-and audit exactly as a portal edit does, and any refusal rolls the whole commit back.
+for a new account needs the account to exist. PMS Summary, Cash Flows, the advisory sheets
+(review notes, actions, data requests, reconciliation notes, allocation plans) and the missing
+items the user ticked come after the snapshots (`apply_records`). Everything runs in the
+commit's own transaction: the create and update services are called with `commit=False`,
+so they validate and audit exactly as a portal edit does, and any refusal rolls the whole
+commit back.
 
 Each staged change names its sheet and row. The values come from the stored file, not from the
 staging table (which holds a PAN only as its last four digits). A blank cell changes nothing.
-The advisory sheets are not applied here (week 6, slice 2).
 """
 
 from __future__ import annotations
@@ -26,6 +27,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.roles import Role
 from app.core.security.pan import PanGuard
 from app.models.account import Account
+from app.models.advisory import (
+    ActionItem,
+    AllocationPlan,
+    AllocationPlanLine,
+    DataRequest,
+    ReconciliationNote,
+    ReviewNote,
+)
 from app.models.client import Client
 from app.models.holder import Holder
 from app.models.holdings import CashFlow, PmsStatementSummary
@@ -41,8 +50,8 @@ from app.services.auth import AuthContext, RequestInfo
 from app.services.clients import IST
 from app.template.holdingline import CommitError
 from app.template.reader import Row
+from app.template.sheetdiff import PLAN_SHEET, plan_groups
 
-OTHER_SHEETS = ("Client", "Holders", "Accounts", "Products & Fees", "PMS Summary", "Cash Flows")
 MASKED = re.compile(r"^X{6}[A-Z0-9]{4}$", re.IGNORECASE)
 MANAGER_TERMS = ("operation_fee_pct", "management_fee_pct", "performance_fee_pct", "hurdle_pct")
 CLIENT_FIELDS = ("name", "client_type", "status", "onboarding_date", "risk_profile", "notes")
@@ -57,6 +66,7 @@ PMS_FIELDS = (
     "source_text",
 )  # fmt: skip
 EXTERNAL_FLOWS = ("deposit", "withdrawal")
+CRORE = Decimal(10_000_000)
 RETURN_LIMIT = Decimal(1000)  # the column holds three digits before the point
 
 
@@ -146,6 +156,15 @@ class Applier:
 
     def today(self) -> date:
         return self.now.astimezone(IST).date()
+
+    def archiving_reviews(self) -> set[uuid.UUID]:
+        out: set[uuid.UUID] = set()
+        for change in self.ticked("review_note"):
+            try:
+                out.add(uuid.UUID(str((change.old_values or {}).get("id"))))
+            except ValueError:
+                continue
+        return out
 
     def staged(self, entity: str, *kinds: str) -> list[UploadChange]:
         return [c for c in self.changes if c.entity_type == entity and c.change_type in kinds]
@@ -618,8 +637,249 @@ async def _missing(a: Applier) -> None:
         a.count("holders_removed")
 
 
+# --- Advisory sheets --------------------------------------------------------------------------
+
+# file column -> table column, per sheet
+REVIEW_FIELDS = {
+    "theme": "theme", "scope": "scope", "observation": "observation", "suggestion": "direction",
+    "priority": "priority", "meeting_date": "meeting_date",
+    "next_review_date": "next_review_date", "status": "status",
+}  # fmt: skip
+ACTION_FIELDS = {
+    "action": "title", "detail": "detail", "timing": "timing", "due_date": "due_date",
+    "priority": "priority", "status": "status",
+}  # fmt: skip
+REQUEST_FIELDS = {
+    "item": "item", "requested_on": "requested_on", "due_date": "due_date", "status": "status",
+    "resolved_on": "resolved_on",
+}  # fmt: skip
+RECON_FIELDS = {
+    "topic": "topic", "related_sheet": "related_sheet", "discrepancy_type": "discrepancy_type",
+    "note": "note", "resolution": "resolution",
+}  # fmt: skip
+SHORT = 80  # characters of a name kept in an audit row; the text itself stays in the table
+
+
+def _uuid(value: Any, where: str) -> uuid.UUID:
+    try:
+        return uuid.UUID(str(value).strip())
+    except ValueError:
+        raise CommitError(f"{where}: {value} is not a record ID.") from None
+
+
+async def _by_id(a: Applier, entity: str, model: Any, fields: dict[str, str], label: str) -> None:
+    for change in a.staged(entity, "added", "updated"):
+        row, where = a.row(change), a.where(change)
+        added = change.change_type == "added"
+        changed = None if added else _plain(change)
+        values: dict[str, Any] = {
+            column: row.values[key]
+            for key, column in fields.items()
+            if row.values.get(key) is not None and (changed is None or key in changed)
+        }
+        await _extras(a, entity, row, changed, values, where)
+        if added:
+            obj = model(
+                id=uuid.uuid4(), client_id=a.client.id, upload_id=a.upload.id,
+                created_by=a.auth.user.id, **values,
+            )  # fmt: skip
+            a.db.add(obj)
+        else:
+            obj = await a.db.get(model, _uuid(row.values.get("id"), where))
+            if obj is None or obj.is_deleted or obj.client_id != a.client.id:
+                raise CommitError(f"{where}: this record is no longer in IntelBook.")
+            if not values:
+                continue
+            for key, value in values.items():
+                setattr(obj, key, value)
+            obj.updated_at, obj.updated_by, obj.upload_id = a.now, a.auth.user.id, a.upload.id
+        await a.db.flush()
+        shown = str(row.values.get(label) or "")[:SHORT]
+        await write_audit(
+            a.db,
+            a.event(
+                "CREATE" if added else "UPDATE", entity, obj.id,
+                {label: shown, "changed": sorted(values)},
+            ),
+        )  # fmt: skip
+        a.count(f"{entity}_{'added' if added else 'updated'}")
+
+
+async def _extras(
+    a: Applier,
+    entity: str,
+    row: Row,
+    changed: set[str] | None,
+    values: dict[str, Any],
+    where: str,
+) -> None:
+    """The columns that are not a plain copy: an owner, a linked note, an account, a date."""
+
+    def sent(key: str) -> bool:
+        return row.values.get(key) is not None and (changed is None or key in changed)
+
+    if entity == "action_item":
+        if sent("owner"):
+            text = str(row.values["owner"]).strip()
+            users = list(
+                (
+                    await a.db.execute(
+                        select(User).where(User.full_name == text, User.is_active.is_(True))
+                    )
+                ).scalars()
+            )
+            one = users[0] if len(users) == 1 else None
+            values["owner_user_id"], values["owner_text"] = (
+                (one.id, None) if one is not None else (None, text)
+            )  # fmt: skip
+        if sent("review_id"):
+            link = _uuid(row.values["review_id"], where)
+            note = await a.db.get(ReviewNote, link)
+            if note is None or note.is_deleted or note.client_id != a.client.id:
+                raise CommitError(f"{where}: Review ID {link} is not a review note of this client.")
+            if link in a.archiving_reviews():
+                raise CommitError(f"{where}: Review ID {link} is being archived in this upload.")
+            values["review_note_id"] = link
+        if "status" in values:
+            values["completed_at"] = a.now if values["status"] == "done" else None
+    elif entity == "reconciliation_note":
+        if sent("account_code"):
+            values["account_id"] = a.account(row.values["account_code"], where).id
+        if sent("resolved_on"):
+            day = row.values["resolved_on"]
+            values["resolved_at"] = datetime(day.year, day.month, day.day, tzinfo=IST)
+
+
+async def _plans(a: Applier) -> None:
+    sheet_rows = sorted(
+        (r for (name, _), r in a.rows.items() if name == PLAN_SHEET), key=lambda r: r.number
+    )
+    groups = plan_groups(sheet_rows)
+    for change in a.staged("allocation_plan", "added", "updated"):
+        lines = groups.get(change.natural_key or "")
+        where = a.where(change)
+        if not lines:
+            raise CommitError(f"{where}: the plan is not in the file.")
+        first = lines[0].values
+        name, day = " ".join(str(first["plan_name"]).split()), first["plan_date"]
+        same_day = (
+            await a.db.execute(
+                select(AllocationPlan).where(
+                    AllocationPlan.client_id == a.client.id,
+                    AllocationPlan.plan_date == day,
+                    AllocationPlan.is_deleted.is_(False),
+                )
+            )
+        ).scalars()
+        versions = [
+            p for p in same_day if " ".join(p.plan_name.split()).casefold() == name.casefold()
+        ]
+        previous = next((v for v in versions if v.status != "superseded"), None)
+        for old in versions:
+            if old.status != "superseded":
+                old.status, old.updated_at, old.updated_by = "superseded", a.now, a.auth.user.id
+        await a.db.flush()  # one live version per plan name and date
+        plan = AllocationPlan(
+            id=uuid.uuid4(), client_id=a.client.id, plan_name=name, plan_date=day,
+            version_num=max((v.version_num for v in versions), default=0) + 1,
+            status="active", upload_id=a.upload.id, created_by=a.auth.user.id,
+        )  # fmt: skip
+        a.db.add(plan)
+        await a.db.flush()
+        for line in lines:
+            a.db.add(_plan_line(a, plan, line, f"{PLAN_SHEET} row {line.number}"))
+        await a.db.flush()
+        await write_audit(
+            a.db,
+            a.event(
+                "CREATE", "allocation_plan", plan.id,
+                {
+                    "plan": name, "plan_date": day.isoformat(), "version": plan.version_num,
+                    "lines": len(lines),
+                    "supersedes": str(previous.id) if previous is not None else None,
+                },
+            ),
+        )  # fmt: skip
+        a.count("plans_added" if previous is None else "plans_versioned")
+
+
+def _plan_line(a: Applier, plan: AllocationPlan, row: Row, where: str) -> AllocationPlanLine:
+    v = row.values
+    target = str(v.get("target") or "").strip()
+    product = a.products.get(target.casefold())
+    cr = v.get("target_amount_cr")
+    for label, value, limit in (
+        ("Target %", v.get("target_pct"), Decimal(1000)),
+        ("Expected Return %", v.get("expected_return_pct"), Decimal(1000)),
+        ("Target Amount", cr, Decimal(10) ** 8),
+    ):
+        if value is not None and not (Decimal(0) <= value < limit):
+            raise CommitError(f"{where}: {label} is out of range.")
+    if not target or (cr is None and v.get("target_pct") is None):
+        raise CommitError(f"{where}: give a target, and a Target Amount or a Target %.")
+    return AllocationPlanLine(
+        id=uuid.uuid4(),
+        plan_id=plan.id,
+        product_id=product.id if product else None,
+        asset_class=None if product else target.lower(),
+        holder_id=a.holder(v["holder_code"], where).id if v.get("holder_code") else None,
+        account_id=a.account(v["account_code"], where).id if v.get("account_code") else None,
+        target_amount_inr=cr * CRORE if cr is not None else None,
+        target_pct=v.get("target_pct"),
+        expected_return_pct=v.get("expected_return_pct"),
+        line_type=v.get("allocation_type"),
+        deployment_timeline=v.get("deployment_timeline"),
+        deploy_by_date=v.get("deploy_by_date"),
+        status=v.get("status") or "planned",
+        notes=v.get("notes"),
+        created_by=a.auth.user.id,
+    )
+
+
+async def _advisory(a: Applier) -> None:
+    await _by_id(a, "review_note", ReviewNote, REVIEW_FIELDS, "theme")
+    await _by_id(a, "action_item", ActionItem, ACTION_FIELDS, "action")
+    await _by_id(a, "data_request", DataRequest, REQUEST_FIELDS, "item")
+    await _by_id(a, "reconciliation_note", ReconciliationNote, RECON_FIELDS, "topic")
+    await _plans(a)
+
+
+async def _archive(a: Applier) -> None:
+    """The ticked advisory items are archived: soft-deleted with a reason, and audited. Actions
+    go before the review notes they may link to."""
+    reason = f"Not in upload {a.upload.original_filename or 'the file'}"[:500]
+    order: list[tuple[str, Any]] = [
+        ("action_item", ActionItem), ("review_note", ReviewNote),
+        ("data_request", DataRequest), ("reconciliation_note", ReconciliationNote),
+    ]  # fmt: skip
+    for entity, model in order:
+        for change in a.ticked(entity):
+            where = "Missing " + entity.replace("_", " ")
+            obj = await a.db.get(model, _uuid(_old(change, "id"), where))
+            if obj is None or obj.is_deleted or obj.client_id != a.client.id:
+                continue  # already gone since the review
+            obj.is_deleted, obj.deleted_at = True, a.now
+            obj.deleted_by, obj.deleted_reason = a.auth.user.id, reason
+            if entity == "review_note":  # no live action keeps pointing at an archived note
+                for action in (
+                    await a.db.execute(
+                        select(ActionItem).where(
+                            ActionItem.review_note_id == obj.id, ActionItem.is_deleted.is_(False)
+                        )
+                    )
+                ).scalars():
+                    action.review_note_id = None
+                    action.updated_at, action.updated_by = a.now, a.auth.user.id
+            await a.db.flush()
+            label = str(_old(change, "_record"))[:SHORT]
+            await write_audit(a.db, a.event("DELETE", entity, obj.id, {"label": label}))
+            a.count(f"{entity}_archived")
+
+
 async def apply_records(a: Applier) -> dict[str, int]:
     await _pms(a)
     await _cash(a)
+    await _advisory(a)
+    await _archive(a)
     await _missing(a)
     return a.counts

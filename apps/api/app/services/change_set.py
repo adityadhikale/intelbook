@@ -27,6 +27,7 @@ from app.models.instrument import Instrument
 from app.models.product import Product
 from app.models.setting import Setting
 from app.models.upload import Upload, UploadBatch, UploadChange
+from app.services.advisory import id_issues
 from app.services.instrument_matching import ended_in
 from app.services.template_export import current_data
 from app.template.changeset import (
@@ -39,8 +40,8 @@ from app.template.changeset import (
     candidates_json,
 )
 from app.template.matcher import Outcome
-from app.template.reader import Issue, ReadResult
-from app.template.sheetdiff import RULES, stage_sheets
+from app.template.reader import ReadResult
+from app.template.sheetdiff import stage_sheets
 
 CHUNK = 5_000  # ids per query: far below the driver's limit on bound parameters
 SETTING_KEYS = {
@@ -228,37 +229,15 @@ async def build_for_upload(
     priors = await _priors(db, accounts, _dates(result))
     limits = await tolerances(db)
     held = await current_sheets(db, client_id, result)
+    foreign = await id_issues(db, client_id, result)
     await db.rollback()  # reads are done: do not hold the connection while building
     change_set = await asyncio.to_thread(
         build_change_set, result, outcome.matches, accounts, priors, limits
     )
-    change_set.others = await asyncio.to_thread(stage_sheets, result, held)
-    change_set.issues.extend(_unsaved_sheets(result))
+    bad = {(i.sheet, i.row) for i in foreign if i.sheet and i.row}
+    change_set.others = await asyncio.to_thread(stage_sheets, result, held, None, bad)
+    change_set.issues.extend(foreign)
     return change_set
-
-
-def _unsaved_sheets(result: ReadResult) -> list[Issue]:
-    """I-402: a sheet with rows that the commit does not save (the advisory sheets, until
-    their tables exist). The commit says so rather than let a person think they were kept."""
-    if result.spec is None:
-        return []
-    staged = {rule.sheet for rule in RULES}
-    out: list[Issue] = []
-    for sheet in result.spec.spec.sheets:
-        if not sheet.columns or sheet.apply == "holdings_snapshot" or sheet.name in staged:
-            continue
-        n = len(result.sheets.get(sheet.name, []))
-        if n:
-            out.append(
-                Issue(
-                    "I-402",
-                    "info",
-                    f"{sheet.name}: {n:,} row{'s' if n != 1 else ''} will not be saved. "
-                    "This sheet is not saved yet.",
-                    sheet=sheet.name,
-                )
-            )
-    return out
 
 
 async def current_sheets(

@@ -1,6 +1,14 @@
 """SQLAlchemy models for ib_ tables. Import every model here so Alembic sees them."""
 
 from app.models.account import Account
+from app.models.advisory import (
+    ActionItem,
+    AllocationPlan,
+    AllocationPlanLine,
+    DataRequest,
+    ReconciliationNote,
+    ReviewNote,
+)
 from app.models.audit import AuditLog
 from app.models.client import Client, ClientBusinessLine
 from app.models.holder import Holder
@@ -14,11 +22,15 @@ from app.models.user import User, UserSession
 
 __all__ = [
     "Account",
+    "ActionItem",
+    "AllocationPlan",
+    "AllocationPlanLine",
     "AuditLog",
     "CashFlow",
     "Client",
     "ClientBusinessLine",
     "ClientInvestment",
+    "DataRequest",
     "FeeSchedule",
     "Holder",
     "HoldingLine",
@@ -27,6 +39,8 @@ __all__ = [
     "Job",
     "PmsStatementSummary",
     "Product",
+    "ReconciliationNote",
+    "ReviewNote",
     "Setting",
     "Snapshot",
     "Upload",

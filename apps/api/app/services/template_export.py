@@ -2,8 +2,8 @@
 
 Blank: empty sheets, the global lists and, when the client exists, its Client ID. Current data
 and next update: the client, its holders (PAN masked), accounts and the products and fee terms
-now in force. Holdings, cash flows and the advisory sheets fill in as their tables arrive
-(snapshots, Phase 1 weeks 5 and 6). The download is audited (TEMPLATE_EXPORT).
+now in force, and the live advisory rows with their IDs. Holdings and cash flows fill in as
+their tables arrive (snapshots, Phase 1 week 5). The download is audited (TEMPLATE_EXPORT).
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ from app.models.holder import Holder
 from app.models.product import ClientInvestment, FeeSchedule, Product
 from app.models.user import User
 from app.services import clients as clients_service
+from app.services.advisory import held_advisory
 from app.services.audit import AuditEvent, write_audit
 from app.services.auth import AuthContext, RequestInfo
 from app.template.spec import LoadedSpec
@@ -177,6 +178,7 @@ async def _data(db: AsyncSession, client_id: uuid.UUID) -> TemplateData:
                 for a, product_name in accounts
             ],
             "Products & Fees": products,
+            **await held_advisory(db, client_id),
         },
     )
 

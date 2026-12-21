@@ -4,9 +4,9 @@ The commit is one transaction. It locks the client, checks that nothing changed 
 review and that every condition of the review screen is met, then writes: new instruments
 (unverified), aliases for the decisions made, and one new snapshot version per account and
 date. It does not delete anything: a snapshot it replaces is marked superseded. The other
-sheets (Client, Holders, Accounts, Products & Fees, PMS Summary, Cash Flows) and the missing
-items that were ticked are applied by `upload_apply`, in the same transaction. The advisory
-sheets are not saved yet (week 6, slice 2); the review screen says so.
+sheets (Client, Holders, Accounts, Products & Fees, PMS Summary, Cash Flows), the missing
+items that were ticked and the advisory sheets are applied by `upload_apply`, in the same
+transaction.
 """
 
 from __future__ import annotations
