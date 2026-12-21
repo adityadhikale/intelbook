@@ -72,7 +72,7 @@ export function CommitBar({ upload }: { upload: UploadOut }) {
           </ul>
         </div>
       ) : review.isSuccess ? (
-        <p className="text-sm">Everything is in order. Committing saves the holdings in this file for {who}.</p>
+        <p className="text-sm">Everything is in order. Committing saves the holdings in this file.</p>
       ) : null}
       <div className="flex flex-wrap gap-3">
         <Button disabled={!ready || busy} onClick={() => { commit.reset(); setDialog("commit"); }}>Commit</Button>
