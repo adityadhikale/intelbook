@@ -130,6 +130,13 @@ async def test_a_view_is_added_replaced_with_history_and_removed(
     assert "SECRET-WHY" not in " ".join(str(r) for r in rows)  # the rationale never reaches audit
 
 
+def _empty_holdings(wb: Any) -> Any:
+    """A download carries the holdings already committed: start the next file from none."""
+    ws = wb["Equity"]
+    ws.delete_rows(2, ws.max_row)
+    return wb
+
+
 async def test_the_equity_sheets_crest_view_creates_and_replaces_client_views(
     client: TestClient, tokens: Tokens, factory: async_sessionmaker[AsyncSession], files: Any
 ) -> None:
@@ -174,7 +181,7 @@ async def test_the_equity_sheets_crest_view_creates_and_replaces_client_views(
     ]  # fmt: skip
 
     # A later file: a different view replaces; the same view is left; a blank cell changes nothing.
-    wb2 = load_workbook(BytesIO(_download(client, tokens, cid)))
+    wb2 = _empty_holdings(load_workbook(BytesIO(_download(client, tokens, cid))))
     day2 = date(2026, 12, 15)
     equity(wb2, 2, "ACC-1", a, "Sell", day2)
     equity(wb2, 3, "ACC-1", b, "Hold", day2)
@@ -187,7 +194,7 @@ async def test_the_equity_sheets_crest_view_creates_and_replaces_client_views(
         (a["name"], "buy", False), (a["name"], "sell", True), (b["name"], "hold", True),
     ])  # fmt: skip
 
-    wb3 = load_workbook(BytesIO(_download(client, tokens, cid)))
+    wb3 = _empty_holdings(load_workbook(BytesIO(_download(client, tokens, cid))))
     day3 = date(2026, 12, 20)
     equity(wb3, 2, "ACC-1", a, "Sell", day3)  # unchanged
     equity(wb3, 3, "ACC-1", b, None, day3)  # blank: the view stays
@@ -197,7 +204,7 @@ async def test_the_equity_sheets_crest_view_creates_and_replaces_client_views(
     assert len(hist) == 3  # nothing new
 
     # Two rows that disagree about one instrument stop the commit and change nothing.
-    wb4 = load_workbook(BytesIO(_download(client, tokens, cid)))
+    wb4 = _empty_holdings(load_workbook(BytesIO(_download(client, tokens, cid))))
     day4 = date(2026, 12, 22)
     equity(wb4, 2, "ACC-1", a, "Buy", day4)
     equity(wb4, 3, "ACC-2", a, "Avoid", day4)

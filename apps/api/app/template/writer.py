@@ -412,7 +412,7 @@ class _Writer:
             case "date":
                 cell.value = value
             case "num" | "int" | "pct":
-                cell.value = int(value) if column.type == "int" else float(value)
+                cell.value = _numeric(column, value)
             case "code":
                 set_text(cell, self._label(column, str(value)))
             case _:
@@ -447,8 +447,16 @@ class _Writer:
         for offset, row in enumerate(self.request.data.tables.get(sheet.name, [])):
             if offset + 2 > self.last_row:
                 raise ValueError(f"{sheet.name}: more rows than the template holds")
+            notes = row.get("_reference")
             for index, column in enumerate(sheet.columns, start=1):
-                self._put(ws.cell(row=offset + 2, column=index), column, row.get(column.key))
+                cell = ws.cell(row=offset + 2, column=index)
+                self._put(cell, column, row.get(column.key))
+                if isinstance(notes, dict) and column.key in notes:
+                    # "Next update": the old value as a note on the empty cell, which stays
+                    # open for typing (a cell without a style would be locked).
+                    cell.protection = UNLOCKED
+                    cell.number_format = NUMBER_FORMATS[column.type]
+                    cell.comment = Comment(f"Last value: {notes[column.key]}", "CREST")
         first_extra = len(sheet.columns) + 1
         extra = ws.column_dimensions[get_column_letter(first_extra)]
         extra.min, extra.max = first_extra, LAST_COLUMN
@@ -625,6 +633,15 @@ def _with_app_properties(data: bytes) -> bytes:
                 content = APP_PROPERTIES.encode()
             target.writestr(item, content, compress_type=zipfile.ZIP_DEFLATED)
     return out.getvalue()
+
+
+def _numeric(column: Column, value: Any) -> Any:
+    """A whole number for an int column; text that is not a number (a code kept as text) is
+    written as it is rather than failing the download."""
+    try:
+        return int(value) if column.type == "int" else float(value)
+    except (TypeError, ValueError):
+        return str(value)
 
 
 def _width(column: Column) -> float:

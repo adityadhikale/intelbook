@@ -23,6 +23,7 @@ from app.services import clients as clients_service
 from app.services.advisory import held_advisory
 from app.services.audit import AuditEvent, write_audit
 from app.services.auth import AuthContext, RequestInfo
+from app.services.template_holdings import held_holdings
 from app.template.spec import LoadedSpec
 from app.template.writer import (
     Mode,
@@ -203,6 +204,9 @@ async def export_template(
         return name, write_template(loaded, request)
     row = await clients_service.get_client(db, client_id)
     data = TemplateData() if mode == "blank" else await _data(db, client_id)
+    if mode != "blank":
+        holdings = await held_holdings(db, client_id, loaded.spec, next_update=mode == "next")
+        data = TemplateData(client=data.client, tables={**data.tables, **holdings})
     request = TemplateRequest(
         mode=mode,
         client_code=row.client.client_code,
