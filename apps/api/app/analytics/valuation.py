@@ -1,0 +1,91 @@
+"""Entered-value valuation of a client's holdings (PLAN.md §12.1, §12.2, Phase 1).
+
+Every figure here is the value the template carried (`entered`); marked values need prices
+and arrive in Phase 2. A line is advised only when both its account and the line itself are
+advised; everything else is memo. Payables are negative values and reduce totals. Percentages
+are percentage points.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+
+STALE_ACCOUNT_DAYS = 35
+ZERO = Decimal(0)
+HUNDRED = Decimal(100)
+
+
+@dataclass(frozen=True)
+class Line:
+    """One holding line of an account's snapshot, with what the groupings need."""
+
+    account_id: uuid.UUID
+    holder_id: uuid.UUID
+    sleeve: str | None
+    instrument_id: uuid.UUID
+    instrument_name: str
+    isin: str | None
+    asset_class: str
+    sector: str | None
+    currency: str
+    quantity: Decimal
+    avg_cost: Decimal | None
+    invested: Decimal | None
+    value: Decimal
+    advised: bool
+
+
+@dataclass(frozen=True)
+class Totals:
+    value: Decimal
+    invested: Decimal  # cost of the lines that carry a cost
+    pnl: Decimal  # value minus cost, over the same lines
+    lines: int
+    lines_without_cost: int
+
+    @property
+    def return_on_cost(self) -> Decimal | None:
+        """Percentage points over the lines that carry a cost; None with no cost to compare."""
+        return None if self.invested <= 0 else self.pnl / self.invested * HUNDRED
+
+
+def totals(lines: Iterable[Line]) -> Totals:
+    value = invested = pnl = ZERO
+    count = missing = 0
+    for line in lines:
+        count += 1
+        value += line.value
+        if line.invested is None:
+            missing += 1
+            continue
+        invested += line.invested
+        pnl += line.value - line.invested
+    return Totals(value, invested, pnl, count, missing)
+
+
+def split(lines: Iterable[Line]) -> tuple[list[Line], list[Line]]:
+    """(advised, memo)."""
+    advised: list[Line] = []
+    memo: list[Line] = []
+    for line in lines:
+        (advised if line.advised else memo).append(line)
+    return advised, memo
+
+
+def group_by[K](lines: Iterable[Line], key: Callable[[Line], K]) -> dict[K, list[Line]]:
+    out: dict[K, list[Line]] = {}
+    for line in lines:
+        out.setdefault(key(line), []).append(line)
+    return out
+
+
+def age_days(as_of: date, today: date) -> int:
+    return (today - as_of).days
+
+
+def is_stale(as_of: date, today: date) -> bool:
+    return age_days(as_of, today) > STALE_ACCOUNT_DAYS
