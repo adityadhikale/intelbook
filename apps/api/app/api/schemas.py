@@ -492,3 +492,122 @@ class UploadStaleOverrideIn(ApiModel):
 
 class UploadAcknowledgedOut(OutModel):
     acknowledged: int
+
+
+# --- Valuation and consolidated holdings (PLAN.md §12, §17) ---
+
+
+class TotalsOut(OutModel):
+    value: str
+    invested: str
+    unrealised_pnl: str
+    return_on_cost_pct: str | None
+    lines: int
+    lines_without_cost: int
+
+
+class AdvisedMemoOut(OutModel):
+    advised: TotalsOut
+    memo: TotalsOut
+
+
+class BreakdownRowOut(AdvisedMemoOut):
+    key: str | None
+    label: str
+
+
+class AccountValuationOut(AdvisedMemoOut):
+    account_id: str
+    account_code: str
+    label: str | None
+    account_type: str
+    holder_id: str
+    holder_name: str
+    sleeve: str | None
+    is_advised: bool
+    as_of_date: str | None
+    version_num: int | None
+    age_days: int | None
+    stale: bool | None
+    has_data: bool
+
+
+class ValuationOut(AdvisedMemoOut):
+    client_id: str
+    as_of_date: str
+    method: str
+    data_quality: str
+    currency: str
+    accounts: list[AccountValuationOut]
+    by_holder: list[BreakdownRowOut]
+    by_sleeve: list[BreakdownRowOut]
+    by_asset_class: list[BreakdownRowOut]
+    accounts_without_data: list[str]
+
+
+class PositionAccountOut(OutModel):
+    account_id: str
+    account_code: str
+    holder_id: str
+    quantity: str
+    avg_cost: str | None
+    value: str
+    invested: str | None
+
+
+class PositionOut(OutModel):
+    instrument_id: str
+    name: str
+    isin: str | None
+    asset_class: str
+    sector: str | None
+    quantity: str
+    value: str
+    invested: str
+    unrealised_pnl: str
+    return_on_cost_pct: str | None
+    lines_without_cost: int
+    account_count: int
+    cost_differs_for_holder: bool
+    accounts: list[PositionAccountOut]
+
+
+class TopHoldingOut(OutModel):
+    instrument_id: str
+    name: str
+    value: str
+    weight_pct: str | None
+
+
+class LargestStockOut(OutModel):
+    name: str
+    weight_pct: str | None
+
+
+class SectorWeightOut(OutModel):
+    sector: str
+    value: str
+    weight_pct: str | None
+
+
+class ConcentrationOut(OutModel):
+    basis: str
+    gross_value: str
+    top10_pct: str | None
+    top10: list[TopHoldingOut]
+    largest_stock: LargestStockOut | None
+    sectors: list[SectorWeightOut]
+    single_amc_pct: str | None
+
+
+class ConsolidatedOut(OutModel):
+    client_id: str
+    as_of_date: str
+    method: str
+    data_quality: str
+    currency: str
+    advised_total: str
+    positions: list[PositionOut]
+    overlaps: list[PositionOut]
+    memo: list[PositionOut]
+    concentration: ConcentrationOut

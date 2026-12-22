@@ -1,8 +1,8 @@
 "use client";
 
 // Client Overview (PLAN.md §15 screen 5), first version: the client's details and business
-// lines and holders. KPI tiles stay empty until holdings exist; accounts arrive next.
-import { ArrowLeft } from "lucide-react";
+// lines and holders, with the portfolio figures from the valuation endpoint.
+import { ArrowLeft, Layers } from "lucide-react";
 import Link from "next/link";
 
 import { useClientsGetClient } from "@/api/generated/intelbook";
@@ -11,11 +11,11 @@ import { AccountsSection } from "@/components/accounts/AccountsSection";
 import { HoldersSection } from "@/components/holders/HoldersSection";
 import { CLIENT_TYPE_LABEL, label, RISK_PROFILE_LABEL } from "@/lib/clients";
 import { formatDate, formatDateTime } from "@/lib/format";
+import { PortfolioPanel } from "@/components/portfolio/PortfolioPanel";
+import { Button } from "@/components/ui/button";
 import { TemplateMenu } from "@/components/uploads/TemplateMenu";
 import { usePermissions } from "@/hooks/usePermissions";
 import { toApiError } from "@/services/api";
-
-const KPIS = ["Advised net worth", "Invested", "P&L", "Return on cost"];
 
 function Detail({ term, children }: { term: string; children: React.ReactNode }) {
   return (
@@ -60,20 +60,20 @@ export function ClientOverview({ id }: { id: string }) {
             <span className="tabular-nums text-muted-foreground">{c.clientCode}</span>
             <ClientStatusBadge status={c.status} />
           </div>
-          {can("edit_in_portal") ? <TemplateMenu clientId={c.id} /> : null}
+          <div className="flex items-center gap-2">
+            <Button asChild size="sm" variant="outline">
+              <Link href={`/clients/${c.id}/consolidated`}>
+                <Layers className="size-4" />
+                Consolidated holdings
+              </Link>
+            </Button>
+            {can("edit_in_portal") ? <TemplateMenu clientId={c.id} /> : null}
+          </div>
         </div>
         <BusinessLineBadges lines={c.businessLines} />
       </div>
 
-      <section aria-label="Key figures" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {KPIS.map((kpi) => (
-          <div key={kpi} className="grid gap-1 rounded-lg border p-4">
-            <span className="text-xs text-muted-foreground">{kpi}</span>
-            <span className="text-xl font-semibold tabular-nums">—</span>
-            <span className="text-xs text-muted-foreground">No holdings yet</span>
-          </div>
-        ))}
-      </section>
+      <PortfolioPanel clientId={c.id} />
 
       <section aria-label="Client details" className="rounded-lg border p-4">
         <dl className="grid grid-cols-2 gap-4 md:grid-cols-4">

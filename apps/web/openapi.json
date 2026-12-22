@@ -621,6 +621,129 @@
         "title": "AccountUpdateBody",
         "type": "object"
       },
+      "AccountValuationOut": {
+        "properties": {
+          "accountCode": {
+            "title": "Accountcode",
+            "type": "string"
+          },
+          "accountId": {
+            "title": "Accountid",
+            "type": "string"
+          },
+          "accountType": {
+            "title": "Accounttype",
+            "type": "string"
+          },
+          "advised": {
+            "$ref": "#/components/schemas/TotalsOut"
+          },
+          "ageDays": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agedays"
+          },
+          "asOfDate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asofdate"
+          },
+          "hasData": {
+            "title": "Hasdata",
+            "type": "boolean"
+          },
+          "holderId": {
+            "title": "Holderid",
+            "type": "string"
+          },
+          "holderName": {
+            "title": "Holdername",
+            "type": "string"
+          },
+          "isAdvised": {
+            "title": "Isadvised",
+            "type": "boolean"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "memo": {
+            "$ref": "#/components/schemas/TotalsOut"
+          },
+          "sleeve": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sleeve"
+          },
+          "stale": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stale"
+          },
+          "versionNum": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Versionnum"
+          }
+        },
+        "required": [
+          "advised",
+          "memo",
+          "accountId",
+          "accountCode",
+          "label",
+          "accountType",
+          "holderId",
+          "holderName",
+          "sleeve",
+          "isAdvised",
+          "asOfDate",
+          "versionNum",
+          "ageDays",
+          "stale",
+          "hasData"
+        ],
+        "title": "AccountValuationOut",
+        "type": "object"
+      },
       "AdminUserOut": {
         "properties": {
           "createdAt": {
@@ -738,6 +861,39 @@
           "alias"
         ],
         "title": "AliasBody",
+        "type": "object"
+      },
+      "BreakdownRowOut": {
+        "properties": {
+          "advised": {
+            "$ref": "#/components/schemas/TotalsOut"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "memo": {
+            "$ref": "#/components/schemas/TotalsOut"
+          }
+        },
+        "required": [
+          "advised",
+          "memo",
+          "key",
+          "label"
+        ],
+        "title": "BreakdownRowOut",
         "type": "object"
       },
       "BusinessLineIn": {
@@ -1193,6 +1349,75 @@
         "title": "ClientUpdateBody",
         "type": "object"
       },
+      "ConcentrationOut": {
+        "properties": {
+          "basis": {
+            "title": "Basis",
+            "type": "string"
+          },
+          "grossValue": {
+            "title": "Grossvalue",
+            "type": "string"
+          },
+          "largestStock": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LargestStockOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sectors": {
+            "items": {
+              "$ref": "#/components/schemas/SectorWeightOut"
+            },
+            "title": "Sectors",
+            "type": "array"
+          },
+          "singleAmcPct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Singleamcpct"
+          },
+          "top10": {
+            "items": {
+              "$ref": "#/components/schemas/TopHoldingOut"
+            },
+            "title": "Top10",
+            "type": "array"
+          },
+          "top10Pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Top10Pct"
+          }
+        },
+        "required": [
+          "basis",
+          "grossValue",
+          "top10Pct",
+          "top10",
+          "largestStock",
+          "sectors",
+          "singleAmcPct"
+        ],
+        "title": "ConcentrationOut",
+        "type": "object"
+      },
       "ConfirmBody": {
         "additionalProperties": false,
         "properties": {
@@ -1220,6 +1445,72 @@
           "code"
         ],
         "title": "ConfirmBody",
+        "type": "object"
+      },
+      "ConsolidatedOut": {
+        "properties": {
+          "advisedTotal": {
+            "title": "Advisedtotal",
+            "type": "string"
+          },
+          "asOfDate": {
+            "title": "Asofdate",
+            "type": "string"
+          },
+          "clientId": {
+            "title": "Clientid",
+            "type": "string"
+          },
+          "concentration": {
+            "$ref": "#/components/schemas/ConcentrationOut"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "dataQuality": {
+            "title": "Dataquality",
+            "type": "string"
+          },
+          "memo": {
+            "items": {
+              "$ref": "#/components/schemas/PositionOut"
+            },
+            "title": "Memo",
+            "type": "array"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "overlaps": {
+            "items": {
+              "$ref": "#/components/schemas/PositionOut"
+            },
+            "title": "Overlaps",
+            "type": "array"
+          },
+          "positions": {
+            "items": {
+              "$ref": "#/components/schemas/PositionOut"
+            },
+            "title": "Positions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "clientId",
+          "asOfDate",
+          "method",
+          "dataQuality",
+          "currency",
+          "advisedTotal",
+          "positions",
+          "overlaps",
+          "memo",
+          "concentration"
+        ],
+        "title": "ConsolidatedOut",
         "type": "object"
       },
       "DeleteBody": {
@@ -1437,6 +1728,40 @@
           "data"
         ],
         "title": "Envelope[ClientOut]",
+        "type": "object"
+      },
+      "Envelope_ConsolidatedOut_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ConsolidatedOut"
+          },
+          "isSuccess": {
+            "title": "Issuccess",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "required": [
+          "isSuccess",
+          "message",
+          "data"
+        ],
+        "title": "Envelope[ConsolidatedOut]",
         "type": "object"
       },
       "Envelope_EnrollmentConfirmedOut_": {
@@ -2227,6 +2552,40 @@
           "data"
         ],
         "title": "Envelope[UploadReviewOut]",
+        "type": "object"
+      },
+      "Envelope_ValuationOut_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ValuationOut"
+          },
+          "isSuccess": {
+            "title": "Issuccess",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "required": [
+          "isSuccess",
+          "message",
+          "data"
+        ],
+        "title": "Envelope[ValuationOut]",
         "type": "object"
       },
       "Envelope_list_AccountOut__": {
@@ -5018,6 +5377,31 @@
         "title": "InviteBody",
         "type": "object"
       },
+      "LargestStockOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "weightPct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weightpct"
+          }
+        },
+        "required": [
+          "name",
+          "weightPct"
+        ],
+        "title": "LargestStockOut",
+        "type": "object"
+      },
       "LoginBody": {
         "additionalProperties": false,
         "properties": {
@@ -5215,6 +5599,165 @@
           "fullName"
         ],
         "title": "PersonOut",
+        "type": "object"
+      },
+      "PositionAccountOut": {
+        "properties": {
+          "accountCode": {
+            "title": "Accountcode",
+            "type": "string"
+          },
+          "accountId": {
+            "title": "Accountid",
+            "type": "string"
+          },
+          "avgCost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avgcost"
+          },
+          "holderId": {
+            "title": "Holderid",
+            "type": "string"
+          },
+          "invested": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invested"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "accountId",
+          "accountCode",
+          "holderId",
+          "quantity",
+          "avgCost",
+          "value",
+          "invested"
+        ],
+        "title": "PositionAccountOut",
+        "type": "object"
+      },
+      "PositionOut": {
+        "properties": {
+          "accountCount": {
+            "title": "Accountcount",
+            "type": "integer"
+          },
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/PositionAccountOut"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
+          "assetClass": {
+            "title": "Assetclass",
+            "type": "string"
+          },
+          "costDiffersForHolder": {
+            "title": "Costdiffersforholder",
+            "type": "boolean"
+          },
+          "instrumentId": {
+            "title": "Instrumentid",
+            "type": "string"
+          },
+          "invested": {
+            "title": "Invested",
+            "type": "string"
+          },
+          "isin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isin"
+          },
+          "linesWithoutCost": {
+            "title": "Lineswithoutcost",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "string"
+          },
+          "returnOnCostPct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Returnoncostpct"
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector"
+          },
+          "unrealisedPnl": {
+            "title": "Unrealisedpnl",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "instrumentId",
+          "name",
+          "isin",
+          "assetClass",
+          "sector",
+          "quantity",
+          "value",
+          "invested",
+          "unrealisedPnl",
+          "returnOnCostPct",
+          "linesWithoutCost",
+          "accountCount",
+          "costDiffersForHolder",
+          "accounts"
+        ],
+        "title": "PositionOut",
         "type": "object"
       },
       "ProductCreateBody": {
@@ -5590,6 +6133,36 @@
         ],
         "title": "Role",
         "type": "string"
+      },
+      "SectorWeightOut": {
+        "properties": {
+          "sector": {
+            "title": "Sector",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          },
+          "weightPct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weightpct"
+          }
+        },
+        "required": [
+          "sector",
+          "value",
+          "weightPct"
+        ],
+        "title": "SectorWeightOut",
+        "type": "object"
       },
       "SessionOut": {
         "description": "A new signed-in session: the access token (the refresh token is in the cookie).",
@@ -6246,6 +6819,86 @@
           "password"
         ],
         "title": "TokenPasswordBody",
+        "type": "object"
+      },
+      "TopHoldingOut": {
+        "properties": {
+          "instrumentId": {
+            "title": "Instrumentid",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          },
+          "weightPct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weightpct"
+          }
+        },
+        "required": [
+          "instrumentId",
+          "name",
+          "value",
+          "weightPct"
+        ],
+        "title": "TopHoldingOut",
+        "type": "object"
+      },
+      "TotalsOut": {
+        "properties": {
+          "invested": {
+            "title": "Invested",
+            "type": "string"
+          },
+          "lines": {
+            "title": "Lines",
+            "type": "integer"
+          },
+          "linesWithoutCost": {
+            "title": "Lineswithoutcost",
+            "type": "integer"
+          },
+          "returnOnCostPct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Returnoncostpct"
+          },
+          "unrealisedPnl": {
+            "title": "Unrealisedpnl",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "invested",
+          "unrealisedPnl",
+          "returnOnCostPct",
+          "lines",
+          "linesWithoutCost"
+        ],
+        "title": "TotalsOut",
         "type": "object"
       },
       "UpdateBody": {
@@ -7164,6 +7817,87 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "ValuationOut": {
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/AccountValuationOut"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
+          "accountsWithoutData": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Accountswithoutdata",
+            "type": "array"
+          },
+          "advised": {
+            "$ref": "#/components/schemas/TotalsOut"
+          },
+          "asOfDate": {
+            "title": "Asofdate",
+            "type": "string"
+          },
+          "byAssetClass": {
+            "items": {
+              "$ref": "#/components/schemas/BreakdownRowOut"
+            },
+            "title": "Byassetclass",
+            "type": "array"
+          },
+          "byHolder": {
+            "items": {
+              "$ref": "#/components/schemas/BreakdownRowOut"
+            },
+            "title": "Byholder",
+            "type": "array"
+          },
+          "bySleeve": {
+            "items": {
+              "$ref": "#/components/schemas/BreakdownRowOut"
+            },
+            "title": "Bysleeve",
+            "type": "array"
+          },
+          "clientId": {
+            "title": "Clientid",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "dataQuality": {
+            "title": "Dataquality",
+            "type": "string"
+          },
+          "memo": {
+            "$ref": "#/components/schemas/TotalsOut"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          }
+        },
+        "required": [
+          "advised",
+          "memo",
+          "clientId",
+          "asOfDate",
+          "method",
+          "dataQuality",
+          "currency",
+          "accounts",
+          "byHolder",
+          "bySleeve",
+          "byAssetClass",
+          "accountsWithoutData"
+        ],
+        "title": "ValuationOut",
         "type": "object"
       }
     }
@@ -8855,6 +9589,68 @@
         ]
       }
     },
+    "/api/v1/intelbook/clients/{client_id}/consolidated": {
+      "get": {
+        "operationId": "portfolio_client_consolidated",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "As-of date; default today",
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "As-of date; default today",
+              "title": "Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_ConsolidatedOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Client Consolidated",
+        "tags": [
+          "portfolio"
+        ]
+      }
+    },
     "/api/v1/intelbook/clients/{client_id}/holders": {
       "get": {
         "operationId": "holders_list_holders",
@@ -9000,6 +9796,68 @@
         "summary": "Download For Client",
         "tags": [
           "templates"
+        ]
+      }
+    },
+    "/api/v1/intelbook/clients/{client_id}/valuation": {
+      "get": {
+        "operationId": "portfolio_client_valuation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "As-of date; default today",
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "As-of date; default today",
+              "title": "Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_ValuationOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Client Valuation",
+        "tags": [
+          "portfolio"
         ]
       }
     },

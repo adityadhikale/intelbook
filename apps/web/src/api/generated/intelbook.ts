@@ -39,6 +39,7 @@ import type {
   EnvelopeAccountOut,
   EnvelopeAdminUserOut,
   EnvelopeClientOut,
+  EnvelopeConsolidatedOut,
   EnvelopeEnrollmentConfirmedOut,
   EnvelopeEnrollmentOut,
   EnvelopeFeeScheduleOut,
@@ -77,6 +78,7 @@ import type {
   EnvelopeUploadChangeOut,
   EnvelopeUploadOut,
   EnvelopeUploadReviewOut,
+  EnvelopeValuationOut,
   FeeBody,
   HTTPValidationError,
   HolderCreateBody,
@@ -92,6 +94,8 @@ import type {
   LoginBody,
   MergeBody,
   MfaVerifyBody,
+  PortfolioClientConsolidatedParams,
+  PortfolioClientValuationParams,
   ProductCreateBody,
   ProductDeleteBody,
   ProductUpdateBody,
@@ -2803,6 +2807,107 @@ export const useAccountsCreateAccount = <TError = ErrorType<HTTPValidationError>
     }
 
 /**
+ * @summary Client Consolidated
+ */
+export const portfolioClientConsolidated = (
+    clientId: string,
+    params?: PortfolioClientConsolidatedParams,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeConsolidatedOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/consolidated`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getPortfolioClientConsolidatedQueryKey = (clientId: string,
+    params?: PortfolioClientConsolidatedParams,) => {
+    return [
+    `/api/v1/intelbook/clients/${clientId}/consolidated`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getPortfolioClientConsolidatedQueryOptions = <TData = Awaited<ReturnType<typeof portfolioClientConsolidated>>, TError = ErrorType<HTTPValidationError>>(clientId: string,
+    params?: PortfolioClientConsolidatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof portfolioClientConsolidated>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPortfolioClientConsolidatedQueryKey(clientId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof portfolioClientConsolidated>>> = ({ signal }) => portfolioClientConsolidated(clientId,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: clientId !== null && clientId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof portfolioClientConsolidated>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type PortfolioClientConsolidatedQueryResult = NonNullable<Awaited<ReturnType<typeof portfolioClientConsolidated>>>
+export type PortfolioClientConsolidatedQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary Client Consolidated */
+export function usePortfolioClientConsolidated<TData = Awaited<ReturnType<typeof portfolioClientConsolidated>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    params: undefined |  PortfolioClientConsolidatedParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof portfolioClientConsolidated>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof portfolioClientConsolidated>>,
+          TError,
+          Awaited<ReturnType<typeof portfolioClientConsolidated>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Client Consolidated */
+export function usePortfolioClientConsolidated<TData = Awaited<ReturnType<typeof portfolioClientConsolidated>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    params?: PortfolioClientConsolidatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof portfolioClientConsolidated>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof portfolioClientConsolidated>>,
+          TError,
+          Awaited<ReturnType<typeof portfolioClientConsolidated>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Client Consolidated */
+export function usePortfolioClientConsolidated<TData = Awaited<ReturnType<typeof portfolioClientConsolidated>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    params?: PortfolioClientConsolidatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof portfolioClientConsolidated>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Client Consolidated */
+export function usePortfolioClientConsolidated<TData = Awaited<ReturnType<typeof portfolioClientConsolidated>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    params?: PortfolioClientConsolidatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof portfolioClientConsolidated>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getPortfolioClientConsolidatedQueryOptions(clientId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
  * @summary List Holders
  */
 export const holdersListHolders = (
@@ -3051,6 +3156,107 @@ export function useTemplatesDownloadForClient<TData = Awaited<ReturnType<typeof 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getTemplatesDownloadForClientQueryOptions(clientId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Client Valuation
+ */
+export const portfolioClientValuation = (
+    clientId: string,
+    params?: PortfolioClientValuationParams,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeValuationOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/valuation`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getPortfolioClientValuationQueryKey = (clientId: string,
+    params?: PortfolioClientValuationParams,) => {
+    return [
+    `/api/v1/intelbook/clients/${clientId}/valuation`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getPortfolioClientValuationQueryOptions = <TData = Awaited<ReturnType<typeof portfolioClientValuation>>, TError = ErrorType<HTTPValidationError>>(clientId: string,
+    params?: PortfolioClientValuationParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof portfolioClientValuation>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPortfolioClientValuationQueryKey(clientId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof portfolioClientValuation>>> = ({ signal }) => portfolioClientValuation(clientId,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: clientId !== null && clientId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof portfolioClientValuation>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type PortfolioClientValuationQueryResult = NonNullable<Awaited<ReturnType<typeof portfolioClientValuation>>>
+export type PortfolioClientValuationQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary Client Valuation */
+export function usePortfolioClientValuation<TData = Awaited<ReturnType<typeof portfolioClientValuation>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    params: undefined |  PortfolioClientValuationParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof portfolioClientValuation>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof portfolioClientValuation>>,
+          TError,
+          Awaited<ReturnType<typeof portfolioClientValuation>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Client Valuation */
+export function usePortfolioClientValuation<TData = Awaited<ReturnType<typeof portfolioClientValuation>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    params?: PortfolioClientValuationParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof portfolioClientValuation>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof portfolioClientValuation>>,
+          TError,
+          Awaited<ReturnType<typeof portfolioClientValuation>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Client Valuation */
+export function usePortfolioClientValuation<TData = Awaited<ReturnType<typeof portfolioClientValuation>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    params?: PortfolioClientValuationParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof portfolioClientValuation>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Client Valuation */
+export function usePortfolioClientValuation<TData = Awaited<ReturnType<typeof portfolioClientValuation>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    params?: PortfolioClientValuationParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof portfolioClientValuation>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getPortfolioClientValuationQueryOptions(clientId,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
