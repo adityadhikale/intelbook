@@ -393,6 +393,36 @@ describe("Review actions", () => {
     await waitFor(() => expect(screen.queryByText(/Your decisions are saved/)).toBeNull());
   });
 
+  it("asks to create an unknown client, needs the business lines, and sends them", async () => {
+    signedInAs("analyst");
+    const ask = {
+      id: "n1", code: "D-105", level: "decision", sheetName: "Client", rowNumber: null, columnName: null,
+      message: "Create new client CCL-000777? No client has this ID yet.", acknowledged: false, changeId: null,
+    };
+    server.on("GET /uploads/u1", [200, ok({ ...upload, clientId: null, clientCode: null, clientName: null, errorCount: 0 })]);
+    server.on("GET /uploads/u1/issues", [200, ok([ask])]);
+    server.on("GET /uploads/u1/changes", [200, ok([])]);
+    server.on("POST /uploads/u1/new-client", [200, ok({ ...upload, status: "uploaded" })]);
+    renderWithClient(<UploadProgress id="u1" />);
+    expect(await screen.findByText(/Create new client CCL-000777\?/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Create client" }));
+    expect(await screen.findByText("Choose at least one business line.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: "PMS" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create client" }));
+    expect(await screen.findByText("Choose the PMS category.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("PMS category"), { target: { value: "nri" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Outer PMS" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create client" }));
+    await waitFor(() =>
+      expect(server.calls.find((c) => c.path === "/uploads/u1/new-client")?.body).toEqual({
+        businessLines: [
+          { businessLine: "pms", category: "nri" },
+          { businessLine: "outer_pms", category: null },
+        ],
+      }),
+    );
+  });
+
   it("can create a new instrument instead", async () => {
     signedInAs("analyst");
     const unmatched = change({

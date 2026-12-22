@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -177,6 +178,16 @@ async def _identify(db: AsyncSession, result: ReadResult, extra: list[Issue]) ->
             select(Client).where(Client.client_code == code, Client.is_deleted.is_(False))
         )
     ).scalar_one_or_none()
+
+
+CLIENT_ID = re.compile(r"^CCL-[0-9]{6}$")
+
+
+def _unknown_code(result: ReadResult) -> str | None:
+    """The Client ID the file names, when it is a well-formed ID."""
+    sheet = result.sheets.get("Client")
+    code = result.meta.get("client_code") or (sheet[0].values.get("client_code") if sheet else None)
+    return str(code) if code and CLIENT_ID.fullmatch(str(code)) else None
 
 
 def today_in_india() -> date:
@@ -377,6 +388,20 @@ async def _finish(
             )
         await _checks(db, upload, client, result, extra)
         extra.extend(analysed.issues)
+        if client is None and result.structure_ok and result.sheets.get("Client"):
+            has_errors = any(i.level == "error" for i in [*result.issues, *extra])
+            new_code = None if has_errors else _unknown_code(result)
+            if new_code:
+                extra.append(
+                    Issue(
+                        "D-105",
+                        "decision",
+                        f"Create new client {new_code}? No client has this ID yet. If you "
+                        "confirm, IntelBook creates it from the Client sheet and checks the "
+                        "rest of the file against it.",
+                        sheet="Client",
+                    )
+                )
         issues = capped([*result.issues, *extra])
         stored = (
             await store_change_set(db, upload, analysed.change_set, carry.decisions, carry.ticked)

@@ -50,6 +50,20 @@ def identifier(values: Mapping[str, Any]) -> str | None:
     return None
 
 
+def slot_of(sheet: str | None, folio: Any, maturity: Any, name: Any = None) -> str:
+    """What tells two lines of one instrument apart in one account and date (E-240): the folio
+    of a mutual fund; the maturity date and the description of a cash or deposit line. Empty for
+    any other line, so a second line of the same instrument there is still a duplicate. A blank
+    and a missing value agree."""
+    if sheet == "Mutual Funds":
+        return re.sub(r"\s+", "", str(folio)).casefold() if folio not in (None, "") else ""
+    if sheet == "Cash & Others":
+        day = str(maturity)[:10] if maturity not in (None, "") else ""
+        text = re.sub(r"[^0-9a-z]+", " ", str(name or "").casefold()).strip()
+        return f"{day}~{text}" if day or text else ""
+    return ""
+
+
 LIMITS = {"quantity": 10**16, "avg_cost": 10**12, "invested": 10**16, "market": 10**16, "fx": 10**6}
 
 

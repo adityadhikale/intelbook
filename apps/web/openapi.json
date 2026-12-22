@@ -9998,6 +9998,42 @@
         "title": "UploadBlockerOut",
         "type": "object"
       },
+      "UploadBusinessLine": {
+        "additionalProperties": false,
+        "description": "One business line of a client made from an upload; a category except for Outer PMS.",
+        "properties": {
+          "businessLine": {
+            "enum": [
+              "ria",
+              "pms",
+              "outer_pms"
+            ],
+            "title": "Businessline",
+            "type": "string"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "enum": [
+                  "individual",
+                  "non_individual",
+                  "nri"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          }
+        },
+        "required": [
+          "businessLine"
+        ],
+        "title": "UploadBusinessLine",
+        "type": "object"
+      },
       "UploadChangeOut": {
         "properties": {
           "accountCode": {
@@ -10383,6 +10419,25 @@
           "apply"
         ],
         "title": "UploadMissingIn",
+        "type": "object"
+      },
+      "UploadNewClientIn": {
+        "additionalProperties": false,
+        "properties": {
+          "businessLines": {
+            "items": {
+              "$ref": "#/components/schemas/UploadBusinessLine"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Businesslines",
+            "type": "array"
+          }
+        },
+        "required": [
+          "businessLines"
+        ],
+        "title": "UploadNewClientIn",
         "type": "object"
       },
       "UploadOut": {
@@ -16552,6 +16607,60 @@
           }
         },
         "summary": "Tick Missing",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/api/v1/intelbook/uploads/{upload_id}/new-client": {
+      "post": {
+        "description": "Confirm \"Create new client CCL-xxxxxx?\": the client is made from the file's Client sheet\nwith the business lines given, and the checks start again against it.",
+        "operationId": "uploads_create_new_client",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Upload Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadNewClientIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_UploadOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create New Client",
         "tags": [
           "uploads"
         ]

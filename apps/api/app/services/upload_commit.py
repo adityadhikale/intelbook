@@ -129,7 +129,13 @@ async def blockers(db: AsyncSession, upload: Upload) -> list[Blocker]:
     if upload.status != "review_required":
         return [Blocker("status", "This upload is not waiting for review.")]
     if upload.client_id is None:
-        return [Blocker("client", "No existing client was found for this file.")]
+        return [
+            Blocker(
+                "client",
+                "No existing client was found for this file. Decide whether to create the "
+                "new client, or discard the upload.",
+            )
+        ]
     run = (UploadIssue.upload_id == upload.id, UploadIssue.run_no == upload.run_no)
     errors = await _count(db, *run, UploadIssue.level == "error")
     if errors:
@@ -218,7 +224,11 @@ async def _lock(db: AsyncSession, upload_id: uuid.UUID) -> tuple[Upload, Client]
     """The client first, then the upload: the order every committer uses."""
     first = (await get_upload(db, upload_id)).upload
     if first.client_id is None:
-        raise AppError(409, "No existing client was found for this file.")
+        raise AppError(
+            409,
+            "No existing client was found for this file. Decide whether to create the "
+            "new client, or discard the upload.",
+        )
     client = (
         await db.execute(
             select(Client)

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
@@ -445,6 +445,17 @@ class UploadBlockerOut(OutModel):
 
 class UploadDiscardIn(ApiModel):
     reason: str | None = None
+
+
+class UploadBusinessLine(ApiModel):
+    """One business line of a client made from an upload; a category except for Outer PMS."""
+
+    business_line: Literal["ria", "pms", "outer_pms"]
+    category: Literal["individual", "non_individual", "nri"] | None = None
+
+
+class UploadNewClientIn(ApiModel):
+    business_lines: list[UploadBusinessLine] = Field(min_length=1, max_length=3)
 
 
 class UploadReviewOut(OutModel):

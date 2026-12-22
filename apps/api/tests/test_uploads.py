@@ -23,6 +23,7 @@ from app.db.session import session_factory
 from app.services.upload_processing import process_upload
 from app.storage.file_store import LocalFileStore
 from app.template.spec import LoadedSpec, load_spec
+from app.template.writer import TemplateRequest, write_template
 from main import create_app
 from tests.conftest import make_settings
 from tests.db_support import APP_URL, OWNER_URL, rebuild_schema, requires_db
@@ -282,6 +283,49 @@ async def test_a_client_id_that_disagrees_is_e104(
     issues = _issues(client, tokens, up["id"])
     assert "E-104" in [i["code"] for i in issues]
     assert "does not match this file" in next(i for i in issues if i["code"] == "E-104")["message"]
+
+
+async def test_an_unknown_client_id_asks_to_create_the_client(
+    client: TestClient, tokens: Tokens, factory: async_sessionmaker[AsyncSession], files: Any
+) -> None:
+    code = "CCL-000777"
+    wb = load_workbook(
+        BytesIO(write_template(loader("IB-T1.0"), TemplateRequest(client_code=code)))
+    )
+    sheet = wb["Client"]
+    sheet["B3"], sheet["B4"], sheet["B9"] = "Brand New Family", "family", "prospect"
+    out = BytesIO()
+    wb.save(out)
+    up = _send(client, tokens, out.getvalue()).json()["data"]
+    await _process(factory, files, up["id"])
+    got = client.get(f"{BASE}/uploads/{up['id']}", headers=tokens["analyst"]).json()["data"]
+    assert got["status"] == "review_required" and got["clientId"] is None
+    (ask,) = [i for i in _issues(client, tokens, up["id"]) if i["code"] == "D-105"]
+    assert ask["level"] == "decision"
+    assert ask["message"].startswith(f"Create new client {code}?")
+    commit = client.post(f"{BASE}/uploads/{up['id']}/commit", headers=tokens["analyst"])
+    assert commit.status_code == 409 and "create the new client" in commit.json()["message"]
+
+    url = f"{BASE}/uploads/{up['id']}/new-client"
+    lines = {"businessLines": [{"businessLine": "pms", "category": "nri"}]}
+    assert client.post(url, json=lines, headers=tokens["viewer"]).status_code == 403
+    bad = {"businessLines": [{"businessLine": "outer_pms", "category": "nri"}]}
+    assert client.post(url, json=bad, headers=tokens["analyst"]).status_code == 400
+    r = client.post(url, json=lines, headers=tokens["analyst"])
+    assert r.status_code == 200, r.text
+    assert r.json()["data"]["clientCode"] == code and r.json()["data"]["status"] == "uploaded"
+    found = client.get(f"{BASE}/clients", params={"q": code}, headers=tokens["analyst"])
+    (made,) = found.json()["data"]
+    assert (made["name"], made["clientType"], made["status"]) == (
+        "Brand New Family", "family", "prospect",
+    )  # fmt: skip
+    assert [(x["businessLine"], x["category"]) for x in made["businessLines"]] == [("pms", "nri")]
+    assert client.post(url, json=lines, headers=tokens["analyst"]).status_code == 409  # not now
+
+    await _process(factory, files, up["id"])  # the checks run again, against the new client
+    again = client.get(f"{BASE}/uploads/{up['id']}", headers=tokens["analyst"]).json()["data"]
+    assert again["status"] == "review_required" and again["clientId"] == made["id"]
+    assert "D-105" not in [i["code"] for i in _issues(client, tokens, up["id"])]
 
 
 async def test_a_vanished_file_fails_the_upload(

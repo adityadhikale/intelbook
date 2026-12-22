@@ -194,7 +194,7 @@ export function UploadProgress({ id }: { id: string }) {
         return (
           <>
             <IssueList title="Errors" issues={all.filter((i) => i.level === "error")} {...common} />
-            <IssueList title="Decisions needed" issues={all.filter((i) => i.level === "decision")} {...common} />
+            <IssueList title="Decisions needed" issues={all.filter((i) => i.level === "decision")} {...common} canDecide={review} />
             <IssueList title="Warnings" issues={all.filter((i) => i.level === "warning")} {...common} canAcknowledge={review} />
             <IssueList title="Notes" issues={all.filter((i) => i.level === "info")} {...common} />
           </>

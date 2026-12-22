@@ -14,11 +14,13 @@ import {
 import type { UploadIssueOut } from "@/api/generated/model";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { NewClientDecision } from "@/components/uploads/NewClientDecision";
 import { Input } from "@/components/ui/input";
 import { usePermissions } from "@/hooks/usePermissions";
 import { toApiError } from "@/services/api";
 
 const STALE = "W-002";
+const NEW_CLIENT = "D-105"; // "Create new client?"
 
 function where(issue: UploadIssueOut): string {
   const parts = [issue.sheetName, issue.rowNumber ? `row ${issue.rowNumber}` : null];
@@ -74,12 +76,14 @@ export function IssueList({
   uploadId,
   staleOverridden = false,
   canAcknowledge = false,
+  canDecide = false,
 }: {
   title: string;
   issues: UploadIssueOut[];
   uploadId: string;
   staleOverridden?: boolean;
   canAcknowledge?: boolean;
+  canDecide?: boolean;
 }) {
   const queryClient = useQueryClient();
   const one = useUploadsAcknowledgeIssue();
@@ -137,6 +141,7 @@ export function IssueList({
             </span>
             {where(i) ? <span className="text-xs text-muted-foreground">{where(i)}</span> : null}
             {canAcknowledge && i.code === STALE ? <Override uploadId={uploadId} overridden={staleOverridden} /> : null}
+            {canDecide && i.code === NEW_CLIENT ? <NewClientDecision uploadId={uploadId} /> : null}
             {canAcknowledge && i.code !== STALE ? (
               <label className="flex w-fit items-center gap-2 text-xs">
                 <input

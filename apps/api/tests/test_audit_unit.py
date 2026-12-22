@@ -210,7 +210,7 @@ def test_states_never_carry_secrets() -> None:
 
 
 def test_event_types_cover_the_plan_list() -> None:
-    assert len(EVENT_TYPES) == 47  # the plan list (46) and INSTRUMENT_SEED_LOAD
+    assert len(EVENT_TYPES) == 48  # the plan list (46), INSTRUMENT_SEED_LOAD, UPLOAD_NEW_CLIENT
     assert {"LOGIN", "PAN_REVEAL", "UPLOAD_COMMITTED", "AUDIT_CHAIN_VERIFIED"} <= EVENT_TYPES
 
 

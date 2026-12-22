@@ -32,6 +32,7 @@ from app.api.schemas import (
     UploadDiscardIn,
     UploadIssueOut,
     UploadMissingIn,
+    UploadNewClientIn,
     UploadOut,
     UploadReviewOut,
     UploadStaleOverrideIn,
@@ -222,6 +223,30 @@ async def stale_override(
 ) -> Any:
     await actions.override_stale(db, request_info(request), auth, upload_id, body.reason)
     return ok(service.upload_view(await service.get_upload(db, upload_id)), "Override recorded.")
+
+
+@router.post("/{upload_id}/new-client", response_model=Envelope[UploadOut], **OUT)
+async def create_new_client(
+    upload_id: uuid.UUID,
+    body: UploadNewClientIn,
+    request: Request,
+    auth: Writer,
+    db: DbSession,
+    store: Store,
+) -> Any:
+    """Confirm "Create new client CCL-xxxxxx?": the client is made from the file's Client sheet
+    with the business lines given, and the checks start again against it."""
+    directory = request.app.state.settings.template_spec_dir
+    await actions.create_client_from_upload(
+        db,
+        store,
+        lambda version: load_spec(directory, version),
+        request_info(request),
+        auth,
+        upload_id,
+        [(v.business_line, v.category) for v in body.business_lines],
+    )
+    return ok(service.upload_view(await service.get_upload(db, upload_id)), "Client created.")
 
 
 @router.post("/{upload_id}/reprocess", response_model=Envelope[UploadOut], **OUT)

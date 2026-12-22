@@ -22,6 +22,7 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any, Literal
 
+from app.template.holdingline import slot_of
 from app.template.matcher import Candidate, LineMatch, Scored
 from app.template.reader import Issue, ReadResult, Row, shown
 from app.template.sheetdiff import StagedRow
@@ -64,6 +65,11 @@ class PriorLine:
     values: Mapping[str, Any]  # the COMPARED fields
     market_value_inr: Decimal | None
     invested_inr: Decimal | None
+    slot: str = ""  # folio or maturity date: tells two lines of one instrument apart
+
+    @property
+    def key(self) -> str:
+        return f"{self.instrument_id}|{self.slot}" if self.slot else str(self.instrument_id)
 
 
 @dataclass(frozen=True)
@@ -72,7 +78,7 @@ class Prior:
     as_of_date: date
     invested_inr: Decimal | None
     market_value_inr: Decimal | None
-    lines: Mapping[uuid.UUID, PriorLine]  # by instrument
+    lines: Mapping[str, PriorLine]  # by PriorLine.key: the instrument, and its slot if any
 
 
 @dataclass(frozen=True)
@@ -139,6 +145,7 @@ class _Line:
     derived: bool  # invested was worked out as Qty x Avg Cost (I-401)
     listed: bool | None
     instrument: Candidate | None
+    slot: str = ""  # folio, or maturity date and description: see slot_of
 
     @property
     def created(self) -> bool:
@@ -152,7 +159,7 @@ class _Line:
     @property
     def key(self) -> str:
         if self.instrument is not None:
-            return str(self.instrument.id)
+            return f"{self.instrument.id}|{self.slot}" if self.slot else str(self.instrument.id)
         return f"{'new' if self.created else 'unmatched'}:{self.sheet}:{self.row}"
 
 
@@ -238,6 +245,9 @@ def _parse(
         derived=derived,
         listed=listed if isinstance(listed, bool) else None,
         instrument=match.instrument if match is not None else None,
+        slot=slot_of(
+            sheet, values.get("folio"), values.get("maturity_date"), values.get("instrument_name")
+        ),
     )
 
 
@@ -328,7 +338,7 @@ def _stage_group(
     has_invested = has_value = False
     for line in lines:
         quantity = line.values.get("quantity")
-        old = prior.lines.get(line.instrument.id) if prior and line.instrument else None
+        old = prior.lines.get(line.key) if prior and line.instrument else None
         if line.match is not None and line.match.status in ("matched", "suggested", "created"):
             batch.rows_matched += 1
         if quantity is not None and quantity == 0:  # a zero position is a sale, not a holding
@@ -370,7 +380,7 @@ def _stage_group(
         _invested_zero(out, line)
     if prior is not None and not pending:
         for old_line in prior.lines.values():
-            if str(old_line.instrument_id) in seen:
+            if old_line.key in seen:
                 continue
             sheet = old_line.sheet or next(
                 (n for n, classes in allowed.items() if old_line.asset_class in classes),
@@ -381,7 +391,7 @@ def _stage_group(
                 row=None,
                 account_code=code,
                 as_of_date=as_of,
-                natural_key=str(old_line.instrument_id),
+                natural_key=old_line.key,
                 change_type="removed",
                 target_id=old_line.id,
                 old_values={"instrument_name": old_line.name, **as_json(old_line.values)},

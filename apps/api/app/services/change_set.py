@@ -39,6 +39,7 @@ from app.template.changeset import (
     build_change_set,
     candidates_json,
 )
+from app.template.holdingline import slot_of
 from app.template.matcher import Outcome
 from app.template.reader import ReadResult
 from app.template.sheetdiff import stage_sheets
@@ -201,6 +202,12 @@ async def _priors(
                     values=_prior_values(line),
                     market_value_inr=line.market_value_inr,
                     invested_inr=line.invested_inr,
+                    slot=slot_of(
+                        line.source_sheet,
+                        (line.extra or {}).get("folio"),
+                        (line.extra or {}).get("maturity_date"),
+                        line.raw_name,
+                    ),
                 )
             )
     priors: dict[tuple[str, date], Prior | None] = {
@@ -212,7 +219,7 @@ async def _priors(
             as_of_date=snap.as_of_date,
             invested_inr=snap.invested_inr,
             market_value_inr=snap.market_value_inr,
-            lines={ln.instrument_id: ln for ln in lines.get(snap.id, [])},
+            lines={ln.key: ln for ln in lines.get(snap.id, [])},
         )
     return priors
 

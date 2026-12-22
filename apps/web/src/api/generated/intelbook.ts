@@ -139,6 +139,7 @@ import type {
   UploadDecisionIn,
   UploadDiscardIn,
   UploadMissingIn,
+  UploadNewClientIn,
   UploadStaleOverrideIn,
   UploadsListChangesParams,
   UploadsListUploadsParams,
@@ -8897,6 +8898,79 @@ export const useUploadsTickMissing = <TError = ErrorType<HTTPValidationError>,
         TContext
       > => {
       return useMutation(getUploadsTickMissingMutationOptions(options), queryClient);
+    }
+
+/**
+ * Confirm "Create new client CCL-xxxxxx?": the client is made from the file's Client sheet
+ * with the business lines given, and the checks start again against it.
+ * @summary Create New Client
+ */
+export const uploadsCreateNewClient = (
+    uploadId: string,
+    uploadNewClientIn: BodyType<UploadNewClientIn>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeUploadOut>(
+      {url: `/api/v1/intelbook/uploads/${uploadId}/new-client`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: uploadNewClientIn, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUploadsCreateNewClientMutationKey = () => ['uploadsCreateNewClient'] as const;
+
+export const getUploadsCreateNewClientMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadsCreateNewClient>>, TError,UploadsCreateNewClientMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadsCreateNewClient>>, TError,UploadsCreateNewClientMutationVariables, TContext> => {
+
+const mutationKey = getUploadsCreateNewClientMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadsCreateNewClient>>, UploadsCreateNewClientMutationVariables> = (props) => {
+          const {uploadId,data} = props ?? {};
+
+          return  uploadsCreateNewClient(uploadId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadsCreateNewClientMutationResult = NonNullable<Awaited<ReturnType<typeof uploadsCreateNewClient>>>
+    export type UploadsCreateNewClientMutationBody = BodyType<UploadNewClientIn>
+    export type UploadsCreateNewClientMutationError = ErrorType<HTTPValidationError>
+    export type UploadsCreateNewClientMutationVariables = {uploadId: string;data: BodyType<UploadNewClientIn>}
+
+    /**
+ * Confirm "Create new client CCL-xxxxxx?": the client is made from the file's Client sheet
+ * with the business lines given, and the checks start again against it.
+ * @summary Create New Client
+ */
+export const useUploadsCreateNewClient = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadsCreateNewClient>>, TError,UploadsCreateNewClientMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof uploadsCreateNewClient>>,
+        TError,
+        UploadsCreateNewClientMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUploadsCreateNewClientMutationOptions(options), queryClient);
     }
 
 /**

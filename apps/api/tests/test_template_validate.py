@@ -319,6 +319,39 @@ def test_the_same_instrument_twice_for_an_account_and_date_is_e240(blank: bytes)
     assert issues[1].row == 5
 
 
+def test_one_fund_in_two_folios_and_two_cash_lines_that_differ_are_not_duplicates(
+    blank: bytes,
+) -> None:
+    def fund(wb: Workbook, row: int, folio: str | None) -> None:
+        put(wb, "Mutual Funds", row, account_code="A1", as_of_date=date(2026, 12, 1),
+            instrument_name="Beta Fund", amfi_code="119551", folio=folio, quantity=1,
+            invested=1, market_value=1)  # fmt: skip
+
+    def cash(wb: Workbook, row: int, name: str, maturity: date | None) -> None:
+        put(wb, "Cash & Others", row, account_code="A1", as_of_date=date(2026, 12, 1),
+            instrument_name=name, cash_type="fd", maturity_date=maturity,
+            market_value=5)  # fmt: skip
+
+    def change(wb: Workbook) -> None:
+        base(wb)
+        fund(wb, 2, "F-1")
+        fund(wb, 3, "F-2")  # another folio: fine
+        fund(wb, 4, "f-1")  # the first folio again: a duplicate
+        fund(wb, 5, None)
+        fund(wb, 6, None)  # no folio twice: a duplicate
+        cash(wb, 2, "FD HDFC", date(2027, 3, 1))
+        cash(wb, 3, "FD HDFC", date(2027, 6, 1))  # another maturity: fine
+        cash(wb, 4, "FD ICICI", date(2027, 3, 1))  # another description: fine
+        cash(wb, 5, "fd  hdfc", date(2027, 3, 1))  # the first one again: a duplicate
+
+    issues = run(blank, change)
+    assert [(i.code, i.sheet, i.row) for i in issues] == [
+        ("E-240", "Mutual Funds", 4),
+        ("E-240", "Mutual Funds", 6),
+        ("E-240", "Cash & Others", 5),
+    ]
+
+
 def test_an_isin_repeated_on_two_sheets_is_one_instrument_but_a_name_is_not(
     blank: bytes,
 ) -> None:

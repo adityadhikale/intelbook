@@ -58,6 +58,7 @@ class Instrument(StandardColumns, Base):
         Index("ix_ib_instruments_nse_symbol", "nse_symbol"),
         Index("ix_ib_instruments_bse_code", "bse_code"),
         Index("ix_ib_instruments_amfi_code", "amfi_code"),
+        Index("ix_ib_instruments_ticker", "ticker", postgresql_where=text("ticker IS NOT NULL")),
         Index("ix_ib_instruments_status", "status"),
         Index(
             "ix_ib_instruments_name_trgm",

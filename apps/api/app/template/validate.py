@@ -17,6 +17,7 @@ from decimal import Decimal
 from typing import Any
 
 from app.core.security.pan import pan_matches_type
+from app.template.holdingline import slot_of
 from app.template.reader import Issue, ReadResult, Row, shown
 from app.template.spec import Sheet
 
@@ -378,8 +379,9 @@ def _identity(sheet: Sheet, row: Row) -> tuple[str, bool] | None:
 
 
 def _duplicate_lines(run: _Run, sheets: list[Sheet]) -> None:
-    """E-240: one instrument twice for one account and date."""
-    first: dict[tuple[str, date, str], tuple[str, int]] = {}
+    """E-240: one instrument twice for one account and date. Two fund lines with different folios,
+    and two cash lines with a different maturity date or description, are different lines."""
+    first: dict[tuple[str, date, str, str], tuple[str, int]] = {}
     for sheet in sheets:
         if sheet.apply != "holdings_snapshot":
             continue
@@ -389,7 +391,13 @@ def _duplicate_lines(run: _Run, sheets: list[Sheet]) -> None:
             who = _identity(sheet, row)
             if account is None or not isinstance(as_of, date) or who is None:
                 continue
-            key = (account, as_of, who[0])
+            slot = slot_of(
+                sheet.name,
+                row.values.get("folio"),
+                row.values.get("maturity_date"),
+                row.values.get("instrument_name"),
+            )
+            key = (account, as_of, who[0], slot)
             if key not in first:
                 first[key] = (sheet.name, row.number)
                 continue

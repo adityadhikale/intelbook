@@ -20,6 +20,7 @@ from app.template.changeset import (
     Tolerances,
     build_change_set,
 )
+from app.template.holdingline import slot_of
 from app.template.matcher import Candidate, LineMatch
 from app.template.reader import ReadResult, read_workbook
 from app.template.writer import TemplateRequest, write_template
@@ -66,9 +67,7 @@ def line(instrument: Candidate, **values: Any) -> PriorLine:
 
 def prior(day: date, *lines: PriorLine, value: int | None = None) -> Prior:
     total = Decimal(value) if value is not None else sum((ln.market_value_inr or 0) for ln in lines)
-    return Prior(
-        uuid.uuid4(), day, Decimal(1000), Decimal(total), {ln.instrument_id: ln for ln in lines}
-    )
+    return Prior(uuid.uuid4(), day, Decimal(1000), Decimal(total), {ln.key: ln for ln in lines})
 
 
 def build(
@@ -111,6 +110,35 @@ def test_with_no_snapshot_every_line_is_added_and_totals_are_summed(blank: bytes
     assert cs.changes[0].natural_key == str(ALPHA.id)
 
 
+def test_one_fund_in_two_folios_is_two_lines_compared_one_by_one(blank: bytes) -> None:
+    fund = Candidate(uuid.uuid4(), "Beta Fund", "mutual_fund", "active")
+
+    def change(wb: Workbook) -> None:
+        base(wb)
+        for row, folio, qty in ((2, "F-1", 10), (3, "F-2", 7)):
+            put(wb, "Mutual Funds", row, account_code="A1", as_of_date=D1,
+                instrument_name="Beta Fund", amfi_code="119551", folio=folio, quantity=qty,
+                invested=1000, market_value=1200)  # fmt: skip
+
+    def old(folio: str, qty: int) -> PriorLine:
+        values = {**line(fund).values, "quantity": Decimal(qty)}
+        return PriorLine(
+            uuid.uuid4(), fund.id, fund.name, "Mutual Funds", "mutual_fund", values,
+            Decimal(1200), Decimal(1000), slot_of("Mutual Funds", folio, None),
+        )  # fmt: skip
+
+    f1, f2, f3 = old("F-1", 10), old("F-2", 5), old("F-3", 4)  # F-3 is not in the file
+    p = Prior(uuid.uuid4(), D1, Decimal(3000), Decimal(3600), {x.key: x for x in (f1, f2, f3)})
+    cs = build(
+        read(blank, change), [hit("Mutual Funds", 2, fund), hit("Mutual Funds", 3, fund)],
+        {("A1", D1): p},
+    )  # fmt: skip
+    assert [(c.change_type, c.target_id) for c in cs.changes] == [
+        ("unchanged", f1.id), ("updated", f2.id), ("removed", f3.id),
+    ]  # fmt: skip
+    assert len({c.natural_key for c in cs.changes}) == 3
+
+
 def test_a_line_that_is_not_matched_yet_is_added_with_no_target(blank: bytes) -> None:
     def change(wb: Workbook) -> None:
         base(wb)
@@ -142,7 +170,7 @@ def test_unchanged_updated_and_removed_against_the_snapshot(blank: bytes) -> Non
     removed = cs.changes[2]
     assert (removed.row, removed.target_id, removed.new_values) == (
         None,
-        p.lines[gamma.id].id,
+        p.lines[str(gamma.id)].id,
         None,
     )
     (w304,) = [i for i in cs.issues if i.code == "W-304"]

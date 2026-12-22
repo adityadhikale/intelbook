@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 import io
 import uuid
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
@@ -20,11 +21,16 @@ from app.core.errors import AppError
 from app.core.roles import Role
 from app.models.instrument import Instrument
 from app.models.upload import Upload, UploadChange, UploadIssue
+from app.models.user import User
+from app.services import clients as clients_service
 from app.services import jobs
 from app.services.audit import AuditEvent, write_audit
 from app.services.auth import AuthContext, RequestInfo
+from app.services.upload_processing import CLIENT_ID
 from app.services.uploads import get_upload
 from app.storage.file_store import FileStore, FileStoreError
+from app.template.reader import read_workbook
+from app.template.spec import LoadedSpec
 
 # Rows a person can decide: holdings lines the matcher could not settle on its own.
 DECIDABLE = ("holdings_snapshot",)
@@ -260,6 +266,109 @@ async def reprocess(db: AsyncSession, upload_id: uuid.UUID) -> Upload:
     await jobs.enqueue(db, "process_upload", {"upload_id": str(upload_id)}, commit=False)
     await db.commit()
     return upload
+
+
+async def create_client_from_upload(
+    db: AsyncSession,
+    store: FileStore,
+    load_spec: Callable[[str], LoadedSpec],
+    ctx: RequestInfo,
+    auth: AuthContext,
+    upload_id: uuid.UUID,
+    lines: list[tuple[str, str | None]],
+) -> Upload:
+    """The decision "Create new client CCL-xxxxxx?" (PLAN.md §10.2 step 5): the client is made
+    from the file's Client sheet, the person chooses the business lines (the sheet has none),
+    and the checks run again so the rest of the file is reviewed against the new client. Nothing
+    of the file is applied before the commit."""
+    upload = await _open(db, upload_id)
+    if upload.client_id is not None:
+        raise AppError(409, "This file already belongs to a client.")
+    if upload.error_count:
+        raise AppError(409, "Fix the errors in the file first, then upload it again.")
+    open_decision = (
+        await db.execute(
+            select(UploadIssue.id).where(
+                UploadIssue.upload_id == upload.id,
+                UploadIssue.run_no == upload.run_no,
+                UploadIssue.code == "D-105",
+            )
+        )
+    ).first()
+    if open_decision is None:
+        raise AppError(409, "This file does not ask for a new client.")
+    chosen = clients_service.validate_lines(lines)
+    try:
+        data = await store.get(upload.storage_path)
+    except FileStoreError:
+        raise AppError(503, "The file could not be read. Try again shortly.") from None
+    result = await asyncio.to_thread(read_workbook, data, load_spec)
+    rows = result.sheets.get("Client") or []
+    code = result.meta.get("client_code") or (rows[0].values.get("client_code") if rows else None)
+    if not rows or not code or not CLIENT_ID.fullmatch(str(code)):
+        raise AppError(409, "The Client sheet does not give a Client ID.")
+    values = rows[0].values
+    manager_id: uuid.UUID | None = None
+    if values.get("relationship_manager"):
+        name = str(values["relationship_manager"]).strip()
+        found = list(
+            (
+                await db.execute(
+                    select(User).where(User.full_name == name, User.is_active.is_(True))
+                )
+            ).scalars()
+        )
+        if len(found) != 1:
+            raise AppError(409, f"{name} is not exactly one active IntelBook user.")
+        manager_id = found[0].id
+    upload_key = upload.id
+    await db.commit()  # nothing changed yet: release the upload row; create_client commits
+    try:
+        made = await clients_service.create_client(
+            db,
+            ctx,
+            auth,
+            client_code=str(code),
+            name=str(values.get("name") or "").strip(),
+            client_type=str(values.get("client_type") or ""),
+            status=str(values.get("status") or ""),
+            onboarding_date=values.get("onboarding_date"),
+            relationship_manager_id=manager_id,
+            risk_profile=values.get("risk_profile"),
+            notes=(str(values["notes"]).strip() or None) if values.get("notes") else None,
+            business_lines=chosen,
+        )
+    except AppError as exc:
+        if exc.status_code == 409:
+            raise AppError(
+                409,
+                f"Client ID {code} is already in use (or belonged to a deleted client). "
+                "If the client exists, run the checks again.",
+            ) from None
+        raise
+    # The client is made: link it whatever happened to the upload meanwhile.
+    upload = (
+        await db.execute(
+            select(Upload)
+            .where(Upload.id == upload_key)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one()
+    if upload.client_id is None:
+        upload.client_id = made.client.id
+        await write_audit(
+            db,
+            _event(
+                "UPLOAD_NEW_CLIENT",
+                upload,
+                ctx,
+                auth,
+                {"clientCode": made.client.client_code, "lines": sorted(chosen)},
+            ),
+        )
+    await db.commit()
+    return await reprocess(db, upload_key)
 
 
 def _mark(data: bytes, issues: list[tuple[str | None, int | None, str | None, str, str]]) -> bytes:
