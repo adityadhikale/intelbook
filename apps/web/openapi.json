@@ -2596,6 +2596,40 @@
         "title": "Envelope[HolderOut]",
         "type": "object"
       },
+      "Envelope_HoldingEditOut_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/HoldingEditOut"
+          },
+          "isSuccess": {
+            "title": "Issuccess",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "required": [
+          "isSuccess",
+          "message",
+          "data"
+        ],
+        "title": "Envelope[HoldingEditOut]",
+        "type": "object"
+      },
       "Envelope_InstrumentAliasOut_": {
         "properties": {
           "data": {
@@ -4813,6 +4847,377 @@
           }
         },
         "title": "HolderUpdateBody",
+        "type": "object"
+      },
+      "HoldingEditOut": {
+        "description": "The new version after a line was edited, added or removed.",
+        "properties": {
+          "accountId": {
+            "title": "Accountid",
+            "type": "string"
+          },
+          "asOfDate": {
+            "title": "Asofdate",
+            "type": "string"
+          },
+          "committedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Committedat"
+          },
+          "committedBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Committedby"
+          },
+          "editReason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Editreason"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "investedInr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Investedinr"
+          },
+          "lineCount": {
+            "title": "Linecount",
+            "type": "integer"
+          },
+          "lineId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lineid"
+          },
+          "marketValueInr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marketvalueinr"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "supersedesId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supersedesid"
+          },
+          "uploadId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uploadid"
+          },
+          "versionNum": {
+            "title": "Versionnum",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "accountId",
+          "asOfDate",
+          "versionNum",
+          "status",
+          "source",
+          "uploadId",
+          "supersedesId",
+          "editReason",
+          "investedInr",
+          "marketValueInr",
+          "lineCount",
+          "committedBy",
+          "committedAt",
+          "lineId"
+        ],
+        "title": "HoldingEditOut",
+        "type": "object"
+      },
+      "HoldingLineCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "asOfDate": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asofdate"
+          },
+          "avgCost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avgcost"
+          },
+          "currency": {
+            "default": "INR",
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "type": "string"
+          },
+          "fxRate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fxrate"
+          },
+          "instrumentId": {
+            "format": "uuid",
+            "title": "Instrumentid",
+            "type": "string"
+          },
+          "invested": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invested"
+          },
+          "isAdvised": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isadvised"
+          },
+          "marketValue": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Marketvalue"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "reason": {
+            "maxLength": 1000,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "instrumentId",
+          "quantity",
+          "marketValue",
+          "reason"
+        ],
+        "title": "HoldingLineCreate",
+        "type": "object"
+      },
+      "HoldingLineDelete": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "maxLength": 1000,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "HoldingLineDelete",
+        "type": "object"
+      },
+      "HoldingLineUpdate": {
+        "additionalProperties": false,
+        "description": "Only the fields sent change. The rupee amounts and the profit are worked out again.",
+        "properties": {
+          "avgCost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avgcost"
+          },
+          "fxRate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fxrate"
+          },
+          "invested": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invested"
+          },
+          "isAdvised": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isadvised"
+          },
+          "marketValue": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marketvalue"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "reason": {
+            "maxLength": 1000,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "HoldingLineUpdate",
         "type": "object"
       },
       "InstrumentAliasOut": {
@@ -8777,6 +9182,17 @@
             ],
             "title": "Investedinr"
           },
+          "investedNative": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Investednative"
+          },
           "isAdvised": {
             "title": "Isadvised",
             "type": "boolean"
@@ -8794,6 +9210,10 @@
           },
           "marketValueInr": {
             "title": "Marketvalueinr",
+            "type": "string"
+          },
+          "marketValueNative": {
+            "title": "Marketvaluenative",
             "type": "string"
           },
           "quantity": {
@@ -8836,6 +9256,8 @@
           "fxRate",
           "investedInr",
           "marketValueInr",
+          "investedNative",
+          "marketValueNative",
           "unrealisedPnlInr",
           "isAdvised"
         ],
@@ -10364,6 +10786,59 @@
         "summary": "Add Account Fees",
         "tags": [
           "products"
+        ]
+      }
+    },
+    "/api/v1/intelbook/accounts/{account_id}/holding-lines": {
+      "post": {
+        "operationId": "holding-lines_add_holding_line",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HoldingLineCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_HoldingEditOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Holding Line",
+        "tags": [
+          "holding-lines"
         ]
       }
     },
@@ -13663,6 +14138,110 @@
         "summary": "Reveal Pan",
         "tags": [
           "holders"
+        ]
+      }
+    },
+    "/api/v1/intelbook/holding-lines/{line_id}": {
+      "delete": {
+        "operationId": "holding-lines_remove_holding_line",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Line Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HoldingLineDelete"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_HoldingEditOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Holding Line",
+        "tags": [
+          "holding-lines"
+        ]
+      },
+      "patch": {
+        "operationId": "holding-lines_update_holding_line",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Line Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HoldingLineUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_HoldingEditOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Holding Line",
+        "tags": [
+          "holding-lines"
         ]
       }
     },

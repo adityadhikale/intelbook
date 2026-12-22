@@ -166,11 +166,13 @@ export function RecordDialog({
 }
 
 export function ArchiveDialog({
-  title, onConfirm, onClose,
+  title, onConfirm, onClose, description, confirmLabel = "Archive",
 }: {
   title: string;
   onConfirm: (reason: string) => Promise<void>;
   onClose: () => void;
+  description?: string;
+  confirmLabel?: string;
 }) {
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -198,7 +200,8 @@ export function ArchiveDialog({
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
-            It leaves the lists but is kept, with who archived it and why. Nothing is deleted for good.
+            {description ??
+              "It leaves the lists but is kept, with who archived it and why. Nothing is deleted for good."}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} noValidate className="grid gap-4">
@@ -210,7 +213,7 @@ export function ArchiveDialog({
           />
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
-            <Button type="submit" variant="destructive" disabled={busy}>Archive</Button>
+            <Button type="submit" variant="destructive" disabled={busy}>{confirmLabel}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

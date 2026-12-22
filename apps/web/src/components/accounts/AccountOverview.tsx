@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { useAccountsGetAccount } from "@/api/generated/intelbook";
+import { HoldingsSection } from "@/components/accounts/HoldingsSection";
 import { SnapshotTimeline } from "@/components/accounts/SnapshotTimeline";
 import { AccountDialog } from "@/components/accounts/AccountDialog";
 import { InvestmentsSection } from "@/components/investments/InvestmentsSection";
@@ -107,10 +108,7 @@ export function AccountOverview({ clientId, accountId }: { clientId: string; acc
 
       <InvestmentsSection accountId={accountId} />
 
-      <section className="grid gap-2" aria-label="Holdings">
-        <h2 className="text-base font-semibold">Holdings</h2>
-        <p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">No holdings yet.</p>
-      </section>
+      <HoldingsSection accountId={accountId} advised={a.isAdvised} />
 
       <SnapshotTimeline accountId={accountId} />
 

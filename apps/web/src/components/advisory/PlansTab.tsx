@@ -24,7 +24,7 @@ import {
 } from "@/components/ui/dialog";
 import {
   LINE_STATUS_OPTIONS, LINE_TYPE_LABEL, LINE_TYPE_OPTIONS, PLAN_STATUS_LABEL, PLAN_STATUS_OPTIONS,
-  LINE_STATUS_LABEL, word,
+  LINE_STATUS_LABEL, plain, word,
 } from "@/lib/advisory";
 import { formatDate } from "@/lib/format";
 import { ASSET_CLASS_LABEL, percent, rupees } from "@/lib/portfolio";
@@ -33,10 +33,6 @@ import { toApiError } from "@/services/api";
 const TH = "h-9 px-3 text-left text-xs font-medium whitespace-nowrap text-muted-foreground";
 const TD = "px-3 py-2 text-sm align-top";
 const CONTROL = "h-9 w-full rounded-md border bg-background px-2 text-sm";
-
-/** "55.000000" -> "55": the API pads its decimals. */
-const plain = (value: string | null | undefined) =>
-  !value ? "" : value.includes(".") ? value.replace(/\.?0+$/, "") : value;
 
 interface LineState {
   target: string; // "ac:equity" or "pr:<product id>"

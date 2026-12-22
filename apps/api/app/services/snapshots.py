@@ -125,6 +125,8 @@ def _line_view(line: HoldingLine, instrument: Instrument) -> dict[str, Any]:
         "avgCost": _money(line.avg_cost),
         "currency": line.currency,
         "fxRate": _money(line.fx_rate),
+        "investedNative": _money(line.invested_native),
+        "marketValueNative": _money(line.market_value_native),
         "investedInr": _money(line.invested_inr),
         "marketValueInr": _money(line.market_value_inr),
         "unrealisedPnlInr": _money(line.unrealised_pnl_inr),

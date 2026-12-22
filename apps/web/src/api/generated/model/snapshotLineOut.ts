@@ -14,9 +14,11 @@ export interface SnapshotLineOut {
   instrumentId: string;
   instrumentName: string;
   investedInr: string | null;
+  investedNative: string | null;
   isAdvised: boolean;
   isin: string | null;
   marketValueInr: string;
+  marketValueNative: string;
   quantity: string;
   sourceSheet: string | null;
   unrealisedPnlInr: string | null;

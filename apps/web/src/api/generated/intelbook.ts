@@ -51,6 +51,7 @@ import type {
   EnvelopeEnrollmentOut,
   EnvelopeFeeScheduleOut,
   EnvelopeHolderOut,
+  EnvelopeHoldingEditOut,
   EnvelopeInstrumentAliasOut,
   EnvelopeInstrumentDetailOut,
   EnvelopeInvestmentOut,
@@ -99,6 +100,9 @@ import type {
   HolderCreateBody,
   HolderDeleteBody,
   HolderUpdateBody,
+  HoldingLineCreate,
+  HoldingLineDelete,
+  HoldingLineUpdate,
   InstrumentCreateBody,
   InstrumentUpdateBody,
   InstrumentsListInstrumentsParams,
@@ -544,6 +548,73 @@ export const useProductsAddAccountFees = <TError = ErrorType<HTTPValidationError
         TContext
       > => {
       return useMutation(getProductsAddAccountFeesMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary Add Holding Line
+ */
+export const holdingLinesAddHoldingLine = (
+    accountId: string,
+    holdingLineCreate: BodyType<HoldingLineCreate>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeHoldingEditOut>(
+      {url: `/api/v1/intelbook/accounts/${accountId}/holding-lines`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: holdingLineCreate, signal
+    },
+      options);
+    }
+
+
+
+
+export const getHoldingLinesAddHoldingLineMutationKey = () => ['holdingLinesAddHoldingLine'] as const;
+
+export const getHoldingLinesAddHoldingLineMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof holdingLinesAddHoldingLine>>, TError,HoldingLinesAddHoldingLineMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof holdingLinesAddHoldingLine>>, TError,HoldingLinesAddHoldingLineMutationVariables, TContext> => {
+
+const mutationKey = getHoldingLinesAddHoldingLineMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof holdingLinesAddHoldingLine>>, HoldingLinesAddHoldingLineMutationVariables> = (props) => {
+          const {accountId,data} = props ?? {};
+
+          return  holdingLinesAddHoldingLine(accountId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type HoldingLinesAddHoldingLineMutationResult = NonNullable<Awaited<ReturnType<typeof holdingLinesAddHoldingLine>>>
+    export type HoldingLinesAddHoldingLineMutationBody = BodyType<HoldingLineCreate>
+    export type HoldingLinesAddHoldingLineMutationError = ErrorType<HTTPValidationError>
+    export type HoldingLinesAddHoldingLineMutationVariables = {accountId: string;data: BodyType<HoldingLineCreate>}
+
+    /** @summary Add Holding Line */
+export const useHoldingLinesAddHoldingLine = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof holdingLinesAddHoldingLine>>, TError,HoldingLinesAddHoldingLineMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof holdingLinesAddHoldingLine>>,
+        TError,
+        HoldingLinesAddHoldingLineMutationVariables,
+        TContext
+      > => {
+      return useMutation(getHoldingLinesAddHoldingLineMutationOptions(options), queryClient);
     }
 
 /**
@@ -5754,6 +5825,140 @@ export const useHoldersRevealPan = <TError = ErrorType<HTTPValidationError>,
         TContext
       > => {
       return useMutation(getHoldersRevealPanMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary Remove Holding Line
+ */
+export const holdingLinesRemoveHoldingLine = (
+    lineId: string,
+    holdingLineDelete: BodyType<HoldingLineDelete>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeHoldingEditOut>(
+      {url: `/api/v1/intelbook/holding-lines/${lineId}`, method: 'DELETE',
+      headers: {'Content-Type': 'application/json', },
+      data: holdingLineDelete, signal
+    },
+      options);
+    }
+
+
+
+
+export const getHoldingLinesRemoveHoldingLineMutationKey = () => ['holdingLinesRemoveHoldingLine'] as const;
+
+export const getHoldingLinesRemoveHoldingLineMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof holdingLinesRemoveHoldingLine>>, TError,HoldingLinesRemoveHoldingLineMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof holdingLinesRemoveHoldingLine>>, TError,HoldingLinesRemoveHoldingLineMutationVariables, TContext> => {
+
+const mutationKey = getHoldingLinesRemoveHoldingLineMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof holdingLinesRemoveHoldingLine>>, HoldingLinesRemoveHoldingLineMutationVariables> = (props) => {
+          const {lineId,data} = props ?? {};
+
+          return  holdingLinesRemoveHoldingLine(lineId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type HoldingLinesRemoveHoldingLineMutationResult = NonNullable<Awaited<ReturnType<typeof holdingLinesRemoveHoldingLine>>>
+    export type HoldingLinesRemoveHoldingLineMutationBody = BodyType<HoldingLineDelete>
+    export type HoldingLinesRemoveHoldingLineMutationError = ErrorType<HTTPValidationError>
+    export type HoldingLinesRemoveHoldingLineMutationVariables = {lineId: string;data: BodyType<HoldingLineDelete>}
+
+    /** @summary Remove Holding Line */
+export const useHoldingLinesRemoveHoldingLine = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof holdingLinesRemoveHoldingLine>>, TError,HoldingLinesRemoveHoldingLineMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof holdingLinesRemoveHoldingLine>>,
+        TError,
+        HoldingLinesRemoveHoldingLineMutationVariables,
+        TContext
+      > => {
+      return useMutation(getHoldingLinesRemoveHoldingLineMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary Update Holding Line
+ */
+export const holdingLinesUpdateHoldingLine = (
+    lineId: string,
+    holdingLineUpdate: BodyType<HoldingLineUpdate>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeHoldingEditOut>(
+      {url: `/api/v1/intelbook/holding-lines/${lineId}`, method: 'PATCH',
+      headers: {'Content-Type': 'application/json', },
+      data: holdingLineUpdate, signal
+    },
+      options);
+    }
+
+
+
+
+export const getHoldingLinesUpdateHoldingLineMutationKey = () => ['holdingLinesUpdateHoldingLine'] as const;
+
+export const getHoldingLinesUpdateHoldingLineMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof holdingLinesUpdateHoldingLine>>, TError,HoldingLinesUpdateHoldingLineMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof holdingLinesUpdateHoldingLine>>, TError,HoldingLinesUpdateHoldingLineMutationVariables, TContext> => {
+
+const mutationKey = getHoldingLinesUpdateHoldingLineMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof holdingLinesUpdateHoldingLine>>, HoldingLinesUpdateHoldingLineMutationVariables> = (props) => {
+          const {lineId,data} = props ?? {};
+
+          return  holdingLinesUpdateHoldingLine(lineId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type HoldingLinesUpdateHoldingLineMutationResult = NonNullable<Awaited<ReturnType<typeof holdingLinesUpdateHoldingLine>>>
+    export type HoldingLinesUpdateHoldingLineMutationBody = BodyType<HoldingLineUpdate>
+    export type HoldingLinesUpdateHoldingLineMutationError = ErrorType<HTTPValidationError>
+    export type HoldingLinesUpdateHoldingLineMutationVariables = {lineId: string;data: BodyType<HoldingLineUpdate>}
+
+    /** @summary Update Holding Line */
+export const useHoldingLinesUpdateHoldingLine = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof holdingLinesUpdateHoldingLine>>, TError,HoldingLinesUpdateHoldingLineMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof holdingLinesUpdateHoldingLine>>,
+        TError,
+        HoldingLinesUpdateHoldingLineMutationVariables,
+        TContext
+      > => {
+      return useMutation(getHoldingLinesUpdateHoldingLineMutationOptions(options), queryClient);
     }
 
 /**

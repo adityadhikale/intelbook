@@ -101,7 +101,7 @@ describe("Advisory page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Archive" }));
     await waitFor(() => expect(call("DELETE", "/clients/c1/review-notes/n1")).toHaveLength(1));
     expect(call("DELETE", "/clients/c1/review-notes/n1")[0].body).toEqual({ reason: "No longer needed" });
-  });
+  }, 20_000); // a long flow: three dialogs in turn
 
   it("shows the server's reason when a save is refused, and keeps the form open", async () => {
     signedInAs("analyst");

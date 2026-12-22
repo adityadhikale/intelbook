@@ -404,8 +404,16 @@ class SnapshotLineOut(OutModel):
     fx_rate: str
     invested_inr: str | None
     market_value_inr: str
+    invested_native: str | None
+    market_value_native: str
     unrealised_pnl_inr: str | None
     is_advised: bool
+
+
+class HoldingEditOut(SnapshotOut):
+    """The new version after a line was edited, added or removed."""
+
+    line_id: str | None
 
 
 class SnapshotDetailOut(SnapshotOut):

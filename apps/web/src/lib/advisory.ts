@@ -38,3 +38,7 @@ export const LINE_TYPE_OPTIONS = options(LINE_TYPE_LABEL);
 
 export const word = (labels: Record<string, string>, key: string | null | undefined): string =>
   key ? (labels[key] ?? key) : "—";
+
+/** "55.000000" -> "55": the API pads its decimals. */
+export const plain = (value: string | null | undefined): string =>
+  !value ? "" : value.includes(".") ? value.replace(/\.?0+$/, "") : value;
