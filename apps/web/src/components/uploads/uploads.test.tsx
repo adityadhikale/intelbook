@@ -448,6 +448,23 @@ describe("Review actions", () => {
     );
   });
 
+  it("shows a PMS reported return as percentage points and as a fraction", async () => {
+    signedInAs("analyst");
+    const base = { sheetName: "PMS Summary", accountCode: null, asOfDate: null, instrumentName: null, matchedInstrumentId: null, matchMethod: null, matchScore: null, candidates: null, decision: null, entityType: "pms_summary", applyMissing: false };
+    const rows = [
+      { ...base, id: "p1", rowNumber: 2, changeType: "updated", naturalKey: "a|2026-12-01", oldValues: { return_reported: "10", _record: "ACC-1 · 2026-12-01" }, newValues: { return_reported: "12.5", _record: "ACC-1 · 2026-12-01" }, changedFields: ["return_reported"] },
+      { ...base, id: "p2", rowNumber: 3, changeType: "added", naturalKey: "b|2026-12-01", oldValues: null, newValues: { return_reported: "0.5", total_value: "100", _record: "ACC-2 · 2026-12-01" }, changedFields: [] },
+    ];
+    server.on("GET /uploads/u1", [200, ok({ ...upload, errorCount: 0 })]);
+    server.on("GET /uploads/u1/issues", [200, ok([])]);
+    server.on("GET /uploads/u1/review", [200, ok({ ...review, sheets: [{ sheetName: "PMS Summary", added: 1, updated: 1, unchanged: 0, removed: 0, missing: 0 }] })]);
+    server.on("GET /uploads/u1/changes", [200, ok(rows)]);
+    renderWithClient(<UploadProgress id="u1" />);
+    expect(await screen.findByText("12.5% (0.125)")).toBeInTheDocument();
+    expect(screen.getByText("10% (0.1)")).toBeInTheDocument(); // the old value, struck through
+    expect(screen.getByText(/Return reported: 0\.5% \(0\.005\)/)).toBeInTheDocument();
+  });
+
   it("shows what stands in the way of a commit, and commits when nothing does", async () => {
     signedInAs("analyst");
     server.on("GET /uploads/u1", [200, ok({ ...upload, errorCount: 0 })]);

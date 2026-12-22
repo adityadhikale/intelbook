@@ -54,3 +54,21 @@ export function formatChange(before: unknown, after: unknown): { amount: string;
   if (b === 0) return { amount, percent: "—" };
   return { amount, percent: `${sign}${((delta / Math.abs(b)) * 100).toFixed(1)}%` };
 }
+
+/**
+ * A reported return, stored as percentage points (12.5 means 12.5%), shown as both forms:
+ * "12.5% (0.125)". The fraction is worked out by moving the decimal point, never by float
+ * arithmetic, and is for display only.
+ */
+export function formatReturn(value: unknown): string {
+  if (value === null || value === undefined || value === "") return "—";
+  const text = String(value).trim();
+  const m = /^([+-]?)(\d*)(?:\.(\d*))?$/.exec(text);
+  if (!m || (m[2] === "" && !m[3])) return text;
+  const [, sign, whole = "", frac = ""] = m;
+  const digits = (whole || "0").padStart(3, "0");
+  const fraction = `${digits.slice(0, -2)}.${digits.slice(-2)}${frac}`.replace(/\.?0+$/, "") || "0";
+  const points = `${whole || "0"}${frac ? `.${frac}` : ""}`.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
+  const minus = sign === "-" && Number(text) !== 0 ? "-" : "";
+  return `${minus}${points}% (${minus}${fraction})`;
+}

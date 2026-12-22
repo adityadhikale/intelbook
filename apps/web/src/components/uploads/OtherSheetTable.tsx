@@ -10,6 +10,7 @@ import { getUploadsListChangesQueryKey, useUploadsTickMissing } from "@/api/gene
 import type { UploadChangeOut } from "@/api/generated/model";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { formatReturn } from "@/lib/format";
 import { toApiError } from "@/services/api";
 
 const KIND_LABEL: Record<string, string> = {
@@ -25,7 +26,8 @@ const record = (c: UploadChangeOut): string => {
   return typeof values._record === "string" ? values._record : (c.naturalKey ?? "").split("|").join(" · ");
 };
 
-function show(value: unknown): string {
+function show(value: unknown, key?: string): string {
+  if (key === "return_reported") return formatReturn(value); // percentage points, both forms
   if (value === null || value === undefined || value === "") return "—";
   if (typeof value === "boolean") return value ? "Yes" : "No";
   return String(value);
@@ -40,8 +42,8 @@ function Details({ change }: { change: UploadChangeOut }) {
         {change.changedFields.map((f) => (
           <li key={f}>
             <span className="text-muted-foreground">{LABEL(f)}: </span>
-            <del title="Previous value" className="text-muted-foreground">{show(old[f])}</del>{" "}
-            <ins title="New value" className="no-underline font-medium">{show(next[f])}</ins>
+            <del title="Previous value" className="text-muted-foreground">{show(old[f], f)}</del>{" "}
+            <ins title="New value" className="no-underline font-medium">{show(next[f], f)}</ins>
           </li>
         ))}
       </ul>
@@ -52,7 +54,7 @@ function Details({ change }: { change: UploadChangeOut }) {
   if (change.changeType === "unchanged" || entries.length === 0) return <span className="text-xs text-muted-foreground">—</span>;
   return (
     <span className="text-xs text-muted-foreground">
-      {entries.map(([k, v]) => `${LABEL(k)}: ${show(v)}`).join(" · ")}
+      {entries.map(([k, v]) => `${LABEL(k)}: ${show(v, k)}`).join(" · ")}
     </span>
   );
 }
