@@ -35,6 +35,9 @@ import type {
   ClientCreateBody,
   ClientDeleteBody,
   ClientUpdateBody,
+  ClientViewCreate,
+  ClientViewUpdate,
+  ClientViewsListClientViewsParams,
   ClientsListClientsParams,
   ConfirmBody,
   DataRequestCreate,
@@ -45,6 +48,7 @@ import type {
   EnvelopeActionItemOut,
   EnvelopeAdminUserOut,
   EnvelopeClientOut,
+  EnvelopeClientViewOut,
   EnvelopeConsolidatedOut,
   EnvelopeDataRequestOut,
   EnvelopeEnrollmentConfirmedOut,
@@ -59,6 +63,7 @@ import type {
   EnvelopeListActionItemOut,
   EnvelopeListAdminUserOut,
   EnvelopeListClientOut,
+  EnvelopeListClientViewOut,
   EnvelopeListDataRequestOut,
   EnvelopeListFeeScheduleOut,
   EnvelopeListHolderOut,
@@ -3697,6 +3702,310 @@ export const useAdvisoryUpdateAllocationPlan = <TError = ErrorType<HTTPValidatio
         TContext
       > => {
       return useMutation(getAdvisoryUpdateAllocationPlanMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary List Client Views
+ */
+export const clientViewsListClientViews = (
+    clientId: string,
+    params?: ClientViewsListClientViewsParams,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListClientViewOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/client-views`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getClientViewsListClientViewsQueryKey = (clientId: string,
+    params?: ClientViewsListClientViewsParams,) => {
+    return [
+    `/api/v1/intelbook/clients/${clientId}/client-views`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getClientViewsListClientViewsQueryOptions = <TData = Awaited<ReturnType<typeof clientViewsListClientViews>>, TError = ErrorType<HTTPValidationError>>(clientId: string,
+    params?: ClientViewsListClientViewsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof clientViewsListClientViews>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getClientViewsListClientViewsQueryKey(clientId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof clientViewsListClientViews>>> = ({ signal }) => clientViewsListClientViews(clientId,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: clientId !== null && clientId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof clientViewsListClientViews>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ClientViewsListClientViewsQueryResult = NonNullable<Awaited<ReturnType<typeof clientViewsListClientViews>>>
+export type ClientViewsListClientViewsQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary List Client Views */
+export function useClientViewsListClientViews<TData = Awaited<ReturnType<typeof clientViewsListClientViews>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    params: undefined |  ClientViewsListClientViewsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof clientViewsListClientViews>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof clientViewsListClientViews>>,
+          TError,
+          Awaited<ReturnType<typeof clientViewsListClientViews>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Client Views */
+export function useClientViewsListClientViews<TData = Awaited<ReturnType<typeof clientViewsListClientViews>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    params?: ClientViewsListClientViewsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof clientViewsListClientViews>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof clientViewsListClientViews>>,
+          TError,
+          Awaited<ReturnType<typeof clientViewsListClientViews>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Client Views */
+export function useClientViewsListClientViews<TData = Awaited<ReturnType<typeof clientViewsListClientViews>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    params?: ClientViewsListClientViewsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof clientViewsListClientViews>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Client Views */
+export function useClientViewsListClientViews<TData = Awaited<ReturnType<typeof clientViewsListClientViews>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    params?: ClientViewsListClientViewsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof clientViewsListClientViews>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getClientViewsListClientViewsQueryOptions(clientId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Create Client View
+ */
+export const clientViewsCreateClientView = (
+    clientId: string,
+    clientViewCreate: BodyType<ClientViewCreate>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeClientViewOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/client-views`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: clientViewCreate, signal
+    },
+      options);
+    }
+
+
+
+
+export const getClientViewsCreateClientViewMutationKey = () => ['clientViewsCreateClientView'] as const;
+
+export const getClientViewsCreateClientViewMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof clientViewsCreateClientView>>, TError,ClientViewsCreateClientViewMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof clientViewsCreateClientView>>, TError,ClientViewsCreateClientViewMutationVariables, TContext> => {
+
+const mutationKey = getClientViewsCreateClientViewMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof clientViewsCreateClientView>>, ClientViewsCreateClientViewMutationVariables> = (props) => {
+          const {clientId,data} = props ?? {};
+
+          return  clientViewsCreateClientView(clientId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ClientViewsCreateClientViewMutationResult = NonNullable<Awaited<ReturnType<typeof clientViewsCreateClientView>>>
+    export type ClientViewsCreateClientViewMutationBody = BodyType<ClientViewCreate>
+    export type ClientViewsCreateClientViewMutationError = ErrorType<HTTPValidationError>
+    export type ClientViewsCreateClientViewMutationVariables = {clientId: string;data: BodyType<ClientViewCreate>}
+
+    /** @summary Create Client View */
+export const useClientViewsCreateClientView = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof clientViewsCreateClientView>>, TError,ClientViewsCreateClientViewMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof clientViewsCreateClientView>>,
+        TError,
+        ClientViewsCreateClientViewMutationVariables,
+        TContext
+      > => {
+      return useMutation(getClientViewsCreateClientViewMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary Remove Client View
+ */
+export const clientViewsRemoveClientView = (
+    clientId: string,
+    viewId: string,
+    reasonBody: BodyType<ReasonBody>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeNoneType>(
+      {url: `/api/v1/intelbook/clients/${clientId}/client-views/${viewId}`, method: 'DELETE',
+      headers: {'Content-Type': 'application/json', },
+      data: reasonBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getClientViewsRemoveClientViewMutationKey = () => ['clientViewsRemoveClientView'] as const;
+
+export const getClientViewsRemoveClientViewMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof clientViewsRemoveClientView>>, TError,ClientViewsRemoveClientViewMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof clientViewsRemoveClientView>>, TError,ClientViewsRemoveClientViewMutationVariables, TContext> => {
+
+const mutationKey = getClientViewsRemoveClientViewMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof clientViewsRemoveClientView>>, ClientViewsRemoveClientViewMutationVariables> = (props) => {
+          const {clientId,viewId,data} = props ?? {};
+
+          return  clientViewsRemoveClientView(clientId,viewId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ClientViewsRemoveClientViewMutationResult = NonNullable<Awaited<ReturnType<typeof clientViewsRemoveClientView>>>
+    export type ClientViewsRemoveClientViewMutationBody = BodyType<ReasonBody>
+    export type ClientViewsRemoveClientViewMutationError = ErrorType<HTTPValidationError>
+    export type ClientViewsRemoveClientViewMutationVariables = {clientId: string;viewId: string;data: BodyType<ReasonBody>}
+
+    /** @summary Remove Client View */
+export const useClientViewsRemoveClientView = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof clientViewsRemoveClientView>>, TError,ClientViewsRemoveClientViewMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof clientViewsRemoveClientView>>,
+        TError,
+        ClientViewsRemoveClientViewMutationVariables,
+        TContext
+      > => {
+      return useMutation(getClientViewsRemoveClientViewMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary Replace Client View
+ */
+export const clientViewsReplaceClientView = (
+    clientId: string,
+    viewId: string,
+    clientViewUpdate: BodyType<ClientViewUpdate>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeClientViewOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/client-views/${viewId}`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: clientViewUpdate, signal
+    },
+      options);
+    }
+
+
+
+
+export const getClientViewsReplaceClientViewMutationKey = () => ['clientViewsReplaceClientView'] as const;
+
+export const getClientViewsReplaceClientViewMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof clientViewsReplaceClientView>>, TError,ClientViewsReplaceClientViewMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof clientViewsReplaceClientView>>, TError,ClientViewsReplaceClientViewMutationVariables, TContext> => {
+
+const mutationKey = getClientViewsReplaceClientViewMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof clientViewsReplaceClientView>>, ClientViewsReplaceClientViewMutationVariables> = (props) => {
+          const {clientId,viewId,data} = props ?? {};
+
+          return  clientViewsReplaceClientView(clientId,viewId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ClientViewsReplaceClientViewMutationResult = NonNullable<Awaited<ReturnType<typeof clientViewsReplaceClientView>>>
+    export type ClientViewsReplaceClientViewMutationBody = BodyType<ClientViewUpdate>
+    export type ClientViewsReplaceClientViewMutationError = ErrorType<HTTPValidationError>
+    export type ClientViewsReplaceClientViewMutationVariables = {clientId: string;viewId: string;data: BodyType<ClientViewUpdate>}
+
+    /** @summary Replace Client View */
+export const useClientViewsReplaceClientView = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof clientViewsReplaceClientView>>, TError,ClientViewsReplaceClientViewMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof clientViewsReplaceClientView>>,
+        TError,
+        ClientViewsReplaceClientViewMutationVariables,
+        TContext
+      > => {
+      return useMutation(getClientViewsReplaceClientViewMutationOptions(options), queryClient);
     }
 
 /**

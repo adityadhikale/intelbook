@@ -10,12 +10,14 @@ import { useRef, useState, type KeyboardEvent } from "react";
 import { useClientsGetClient } from "@/api/generated/intelbook";
 import { ActionPlanTab, DataRequestsTab, ReconciliationTab, ReviewNotesTab } from "@/components/advisory/AdvisoryTabs";
 import { PlansTab } from "@/components/advisory/PlansTab";
+import { ViewsTab } from "@/components/advisory/ViewsTab";
 import { usePermissions } from "@/hooks/usePermissions";
 
 const TABS = [
   { id: "review", label: "Review notes" },
   { id: "actions", label: "Action plan" },
   { id: "plans", label: "Allocation plans" },
+  { id: "views", label: "Client views" },
   { id: "requests", label: "Data requests" },
   { id: "recon", label: "Reconciliation notes" },
 ] as const;
@@ -75,6 +77,7 @@ export function AdvisoryView({ clientId }: { clientId: string }) {
         {active === "review" ? <ReviewNotesTab clientId={clientId} canWrite={canWrite} /> : null}
         {active === "actions" ? <ActionPlanTab clientId={clientId} canWrite={canWrite} /> : null}
         {active === "plans" ? <PlansTab clientId={clientId} canWrite={canWrite} /> : null}
+        {active === "views" ? <ViewsTab clientId={clientId} canWrite={canWrite} /> : null}
         {active === "requests" ? <DataRequestsTab clientId={clientId} canWrite={canWrite} /> : null}
         {active === "recon" ? <ReconciliationTab clientId={clientId} canWrite={canWrite} /> : null}
       </div>

@@ -28,12 +28,17 @@ export const LINE_TYPE_LABEL: Record<string, string> = {
   new_money: "New money", switch: "Switch", rebalance: "Rebalance", hold: "Hold",
 };
 
+export const VIEW_LABEL: Record<string, string> = {
+  buy: "Buy", accumulate: "Accumulate", hold: "Hold", reduce: "Reduce", sell: "Sell", watch: "Watch",
+  avoid: "Avoid",
+};
 export const PRIORITY_OPTIONS = options(PRIORITY_LABEL);
 export const REVIEW_STATUS_OPTIONS = options(REVIEW_STATUS_LABEL);
 export const ACTION_STATUS_OPTIONS = options(ACTION_STATUS_LABEL);
 export const REQUEST_STATUS_OPTIONS = options(REQUEST_STATUS_LABEL);
 export const PLAN_STATUS_OPTIONS = options({ draft: "Draft", active: "Active" });
 export const LINE_STATUS_OPTIONS = options(LINE_STATUS_LABEL);
+export const VIEW_OPTIONS = options(VIEW_LABEL);
 export const LINE_TYPE_OPTIONS = options(LINE_TYPE_LABEL);
 
 export const word = (labels: Record<string, string>, key: string | null | undefined): string =>

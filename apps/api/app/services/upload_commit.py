@@ -33,6 +33,7 @@ from app.models.instrument import Instrument, InstrumentAlias
 from app.models.upload import Upload, UploadBatch, UploadChange, UploadIssue
 from app.services.audit import AuditEvent, write_audit
 from app.services.auth import AuthContext, RequestInfo
+from app.services.client_views import apply_upload_views
 from app.services.instrument_matching import ended_in
 from app.services.instruments import normalise_name
 from app.services.upload_apply import Applier, apply_records, apply_structure
@@ -387,14 +388,49 @@ async def _apply(
         snapshots += 1 if wrote else 0
         lines_written += wrote
     records = await apply_records(applier)
+    views = await apply_upload_views(
+        db, ctx, auth, client.id, upload.id, _wanted_views(changes, rows, survivors, created)
+    )
     return {
         "snapshots": snapshots,
         "lines": lines_written,
         **records,
+        **views,
         "instruments_created": len(created),
         "aliases_added": saved_aliases,
         "run": upload.run_no,
     }
+
+
+def _wanted_views(
+    changes: list[UploadChange],
+    rows: dict[tuple[str, int], Row],
+    survivors: dict[uuid.UUID, Instrument],
+    created: dict[uuid.UUID, uuid.UUID],
+) -> dict[uuid.UUID, str]:
+    """The Equity sheet's CREST View by instrument. Two rows (say, in two accounts) that give
+    different views for one instrument cannot both be right, so the commit asks for one."""
+    wanted: dict[uuid.UUID, tuple[str, int]] = {}
+    for change in changes:
+        if change.change_type not in KEEP or change.sheet_name != "Equity":
+            continue
+        row = rows.get((change.sheet_name, change.row_number or 0))
+        view = row.values.get("crest_view") if row is not None else None
+        if not view:
+            continue
+        found = created.get(change.id)
+        if found is None and change.matched_instrument_id is not None:
+            target = survivors.get(change.matched_instrument_id)
+            found = target.id if target is not None else None
+        if found is None:
+            continue
+        if found in wanted and wanted[found][0] != view:
+            raise CommitError(
+                f"Equity rows {wanted[found][1]} and {change.row_number} give different CREST "
+                "Views for the same instrument. Make them the same and upload again."
+            )
+        wanted.setdefault(found, (str(view), change.row_number or 0))
+    return {k: v[0] for k, v in wanted.items()}
 
 
 async def _save_aliases(

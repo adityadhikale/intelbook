@@ -47,6 +47,7 @@ IB_TABLES = (
     "ib_allocation_plan_lines",
     "ib_data_requests",
     "ib_reconciliation_notes",
+    "ib_client_views",
     "ib_holding_lines",
     "ib_pms_statement_summaries",
     "ib_cash_flows",

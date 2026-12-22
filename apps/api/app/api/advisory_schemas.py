@@ -15,6 +15,7 @@ Priority = Literal["high", "medium", "low"]
 ReviewStatus = Literal["open", "discussed", "actioned", "closed"]
 ActionStatus = Literal["not_started", "in_progress", "done", "dropped"]
 RequestStatus = Literal["open", "pending_client", "received", "closed"]
+ViewCode = Literal["buy", "accumulate", "hold", "reduce", "sell", "watch", "avoid"]
 PlanStatus = Literal["draft", "active"]
 LineStatus = Literal["planned", "in_progress", "deployed", "dropped"]
 LineType = Literal["new_money", "switch", "rebalance", "hold"]
@@ -256,3 +257,39 @@ class PlanOut(OutModel):
     updated_at: str | None
     from_upload: bool
     lines: list[PlanLineOut]
+
+
+# --- Client views --------------------------------------------------------------------------
+
+
+class ClientViewCreate(ApiModel):
+    instrument_id: uuid.UUID
+    view: ViewCode
+    rationale: Text | None = None
+    effective_from: date | None = None
+
+
+class ClientViewUpdate(ApiModel):
+    """A change makes a new view that replaces the current one. Fields not sent stay as they
+    were; send a null rationale to clear it."""
+
+    view: ViewCode | None = None
+    rationale: Text | None = None
+    effective_from: date | None = None
+    reason: Reason
+
+
+class ClientViewOut(OutModel):
+    id: str
+    instrument_id: str
+    instrument_name: str
+    isin: str | None
+    view: str
+    rationale: str | None
+    effective_from: str
+    superseded_by: str | None
+    is_current: bool
+    is_removed: bool
+    from_upload: bool
+    created_at: str
+    updated_at: str | None

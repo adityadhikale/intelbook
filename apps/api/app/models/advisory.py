@@ -33,6 +33,7 @@ REQUEST_STATUSES = ("open", "pending_client", "received", "closed")
 PLAN_STATUSES = ("draft", "active", "superseded")
 LINE_STATUSES = ("planned", "in_progress", "deployed", "dropped")
 LINE_TYPES = ("new_money", "switch", "rebalance", "hold")
+VIEWS = ("buy", "accumulate", "hold", "reduce", "sell", "watch", "avoid")
 LIVE = text("is_deleted = false")
 
 
@@ -189,4 +190,36 @@ class ReconciliationNote(StandardColumns, Base):
     note: Mapped[str] = mapped_column(Text)
     resolution: Mapped[str | None] = mapped_column(Text)
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    upload_id: Mapped[uuid.UUID | None] = _fk("ib_uploads", nullable=True)
+
+
+class ClientView(StandardColumns, Base):
+    """CREST's view on an instrument for one client. A change makes a new row and the old one
+    points to it in `superseded_by`; the current view is the live row that nothing supersedes."""
+
+    __tablename__ = "ib_client_views"
+    __table_args__ = (
+        CheckConstraint(_in("view", VIEWS), name="view"),
+        CheckConstraint("superseded_by IS DISTINCT FROM id", name="superseded_self"),
+        Index(
+            "uq_ib_client_views_current",
+            "client_id",
+            "instrument_id",
+            unique=True,
+            postgresql_where=text("is_deleted = false AND superseded_by IS NULL"),
+        ),
+        Index("ix_ib_client_views_client_id", "client_id", postgresql_where=LIVE),
+    )
+
+    id: Mapped[uuid.UUID] = _id()
+    client_id: Mapped[uuid.UUID] = _fk("ib_clients")
+    instrument_id: Mapped[uuid.UUID] = _fk("ib_instruments")
+    view: Mapped[str] = mapped_column(Text)
+    rationale: Mapped[str | None] = mapped_column(Text)
+    effective_from: Mapped[date] = mapped_column(Date)
+    # Deferred: a view is marked superseded just before its replacement is inserted.
+    superseded_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("ib_client_views.id", deferrable=True, initially="DEFERRED"),
+    )
     upload_id: Mapped[uuid.UUID | None] = _fk("ib_uploads", nullable=True)

@@ -23,10 +23,13 @@ from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import func, or_, select
+from sqlalchemy import update as sa_update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
+from app.models.advisory import ClientView
+from app.models.client import Client
 from app.models.instrument import Instrument, InstrumentAlias
 from app.services.audit import AuditEvent, write_audit
 from app.services.auth import AuthContext, RequestInfo
@@ -495,6 +498,56 @@ async def delete_alias(
     await db.commit()
 
 
+async def _repoint_views(
+    db: AsyncSession, auth: AuthContext, source: Instrument, target: Instrument
+) -> tuple[int, int]:
+    """Client views on the source move to the target (history included). A client that already
+    has a current view on the target keeps it, and the source's current view is archived."""
+    rows = list(
+        (
+            await db.execute(select(ClientView).where(ClientView.instrument_id == source.id))
+        ).scalars()
+    )
+    if not rows:
+        return 0, 0
+    has_current = set(
+        (
+            await db.execute(
+                select(ClientView.client_id).where(
+                    ClientView.instrument_id == target.id,
+                    ClientView.is_deleted.is_(False),
+                    ClientView.superseded_by.is_(None),
+                )
+            )
+        ).scalars()
+    )
+    now = _now()
+    moved = dropped = 0
+    clients: set[uuid.UUID] = set()
+    for row in rows:
+        live_current = not row.is_deleted and row.superseded_by is None
+        if live_current and row.client_id in has_current:
+            row.is_deleted, row.deleted_at, row.deleted_by = True, now, auth.user.id
+            row.deleted_reason = f"Merged into {target.name}; the view on that instrument is kept."
+            dropped += 1
+            clients.add(row.client_id)
+        elif live_current:
+            clients.add(row.client_id)
+    await db.flush()  # the archived ones leave the one-current-view index first
+    for row in rows:
+        row.instrument_id = target.id
+        row.updated_at, row.updated_by = now, auth.user.id
+        moved += 1
+    await db.flush()
+    if clients:
+        await db.execute(
+            sa_update(Client)
+            .where(Client.id.in_(clients))
+            .values(data_version=Client.data_version + 1)
+        )
+    return moved - dropped, dropped
+
+
 async def merge_instruments(
     db: AsyncSession,
     ctx: RequestInfo,
@@ -505,8 +558,9 @@ async def merge_instruments(
     reason: str,
 ) -> Instrument:
     """Merge A (the source) into B (the target) in one transaction: A's aliases move to B, A's
-    names become aliases of B, and A becomes `merged` pointing at B. Holding lines, views and
-    prices will be repointed here too when those tables exist. Returns B."""
+    names become aliases of B, A's client views move to B, and A becomes `merged` pointing at B.
+    Where a client already has a current view on B, that one stays and A's is archived. Holding
+    lines resolve to the survivor when they are read; prices will follow. Returns B."""
     if source_id == target_id:
         raise AppError(400, "Choose a different instrument to merge into.", [{"code": "INVALID"}])
     await _lock_user(db, auth.user.id)
@@ -532,6 +586,7 @@ async def merge_instruments(
             alias.instrument_id = target.id
             moved += 1
     await db.flush()
+    views_moved, views_dropped = await _repoint_views(db, auth, source, target)
     await _add_alias(db, target.id, source.name, "old_name", auth.user.id)
     source.status = "merged"
     source.merged_into_id = target.id
@@ -543,7 +598,8 @@ async def merge_instruments(
         db,
         _event(ctx, auth, "INSTRUMENT_MERGE", "instrument", source.id, before=before,
                after={"source": instrument_summary(source), "target": instrument_summary(target),
-                      "aliases_moved": moved},
+                      "aliases_moved": moved, "views_moved": views_moved,
+                      "views_dropped": views_dropped},
                reason=reason),
     )  # fmt: skip
     await db.commit()
