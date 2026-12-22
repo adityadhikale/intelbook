@@ -97,7 +97,7 @@ export function UploadWizard() {
             aria-label="Choose the .xlsx file"
             onChange={(e) => choose(e.target.files?.[0])}
           />
-          <p className="text-xs text-muted-foreground">.xlsx only, up to 25 MB and 20,000 rows.</p>
+          <p className="text-xs text-muted-foreground">.xlsx only, up to 20,000 rows. Very large files are refused.</p>
         </div>
         {file ? (
           <p className="text-sm">

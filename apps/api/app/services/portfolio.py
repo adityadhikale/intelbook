@@ -25,6 +25,7 @@ from app.models.client import Client
 from app.models.holder import Holder
 from app.models.holdings import HoldingLine, Snapshot
 from app.models.instrument import Instrument
+from app.services import app_settings
 
 # India is UTC+05:30 all year (no daylight saving).
 _IST_OFFSET = timedelta(hours=5, minutes=30)
@@ -171,6 +172,7 @@ def _breakdown(lines: list[val.Line], key: Any, label: Any) -> list[dict[str, An
 
 async def valuation(db: AsyncSession, client_id: uuid.UUID, as_of: date | None) -> dict[str, Any]:
     book = await load(db, client_id, as_of)
+    stale_days = await app_settings.whole_number(db, "stale_account_days")
     by_account = val.group_by(book.lines, lambda x: x.account_id)
     accounts = []
     for f in book.accounts:
@@ -189,7 +191,7 @@ async def valuation(db: AsyncSession, client_id: uuid.UUID, as_of: date | None) 
                 "asOfDate": snap.as_of_date.isoformat() if snap else None,
                 "versionNum": snap.version_num if snap else None,
                 "ageDays": val.age_days(snap.as_of_date, book.as_of) if snap else None,
-                "stale": val.is_stale(snap.as_of_date, book.as_of) if snap else None,
+                "stale": val.is_stale(snap.as_of_date, book.as_of, stale_days) if snap else None,
                 "hasData": snap is not None,
                 **_both(own),
             }

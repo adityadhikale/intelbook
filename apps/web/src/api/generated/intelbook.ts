@@ -29,6 +29,8 @@ import type {
   AccountUpdateBody,
   ActionItemCreate,
   ActionItemUpdate,
+  AdminAuditExportAuditParams,
+  AdminAuditSearchAuditParams,
   AdvisoryListAllocationPlansParams,
   AliasBody,
   ChangePasswordBody,
@@ -47,6 +49,7 @@ import type {
   EnvelopeAccountOut,
   EnvelopeActionItemOut,
   EnvelopeAdminUserOut,
+  EnvelopeAuditOptionsOut,
   EnvelopeClientOut,
   EnvelopeClientViewOut,
   EnvelopeConsolidatedOut,
@@ -62,6 +65,7 @@ import type {
   EnvelopeListAccountOut,
   EnvelopeListActionItemOut,
   EnvelopeListAdminUserOut,
+  EnvelopeListAuditEntryOut,
   EnvelopeListClientOut,
   EnvelopeListClientViewOut,
   EnvelopeListDataRequestOut,
@@ -76,6 +80,7 @@ import type {
   EnvelopeListProductOut,
   EnvelopeListReconciliationNoteOut,
   EnvelopeListReviewNoteOut,
+  EnvelopeListSettingOut,
   EnvelopeListSnapshotOut,
   EnvelopeListUploadChangeOut,
   EnvelopeListUploadIssueOut,
@@ -131,6 +136,7 @@ import type {
   RestoreBody,
   ReviewNoteCreate,
   ReviewNoteUpdate,
+  SettingsIn,
   SnapshotsSnapshotDiffParams,
   TemplatesDownloadForClientParams,
   TokenPasswordBody,
@@ -875,6 +881,476 @@ export function useSnapshotsSnapshotTimeline<TData = Awaited<ReturnType<typeof s
 
 
 
+
+/**
+ * Newest first. Dates are days in India, both included.
+ * @summary Search Audit
+ */
+export const adminAuditSearchAudit = (
+    params?: AdminAuditSearchAuditParams,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListAuditEntryOut>(
+      {url: `/api/v1/intelbook/admin/audit-log`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAdminAuditSearchAuditQueryKey = (params?: AdminAuditSearchAuditParams,) => {
+    return [
+    `/api/v1/intelbook/admin/audit-log`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getAdminAuditSearchAuditQueryOptions = <TData = Awaited<ReturnType<typeof adminAuditSearchAudit>>, TError = ErrorType<HTTPValidationError>>(params?: AdminAuditSearchAuditParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminAuditSearchAudit>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdminAuditSearchAuditQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof adminAuditSearchAudit>>> = ({ signal }) => adminAuditSearchAudit(params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof adminAuditSearchAudit>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AdminAuditSearchAuditQueryResult = NonNullable<Awaited<ReturnType<typeof adminAuditSearchAudit>>>
+export type AdminAuditSearchAuditQueryError = ErrorType<HTTPValidationError>
+
+
+/**
+ * Newest first. Dates are days in India, both included.
+ * @summary Search Audit
+ */
+export function useAdminAuditSearchAudit<TData = Awaited<ReturnType<typeof adminAuditSearchAudit>>, TError = ErrorType<HTTPValidationError>>(
+ params: undefined |  AdminAuditSearchAuditParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminAuditSearchAudit>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminAuditSearchAudit>>,
+          TError,
+          Awaited<ReturnType<typeof adminAuditSearchAudit>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Newest first. Dates are days in India, both included.
+ * @summary Search Audit
+ */
+export function useAdminAuditSearchAudit<TData = Awaited<ReturnType<typeof adminAuditSearchAudit>>, TError = ErrorType<HTTPValidationError>>(
+ params?: AdminAuditSearchAuditParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminAuditSearchAudit>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminAuditSearchAudit>>,
+          TError,
+          Awaited<ReturnType<typeof adminAuditSearchAudit>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Newest first. Dates are days in India, both included.
+ * @summary Search Audit
+ */
+export function useAdminAuditSearchAudit<TData = Awaited<ReturnType<typeof adminAuditSearchAudit>>, TError = ErrorType<HTTPValidationError>>(
+ params?: AdminAuditSearchAuditParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminAuditSearchAudit>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Newest first. Dates are days in India, both included.
+ * @summary Search Audit
+ */
+export function useAdminAuditSearchAudit<TData = Awaited<ReturnType<typeof adminAuditSearchAudit>>, TError = ErrorType<HTTPValidationError>>(
+ params?: AdminAuditSearchAuditParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminAuditSearchAudit>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAdminAuditSearchAuditQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * The matching rows as CSV. The export is itself audited.
+ * @summary Export Audit
+ */
+export const adminAuditExportAudit = (
+    params?: AdminAuditExportAuditParams,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<unknown>(
+      {url: `/api/v1/intelbook/admin/audit-log/export`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAdminAuditExportAuditQueryKey = (params?: AdminAuditExportAuditParams,) => {
+    return [
+    `/api/v1/intelbook/admin/audit-log/export`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getAdminAuditExportAuditQueryOptions = <TData = Awaited<ReturnType<typeof adminAuditExportAudit>>, TError = ErrorType<HTTPValidationError>>(params?: AdminAuditExportAuditParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminAuditExportAudit>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdminAuditExportAuditQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof adminAuditExportAudit>>> = ({ signal }) => adminAuditExportAudit(params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof adminAuditExportAudit>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AdminAuditExportAuditQueryResult = NonNullable<Awaited<ReturnType<typeof adminAuditExportAudit>>>
+export type AdminAuditExportAuditQueryError = ErrorType<HTTPValidationError>
+
+
+/**
+ * The matching rows as CSV. The export is itself audited.
+ * @summary Export Audit
+ */
+export function useAdminAuditExportAudit<TData = Awaited<ReturnType<typeof adminAuditExportAudit>>, TError = ErrorType<HTTPValidationError>>(
+ params: undefined |  AdminAuditExportAuditParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminAuditExportAudit>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminAuditExportAudit>>,
+          TError,
+          Awaited<ReturnType<typeof adminAuditExportAudit>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The matching rows as CSV. The export is itself audited.
+ * @summary Export Audit
+ */
+export function useAdminAuditExportAudit<TData = Awaited<ReturnType<typeof adminAuditExportAudit>>, TError = ErrorType<HTTPValidationError>>(
+ params?: AdminAuditExportAuditParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminAuditExportAudit>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminAuditExportAudit>>,
+          TError,
+          Awaited<ReturnType<typeof adminAuditExportAudit>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The matching rows as CSV. The export is itself audited.
+ * @summary Export Audit
+ */
+export function useAdminAuditExportAudit<TData = Awaited<ReturnType<typeof adminAuditExportAudit>>, TError = ErrorType<HTTPValidationError>>(
+ params?: AdminAuditExportAuditParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminAuditExportAudit>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The matching rows as CSV. The export is itself audited.
+ * @summary Export Audit
+ */
+export function useAdminAuditExportAudit<TData = Awaited<ReturnType<typeof adminAuditExportAudit>>, TError = ErrorType<HTTPValidationError>>(
+ params?: AdminAuditExportAuditParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminAuditExportAudit>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAdminAuditExportAuditQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Audit Options
+ */
+export const adminAuditAuditOptions = (
+
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeAuditOptionsOut>(
+      {url: `/api/v1/intelbook/admin/audit-log/options`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getAdminAuditAuditOptionsQueryKey = () => {
+    return [
+    `/api/v1/intelbook/admin/audit-log/options`
+    ] as const;
+    }
+
+
+export const getAdminAuditAuditOptionsQueryOptions = <TData = Awaited<ReturnType<typeof adminAuditAuditOptions>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminAuditAuditOptions>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdminAuditAuditOptionsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof adminAuditAuditOptions>>> = ({ signal }) => adminAuditAuditOptions(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof adminAuditAuditOptions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AdminAuditAuditOptionsQueryResult = NonNullable<Awaited<ReturnType<typeof adminAuditAuditOptions>>>
+export type AdminAuditAuditOptionsQueryError = ErrorType<unknown>
+
+
+/** @summary Audit Options */
+export function useAdminAuditAuditOptions<TData = Awaited<ReturnType<typeof adminAuditAuditOptions>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminAuditAuditOptions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminAuditAuditOptions>>,
+          TError,
+          Awaited<ReturnType<typeof adminAuditAuditOptions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Audit Options */
+export function useAdminAuditAuditOptions<TData = Awaited<ReturnType<typeof adminAuditAuditOptions>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminAuditAuditOptions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminAuditAuditOptions>>,
+          TError,
+          Awaited<ReturnType<typeof adminAuditAuditOptions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Audit Options */
+export function useAdminAuditAuditOptions<TData = Awaited<ReturnType<typeof adminAuditAuditOptions>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminAuditAuditOptions>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Audit Options */
+export function useAdminAuditAuditOptions<TData = Awaited<ReturnType<typeof adminAuditAuditOptions>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminAuditAuditOptions>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAdminAuditAuditOptionsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary List Settings
+ */
+export const adminSettingsListSettings = (
+
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListSettingOut>(
+      {url: `/api/v1/intelbook/admin/settings`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getAdminSettingsListSettingsQueryKey = () => {
+    return [
+    `/api/v1/intelbook/admin/settings`
+    ] as const;
+    }
+
+
+export const getAdminSettingsListSettingsQueryOptions = <TData = Awaited<ReturnType<typeof adminSettingsListSettings>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminSettingsListSettings>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdminSettingsListSettingsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof adminSettingsListSettings>>> = ({ signal }) => adminSettingsListSettings(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof adminSettingsListSettings>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AdminSettingsListSettingsQueryResult = NonNullable<Awaited<ReturnType<typeof adminSettingsListSettings>>>
+export type AdminSettingsListSettingsQueryError = ErrorType<unknown>
+
+
+/** @summary List Settings */
+export function useAdminSettingsListSettings<TData = Awaited<ReturnType<typeof adminSettingsListSettings>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminSettingsListSettings>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminSettingsListSettings>>,
+          TError,
+          Awaited<ReturnType<typeof adminSettingsListSettings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Settings */
+export function useAdminSettingsListSettings<TData = Awaited<ReturnType<typeof adminSettingsListSettings>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminSettingsListSettings>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminSettingsListSettings>>,
+          TError,
+          Awaited<ReturnType<typeof adminSettingsListSettings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Settings */
+export function useAdminSettingsListSettings<TData = Awaited<ReturnType<typeof adminSettingsListSettings>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminSettingsListSettings>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Settings */
+export function useAdminSettingsListSettings<TData = Awaited<ReturnType<typeof adminSettingsListSettings>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminSettingsListSettings>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAdminSettingsListSettingsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Change one or more settings, all or none.
+ * @summary Update Settings
+ */
+export const adminSettingsUpdateSettings = (
+    settingsIn: BodyType<SettingsIn>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListSettingOut>(
+      {url: `/api/v1/intelbook/admin/settings`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: settingsIn, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAdminSettingsUpdateSettingsMutationKey = () => ['adminSettingsUpdateSettings'] as const;
+
+export const getAdminSettingsUpdateSettingsMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminSettingsUpdateSettings>>, TError,AdminSettingsUpdateSettingsMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminSettingsUpdateSettings>>, TError,AdminSettingsUpdateSettingsMutationVariables, TContext> => {
+
+const mutationKey = getAdminSettingsUpdateSettingsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminSettingsUpdateSettings>>, AdminSettingsUpdateSettingsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  adminSettingsUpdateSettings(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminSettingsUpdateSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof adminSettingsUpdateSettings>>>
+    export type AdminSettingsUpdateSettingsMutationBody = BodyType<SettingsIn>
+    export type AdminSettingsUpdateSettingsMutationError = ErrorType<HTTPValidationError>
+    export type AdminSettingsUpdateSettingsMutationVariables = {data: BodyType<SettingsIn>}
+
+    /**
+ * Change one or more settings, all or none.
+ * @summary Update Settings
+ */
+export const useAdminSettingsUpdateSettings = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminSettingsUpdateSettings>>, TError,AdminSettingsUpdateSettingsMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof adminSettingsUpdateSettings>>,
+        TError,
+        AdminSettingsUpdateSettingsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdminSettingsUpdateSettingsMutationOptions(options), queryClient);
+    }
 
 /**
  * @summary List Users

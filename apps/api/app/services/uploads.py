@@ -23,12 +23,12 @@ from app.models.client import Client
 from app.models.instrument import Instrument
 from app.models.upload import CHANGE_TYPES, Upload, UploadBatch, UploadChange, UploadIssue
 from app.models.user import User
-from app.services import jobs
+from app.services import app_settings, jobs
 from app.services.audit import AuditEvent, write_audit
 from app.services.auth import AuthContext, RequestInfo
 from app.storage.file_store import FileStore, FileStoreError
 
-MAX_BYTES = 25 * 1024 * 1024
+MB = 1024 * 1024
 # A zip can claim a huge size from a small file: what it unpacks to is capped too.
 MAX_UNPACKED = 400 * 1024 * 1024
 ZIP_MAGIC = b"PK\x03\x04"
@@ -42,10 +42,18 @@ def _refuse(code: str, message: str, status: int = 400) -> AppError:
     return AppError(status, message, [{"code": code, "detail": message}])
 
 
-def check_file(filename: str, data: bytes) -> None:
+async def max_mb(db: AsyncSession) -> int:
+    return await app_settings.whole_number(db, "upload_max_mb")
+
+
+def too_large(limit_mb: int) -> AppError:
+    return _refuse("E-002", f"File is too large (max {limit_mb} MB / 20,000 rows).", 413)
+
+
+def check_file(filename: str, data: bytes, limit_mb: int) -> None:
     """Receive checks of §10.2 step 1: size, extension, magic bytes, zip content."""
-    if len(data) > MAX_BYTES:
-        raise _refuse("E-002", "File is too large (max 25 MB / 20,000 rows).", 413)
+    if len(data) > limit_mb * MB:
+        raise too_large(limit_mb)
     if not filename.lower().endswith(".xlsx") or not data.startswith(ZIP_MAGIC):
         raise _refuse("E-001", "Only .xlsx files made from the IntelBook template can be uploaded.")
     try:
@@ -61,7 +69,7 @@ def check_file(filename: str, data: bytes) -> None:
     if "xl/workbook.xml" not in names:
         raise _refuse("E-001", "Only .xlsx files made from the IntelBook template can be uploaded.")
     if unpacked > MAX_UNPACKED:
-        raise _refuse("E-002", "File is too large (max 25 MB / 20,000 rows).", 413)
+        raise too_large(limit_mb)
 
 
 def safe_filename(name: str) -> str:
@@ -78,9 +86,10 @@ async def receive(
     *,
     filename: str,
     data: bytes,
+    limit_mb: int,
 ) -> Upload:
     name = safe_filename(filename)
-    check_file(name, data)
+    check_file(name, data, limit_mb)
     upload_id = uuid.uuid4()
     path = f"{BUCKET}/{UNASSIGNED}/{datetime.now(UTC).year}/{upload_id}.xlsx"
     try:

@@ -38,7 +38,6 @@ from app.api.schemas import (
     UploadStaleOverrideIn,
 )
 from app.core.envelope import ok
-from app.core.errors import AppError
 from app.core.security.pan import PanGuard
 from app.services import upload_actions as actions
 from app.services import upload_commit as commits
@@ -55,17 +54,18 @@ Store = Annotated[FileStore, Depends(get_file_store)]
 Pans = Annotated[PanGuard, Depends(get_pan_guard)]
 
 
-async def _body(request: Request) -> bytes:
+async def _body(request: Request, limit_mb: int) -> bytes:
     """The body, refused as soon as it passes the size limit (the rest is not read)."""
+    limit = limit_mb * service.MB
     declared = request.headers.get("content-length")
-    if declared and declared.isdigit() and int(declared) > service.MAX_BYTES:
-        raise AppError(413, "File is too large (max 25 MB / 20,000 rows).", [{"code": "E-002"}])
+    if declared and declared.isdigit() and int(declared) > limit:
+        raise service.too_large(limit_mb)
     chunks: list[bytes] = []
     size = 0
     async for chunk in request.stream():
         size += len(chunk)
-        if size > service.MAX_BYTES:
-            raise AppError(413, "File is too large (max 25 MB / 20,000 rows).", [{"code": "E-002"}])
+        if size > limit:
+            raise service.too_large(limit_mb)
         chunks.append(chunk)
     return b"".join(chunks)
 
@@ -79,9 +79,10 @@ async def submit_upload(
     filename: Annotated[str, Query(min_length=1, max_length=255)],
 ) -> Any:
     """Send the .xlsx file as the request body."""
-    data = await _body(request)
+    limit_mb = await service.max_mb(db)
+    data = await _body(request, limit_mb)
     upload = await service.receive(
-        db, store, request_info(request), auth, filename=filename, data=data
+        db, store, request_info(request), auth, filename=filename, data=data, limit_mb=limit_mb
     )
     row = await service.get_upload(db, upload.id)
     return ok(service.upload_view(row), "Upload received.")

@@ -95,7 +95,26 @@ api.interceptors.request.use(async (config: TrackedConfig) => {
 const TOKEN_PROBLEM = "TOKEN_INVALID";
 const SESSION_OVER = new Set(["SESSION_EXPIRED", "NO_SESSION"]);
 
+/** A refused file download answers with the JSON envelope inside a Blob: read it back. */
+async function readBlobError(error: unknown): Promise<void> {
+  const response = error instanceof AxiosError ? error.response : undefined;
+  const blob: unknown = response?.data;
+  if (!response || !(blob instanceof Blob)) return;
+  const text = await new Promise<string>((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => resolve("");
+    reader.readAsText(blob);
+  });
+  try {
+    response.data = JSON.parse(text);
+  } catch {
+    // Not JSON: the general message is used.
+  }
+}
+
 api.interceptors.response.use(undefined, async (error: unknown) => {
+  await readBlobError(error);
   const apiError = toApiError(error);
   const config = error instanceof AxiosError ? (error.config as TrackedConfig | undefined) : undefined;
   // Only a request that carried our access token says anything about our session.

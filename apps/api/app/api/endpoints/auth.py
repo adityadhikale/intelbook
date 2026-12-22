@@ -201,12 +201,13 @@ async def logout(auth: Signed, request: Request, response: Response, db: DbSessi
 
 
 @router.get("/me", response_model=Envelope[MeOut], **OUT)
-async def me(auth: Signed) -> Any:
+async def me(auth: Signed, db: DbSession) -> Any:
     return ok(
         {
             **user_view(auth.user),
             "sessionId": str(auth.session.id),
             "permissions": permissions_for(auth.role),
+            "idleTimeoutMinutes": await service.idle_minutes(db),
         }
     )
 

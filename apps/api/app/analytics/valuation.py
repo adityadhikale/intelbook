@@ -87,5 +87,5 @@ def age_days(as_of: date, today: date) -> int:
     return (today - as_of).days
 
 
-def is_stale(as_of: date, today: date) -> bool:
-    return age_days(as_of, today) > STALE_ACCOUNT_DAYS
+def is_stale(as_of: date, today: date, limit: int = STALE_ACCOUNT_DAYS) -> bool:
+    return age_days(as_of, today) > limit

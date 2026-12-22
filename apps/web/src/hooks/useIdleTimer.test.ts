@@ -9,10 +9,10 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-function setup() {
+function setup(limitMs?: number) {
   const onIdle = vi.fn();
   const keepAlive = vi.fn();
-  const hook = renderHook(() => useIdleTimer({ onIdle, keepAlive }));
+  const hook = renderHook(() => useIdleTimer({ onIdle, keepAlive, limitMs }));
   return { onIdle, keepAlive, hook };
 }
 
@@ -27,6 +27,14 @@ describe("useIdleTimer", () => {
     expect(onIdle).toHaveBeenCalledOnce();
   });
 
+  it("follows the limit set in Admin settings", () => {
+    const { onIdle } = setup(15 * 60_000);
+    act(() => vi.advanceTimersByTime(14 * 60_000));
+    expect(onIdle).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(onIdle).toHaveBeenCalledOnce();
+  });
+
   it("activity resets the clock and keeps the server session alive", () => {
     const { onIdle, keepAlive, hook } = setup();
     act(() => vi.advanceTimersByTime(20 * 60_000));
@@ -37,6 +45,24 @@ describe("useIdleTimer", () => {
     act(() => vi.advanceTimersByTime(20 * 60_000));
     expect(onIdle).not.toHaveBeenCalled();
     expect(hook.result.current.secondsLeft).toBeNull();
+  });
+
+  it("keeps the server session alive more often under a short limit", () => {
+    const { keepAlive } = setup(15 * 60_000);
+    act(() => vi.advanceTimersByTime(2 * 60_000));
+    act(() => {
+      window.dispatchEvent(new Event("keydown"));
+    });
+    expect(keepAlive).toHaveBeenCalledOnce();
+  });
+
+  it("follows a new limit another tab learned", () => {
+    const { onIdle } = setup(15 * 60_000);
+    window.localStorage.setItem("intelbook-idle-limit", String(60 * 60_000));
+    act(() => vi.advanceTimersByTime(59 * 60_000 - 1000));
+    expect(onIdle).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(61_000));
+    expect(onIdle).toHaveBeenCalledOnce();
   });
 
   it("activity in another tab counts", () => {

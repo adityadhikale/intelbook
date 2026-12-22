@@ -1,8 +1,8 @@
 "use client";
 
 // The signed-in frame (PLAN.md §19.2, §19.4): restores the session from the refresh cookie,
-// loads /auth/me, refreshes the access token 30 s before it expires, signs out after 30
-// minutes idle, and follows sign-outs in other tabs.
+// loads /auth/me, refreshes the access token 30 s before it expires, signs out at the
+// idle limit, and follows sign-outs in other tabs.
 import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
@@ -13,7 +13,7 @@ import { IdleWarning } from "@/components/layout/IdleWarning";
 import { Button } from "@/components/ui/button";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { TopBar } from "@/components/layout/TopBar";
-import { useIdleTimer } from "@/hooks/useIdleTimer";
+import { IDLE_LIMIT_MS, useIdleTimer } from "@/hooks/useIdleTimer";
 import {
   announceSignOut,
   loginPath,
@@ -139,11 +139,21 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 
   // 5. Idle limit.
-  const { secondsLeft, stayActive } = useIdleTimer({
+  const idleMinutes = me?.idleTimeoutMinutes ?? IDLE_LIMIT_MS / 60_000;
+  const { secondsLeft, stayActive, limitMinutes } = useIdleTimer({
     enabled: Boolean(me),
+    limitMs: idleMinutes * 60_000,
     onIdle: () => void idleSignOut(),
     keepAlive: () => {
-      void authMe().catch(() => undefined);
+      // The answer carries the idle limit: an Admin may have changed it since this tab loaded.
+      void authMe()
+        .then(({ data }) => {
+          const { me: current } = useAuthStore.getState();
+          if (current && current.idleTimeoutMinutes !== data.idleTimeoutMinutes) {
+            setMe({ ...current, idleTimeoutMinutes: data.idleTimeoutMinutes });
+          }
+        })
+        .catch(() => undefined);
     },
   });
 
@@ -180,6 +190,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
       <IdleWarning
         secondsLeft={secondsLeft}
+        limitMinutes={limitMinutes}
         onStay={stayActive}
         onSignOut={() => void signOut()}
       />

@@ -12,12 +12,15 @@ export const TEMPLATE_MODE_LABEL: Record<TemplateMode, string> = {
   next: "Pre-filled: next update",
 };
 
-/** Why a file cannot be sent, or null. Same limits as the server (E-001, E-002). */
+/**
+ * Why a file cannot be sent, or null (E-001, E-002). 25 MB is the most the server can be set
+ * to accept; a lower limit in Admin → Settings is applied by the server.
+ */
 export function fileProblem(file: File): string | null {
   if (!file.name.toLowerCase().endsWith(".xlsx")) {
     return "Only .xlsx files made from the IntelBook template can be uploaded.";
   }
-  if (file.size > MAX_UPLOAD_BYTES) return "File is too large (max 25 MB / 20,000 rows).";
+  if (file.size > MAX_UPLOAD_BYTES) return "File is too large.";
   if (file.size === 0) return "This file is empty.";
   return null;
 }
@@ -27,7 +30,7 @@ export function fileNameFrom(disposition: string | undefined, fallback: string):
   return match?.[1] ?? fallback;
 }
 
-function saveBlob(blob: Blob, name: string): void {
+export function saveBlob(blob: Blob, name: string): void {
   const href = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = href;

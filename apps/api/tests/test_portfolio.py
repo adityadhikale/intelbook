@@ -110,6 +110,12 @@ async def test_valuation_and_consolidated_holdings_from_the_current_snapshots(
     # A month later the account is stale (35 days); before the snapshot it has no data.
     late = _get(client, tokens, cid, "valuation", "2027-02-01").json()["data"]
     assert next(x for x in late["accounts"] if x["accountCode"] == "ACC-1")["stale"] is True
+    # The limit is the Admin's setting, not a fixed 35 days.
+    settings, admin = f"{BASE}/admin/settings", tokens["admin"]
+    body = {"values": {"stale_account_days": 100}}
+    assert client.put(settings, json=body, headers=admin).status_code == 200
+    late = _get(client, tokens, cid, "valuation", "2027-02-01").json()["data"]
+    assert next(x for x in late["accounts"] if x["accountCode"] == "ACC-1")["stale"] is False
     early = _get(client, tokens, cid, "valuation", "2026-11-01").json()["data"]
     assert sorted(early["accountsWithoutData"]) == ["ACC-1", "ACC-2", "ACC-3"]
     assert early["advised"]["value"] == "0.0000" and early["advised"]["returnOnCostPct"] is None

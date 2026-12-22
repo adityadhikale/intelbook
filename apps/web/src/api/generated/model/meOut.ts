@@ -10,6 +10,7 @@ export interface MeOut {
   email: string;
   fullName: string;
   id: string;
+  idleTimeoutMinutes?: number | null;
   mfaEnabled: boolean;
   permissions: string[];
   role: Role;

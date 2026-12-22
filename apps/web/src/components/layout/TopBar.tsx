@@ -40,6 +40,8 @@ const SECTION: Record<string, string> = {
   clients: "Clients",
   admin: "Admin",
   users: "Users",
+  settings: "Settings",
+  "audit-log": "Audit log",
   profile: "Profile",
   holders: "Holders",
   accounts: "Accounts",

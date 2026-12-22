@@ -12,7 +12,7 @@ import uuid
 from datetime import date, datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt
 from pydantic.alias_generators import to_camel
 
 from app.core.roles import Role
@@ -57,6 +57,7 @@ class UserOut(OutModel):
 class MeOut(UserOut):
     session_id: str
     permissions: list[str]
+    idle_timeout_minutes: int | None = None
 
 
 class SessionOut(OutModel):
@@ -630,3 +631,52 @@ class ConsolidatedOut(OutModel):
     overlaps: list[PositionOut]
     memo: list[PositionOut]
     concentration: ConcentrationOut
+
+
+# --- Admin: settings and audit log ---------------------------------------------------------
+
+
+class SettingOut(OutModel):
+    key: str
+    label: str
+    group: str
+    description: str | None
+    unit: str
+    value: bool | int | float
+    default: bool | int | float
+    editable: bool
+    note: str | None
+    min: float | None
+    max: float | None
+    decimals: int
+    updated_by_name: str | None
+    updated_at: datetime | None
+
+
+class SettingsIn(ApiModel):
+    values: dict[str, StrictInt | StrictFloat] = Field(min_length=1, max_length=50)
+
+
+class AuditEntryOut(OutModel):
+    id: int
+    event_time: datetime
+    event_type: str
+    entity_type: str
+    entity_id: str | None
+    user_id: str | None
+    user_name: str | None
+    client_id: str | None
+    client_code: str | None
+    batch_id: str | None
+    reason: str | None
+    before: dict[str, Any] | None
+    after: dict[str, Any] | None
+    ip_address: str | None
+    user_agent: str | None
+    request_id: str | None
+    session_id: str | None
+
+
+class AuditOptionsOut(OutModel):
+    event_types: list[str]
+    entity_types: list[str]
