@@ -5,6 +5,7 @@ from fastapi import APIRouter
 from app.api.endpoints import (
     accounts,
     admin_users,
+    advisory,
     auth,
     clients,
     health,
@@ -30,6 +31,7 @@ api_router.include_router(accounts.router)
 api_router.include_router(products.router)
 api_router.include_router(snapshots.router)
 api_router.include_router(portfolio.router)
+api_router.include_router(advisory.router)
 api_router.include_router(instruments.router)
 api_router.include_router(templates.router)
 api_router.include_router(uploads.router)

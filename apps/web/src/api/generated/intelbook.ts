@@ -27,6 +27,9 @@ import type {
   AccountCreateBody,
   AccountDeleteBody,
   AccountUpdateBody,
+  ActionItemCreate,
+  ActionItemUpdate,
+  AdvisoryListAllocationPlansParams,
   AliasBody,
   ChangePasswordBody,
   ClientCreateBody,
@@ -34,12 +37,16 @@ import type {
   ClientUpdateBody,
   ClientsListClientsParams,
   ConfirmBody,
+  DataRequestCreate,
+  DataRequestUpdate,
   DeleteBody,
   EnrollBody,
   EnvelopeAccountOut,
+  EnvelopeActionItemOut,
   EnvelopeAdminUserOut,
   EnvelopeClientOut,
   EnvelopeConsolidatedOut,
+  EnvelopeDataRequestOut,
   EnvelopeEnrollmentConfirmedOut,
   EnvelopeEnrollmentOut,
   EnvelopeFeeScheduleOut,
@@ -48,8 +55,10 @@ import type {
   EnvelopeInstrumentDetailOut,
   EnvelopeInvestmentOut,
   EnvelopeListAccountOut,
+  EnvelopeListActionItemOut,
   EnvelopeListAdminUserOut,
   EnvelopeListClientOut,
+  EnvelopeListDataRequestOut,
   EnvelopeListFeeScheduleOut,
   EnvelopeListHolderOut,
   EnvelopeListInstrumentAliasOut,
@@ -57,7 +66,10 @@ import type {
   EnvelopeListInvestmentOut,
   EnvelopeListOwnSessionOut,
   EnvelopeListPersonOut,
+  EnvelopeListPlanOut,
   EnvelopeListProductOut,
+  EnvelopeListReconciliationNoteOut,
+  EnvelopeListReviewNoteOut,
   EnvelopeListSnapshotOut,
   EnvelopeListUploadChangeOut,
   EnvelopeListUploadIssueOut,
@@ -65,7 +77,10 @@ import type {
   EnvelopeMeOut,
   EnvelopeNoneType,
   EnvelopePanOut,
+  EnvelopePlanOut,
   EnvelopeProductOut,
+  EnvelopeReconciliationNoteOut,
+  EnvelopeReviewNoteOut,
   EnvelopeRevokedOut,
   EnvelopeSessionOut,
   EnvelopeSignInOut,
@@ -94,12 +109,19 @@ import type {
   LoginBody,
   MergeBody,
   MfaVerifyBody,
+  PlanCreate,
+  PlanUpdate,
   PortfolioClientConsolidatedParams,
   PortfolioClientValuationParams,
   ProductCreateBody,
   ProductDeleteBody,
   ProductUpdateBody,
+  ReasonBody,
+  ReconciliationNoteCreate,
+  ReconciliationNoteUpdate,
   RestoreBody,
+  ReviewNoteCreate,
+  ReviewNoteUpdate,
   SnapshotsSnapshotDiffParams,
   TemplatesDownloadForClientParams,
   TokenPasswordBody,
@@ -2807,6 +2829,806 @@ export const useAccountsCreateAccount = <TError = ErrorType<HTTPValidationError>
     }
 
 /**
+ * @summary List Action Items
+ */
+export const advisoryListActionItems = (
+    clientId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListActionItemOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/action-items`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getAdvisoryListActionItemsQueryKey = (clientId: string,) => {
+    return [
+    `/api/v1/intelbook/clients/${clientId}/action-items`
+    ] as const;
+    }
+
+
+export const getAdvisoryListActionItemsQueryOptions = <TData = Awaited<ReturnType<typeof advisoryListActionItems>>, TError = ErrorType<HTTPValidationError>>(clientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryListActionItems>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdvisoryListActionItemsQueryKey(clientId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof advisoryListActionItems>>> = ({ signal }) => advisoryListActionItems(clientId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: clientId !== null && clientId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof advisoryListActionItems>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AdvisoryListActionItemsQueryResult = NonNullable<Awaited<ReturnType<typeof advisoryListActionItems>>>
+export type AdvisoryListActionItemsQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary List Action Items */
+export function useAdvisoryListActionItems<TData = Awaited<ReturnType<typeof advisoryListActionItems>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryListActionItems>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof advisoryListActionItems>>,
+          TError,
+          Awaited<ReturnType<typeof advisoryListActionItems>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Action Items */
+export function useAdvisoryListActionItems<TData = Awaited<ReturnType<typeof advisoryListActionItems>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryListActionItems>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof advisoryListActionItems>>,
+          TError,
+          Awaited<ReturnType<typeof advisoryListActionItems>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Action Items */
+export function useAdvisoryListActionItems<TData = Awaited<ReturnType<typeof advisoryListActionItems>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryListActionItems>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Action Items */
+export function useAdvisoryListActionItems<TData = Awaited<ReturnType<typeof advisoryListActionItems>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryListActionItems>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAdvisoryListActionItemsQueryOptions(clientId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Create Action Item
+ */
+export const advisoryCreateActionItem = (
+    clientId: string,
+    actionItemCreate: BodyType<ActionItemCreate>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeActionItemOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/action-items`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: actionItemCreate, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAdvisoryCreateActionItemMutationKey = () => ['advisoryCreateActionItem'] as const;
+
+export const getAdvisoryCreateActionItemMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof advisoryCreateActionItem>>, TError,AdvisoryCreateActionItemMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof advisoryCreateActionItem>>, TError,AdvisoryCreateActionItemMutationVariables, TContext> => {
+
+const mutationKey = getAdvisoryCreateActionItemMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof advisoryCreateActionItem>>, AdvisoryCreateActionItemMutationVariables> = (props) => {
+          const {clientId,data} = props ?? {};
+
+          return  advisoryCreateActionItem(clientId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdvisoryCreateActionItemMutationResult = NonNullable<Awaited<ReturnType<typeof advisoryCreateActionItem>>>
+    export type AdvisoryCreateActionItemMutationBody = BodyType<ActionItemCreate>
+    export type AdvisoryCreateActionItemMutationError = ErrorType<HTTPValidationError>
+    export type AdvisoryCreateActionItemMutationVariables = {clientId: string;data: BodyType<ActionItemCreate>}
+
+    /** @summary Create Action Item */
+export const useAdvisoryCreateActionItem = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof advisoryCreateActionItem>>, TError,AdvisoryCreateActionItemMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof advisoryCreateActionItem>>,
+        TError,
+        AdvisoryCreateActionItemMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdvisoryCreateActionItemMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary Archive Action Item
+ */
+export const advisoryArchiveActionItem = (
+    clientId: string,
+    itemId: string,
+    reasonBody: BodyType<ReasonBody>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeNoneType>(
+      {url: `/api/v1/intelbook/clients/${clientId}/action-items/${itemId}`, method: 'DELETE',
+      headers: {'Content-Type': 'application/json', },
+      data: reasonBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAdvisoryArchiveActionItemMutationKey = () => ['advisoryArchiveActionItem'] as const;
+
+export const getAdvisoryArchiveActionItemMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof advisoryArchiveActionItem>>, TError,AdvisoryArchiveActionItemMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof advisoryArchiveActionItem>>, TError,AdvisoryArchiveActionItemMutationVariables, TContext> => {
+
+const mutationKey = getAdvisoryArchiveActionItemMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof advisoryArchiveActionItem>>, AdvisoryArchiveActionItemMutationVariables> = (props) => {
+          const {clientId,itemId,data} = props ?? {};
+
+          return  advisoryArchiveActionItem(clientId,itemId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdvisoryArchiveActionItemMutationResult = NonNullable<Awaited<ReturnType<typeof advisoryArchiveActionItem>>>
+    export type AdvisoryArchiveActionItemMutationBody = BodyType<ReasonBody>
+    export type AdvisoryArchiveActionItemMutationError = ErrorType<HTTPValidationError>
+    export type AdvisoryArchiveActionItemMutationVariables = {clientId: string;itemId: string;data: BodyType<ReasonBody>}
+
+    /** @summary Archive Action Item */
+export const useAdvisoryArchiveActionItem = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof advisoryArchiveActionItem>>, TError,AdvisoryArchiveActionItemMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof advisoryArchiveActionItem>>,
+        TError,
+        AdvisoryArchiveActionItemMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdvisoryArchiveActionItemMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary Get Action Item
+ */
+export const advisoryGetActionItem = (
+    clientId: string,
+    itemId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeActionItemOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/action-items/${itemId}`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getAdvisoryGetActionItemQueryKey = (clientId: string,
+    itemId: string,) => {
+    return [
+    `/api/v1/intelbook/clients/${clientId}/action-items/${itemId}`
+    ] as const;
+    }
+
+
+export const getAdvisoryGetActionItemQueryOptions = <TData = Awaited<ReturnType<typeof advisoryGetActionItem>>, TError = ErrorType<HTTPValidationError>>(clientId: string,
+    itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryGetActionItem>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdvisoryGetActionItemQueryKey(clientId,itemId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof advisoryGetActionItem>>> = ({ signal }) => advisoryGetActionItem(clientId,itemId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: clientId !== null && clientId !== undefined && itemId !== null && itemId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof advisoryGetActionItem>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AdvisoryGetActionItemQueryResult = NonNullable<Awaited<ReturnType<typeof advisoryGetActionItem>>>
+export type AdvisoryGetActionItemQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary Get Action Item */
+export function useAdvisoryGetActionItem<TData = Awaited<ReturnType<typeof advisoryGetActionItem>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    itemId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryGetActionItem>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof advisoryGetActionItem>>,
+          TError,
+          Awaited<ReturnType<typeof advisoryGetActionItem>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Action Item */
+export function useAdvisoryGetActionItem<TData = Awaited<ReturnType<typeof advisoryGetActionItem>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryGetActionItem>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof advisoryGetActionItem>>,
+          TError,
+          Awaited<ReturnType<typeof advisoryGetActionItem>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Action Item */
+export function useAdvisoryGetActionItem<TData = Awaited<ReturnType<typeof advisoryGetActionItem>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryGetActionItem>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Action Item */
+export function useAdvisoryGetActionItem<TData = Awaited<ReturnType<typeof advisoryGetActionItem>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryGetActionItem>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAdvisoryGetActionItemQueryOptions(clientId,itemId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Update Action Item
+ */
+export const advisoryUpdateActionItem = (
+    clientId: string,
+    itemId: string,
+    actionItemUpdate: BodyType<ActionItemUpdate>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeActionItemOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/action-items/${itemId}`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: actionItemUpdate, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAdvisoryUpdateActionItemMutationKey = () => ['advisoryUpdateActionItem'] as const;
+
+export const getAdvisoryUpdateActionItemMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof advisoryUpdateActionItem>>, TError,AdvisoryUpdateActionItemMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof advisoryUpdateActionItem>>, TError,AdvisoryUpdateActionItemMutationVariables, TContext> => {
+
+const mutationKey = getAdvisoryUpdateActionItemMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof advisoryUpdateActionItem>>, AdvisoryUpdateActionItemMutationVariables> = (props) => {
+          const {clientId,itemId,data} = props ?? {};
+
+          return  advisoryUpdateActionItem(clientId,itemId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdvisoryUpdateActionItemMutationResult = NonNullable<Awaited<ReturnType<typeof advisoryUpdateActionItem>>>
+    export type AdvisoryUpdateActionItemMutationBody = BodyType<ActionItemUpdate>
+    export type AdvisoryUpdateActionItemMutationError = ErrorType<HTTPValidationError>
+    export type AdvisoryUpdateActionItemMutationVariables = {clientId: string;itemId: string;data: BodyType<ActionItemUpdate>}
+
+    /** @summary Update Action Item */
+export const useAdvisoryUpdateActionItem = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof advisoryUpdateActionItem>>, TError,AdvisoryUpdateActionItemMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof advisoryUpdateActionItem>>,
+        TError,
+        AdvisoryUpdateActionItemMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdvisoryUpdateActionItemMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary List Allocation Plans
+ */
+export const advisoryListAllocationPlans = (
+    clientId: string,
+    params?: AdvisoryListAllocationPlansParams,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListPlanOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/allocation-plans`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAdvisoryListAllocationPlansQueryKey = (clientId: string,
+    params?: AdvisoryListAllocationPlansParams,) => {
+    return [
+    `/api/v1/intelbook/clients/${clientId}/allocation-plans`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getAdvisoryListAllocationPlansQueryOptions = <TData = Awaited<ReturnType<typeof advisoryListAllocationPlans>>, TError = ErrorType<HTTPValidationError>>(clientId: string,
+    params?: AdvisoryListAllocationPlansParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryListAllocationPlans>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdvisoryListAllocationPlansQueryKey(clientId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof advisoryListAllocationPlans>>> = ({ signal }) => advisoryListAllocationPlans(clientId,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: clientId !== null && clientId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof advisoryListAllocationPlans>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AdvisoryListAllocationPlansQueryResult = NonNullable<Awaited<ReturnType<typeof advisoryListAllocationPlans>>>
+export type AdvisoryListAllocationPlansQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary List Allocation Plans */
+export function useAdvisoryListAllocationPlans<TData = Awaited<ReturnType<typeof advisoryListAllocationPlans>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    params: undefined |  AdvisoryListAllocationPlansParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryListAllocationPlans>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof advisoryListAllocationPlans>>,
+          TError,
+          Awaited<ReturnType<typeof advisoryListAllocationPlans>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Allocation Plans */
+export function useAdvisoryListAllocationPlans<TData = Awaited<ReturnType<typeof advisoryListAllocationPlans>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    params?: AdvisoryListAllocationPlansParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryListAllocationPlans>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof advisoryListAllocationPlans>>,
+          TError,
+          Awaited<ReturnType<typeof advisoryListAllocationPlans>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Allocation Plans */
+export function useAdvisoryListAllocationPlans<TData = Awaited<ReturnType<typeof advisoryListAllocationPlans>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    params?: AdvisoryListAllocationPlansParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryListAllocationPlans>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Allocation Plans */
+export function useAdvisoryListAllocationPlans<TData = Awaited<ReturnType<typeof advisoryListAllocationPlans>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    params?: AdvisoryListAllocationPlansParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryListAllocationPlans>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAdvisoryListAllocationPlansQueryOptions(clientId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Create Allocation Plan
+ */
+export const advisoryCreateAllocationPlan = (
+    clientId: string,
+    planCreate: BodyType<PlanCreate>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopePlanOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/allocation-plans`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: planCreate, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAdvisoryCreateAllocationPlanMutationKey = () => ['advisoryCreateAllocationPlan'] as const;
+
+export const getAdvisoryCreateAllocationPlanMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof advisoryCreateAllocationPlan>>, TError,AdvisoryCreateAllocationPlanMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof advisoryCreateAllocationPlan>>, TError,AdvisoryCreateAllocationPlanMutationVariables, TContext> => {
+
+const mutationKey = getAdvisoryCreateAllocationPlanMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof advisoryCreateAllocationPlan>>, AdvisoryCreateAllocationPlanMutationVariables> = (props) => {
+          const {clientId,data} = props ?? {};
+
+          return  advisoryCreateAllocationPlan(clientId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdvisoryCreateAllocationPlanMutationResult = NonNullable<Awaited<ReturnType<typeof advisoryCreateAllocationPlan>>>
+    export type AdvisoryCreateAllocationPlanMutationBody = BodyType<PlanCreate>
+    export type AdvisoryCreateAllocationPlanMutationError = ErrorType<HTTPValidationError>
+    export type AdvisoryCreateAllocationPlanMutationVariables = {clientId: string;data: BodyType<PlanCreate>}
+
+    /** @summary Create Allocation Plan */
+export const useAdvisoryCreateAllocationPlan = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof advisoryCreateAllocationPlan>>, TError,AdvisoryCreateAllocationPlanMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof advisoryCreateAllocationPlan>>,
+        TError,
+        AdvisoryCreateAllocationPlanMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdvisoryCreateAllocationPlanMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary Archive Allocation Plan
+ */
+export const advisoryArchiveAllocationPlan = (
+    clientId: string,
+    planId: string,
+    reasonBody: BodyType<ReasonBody>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeNoneType>(
+      {url: `/api/v1/intelbook/clients/${clientId}/allocation-plans/${planId}`, method: 'DELETE',
+      headers: {'Content-Type': 'application/json', },
+      data: reasonBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAdvisoryArchiveAllocationPlanMutationKey = () => ['advisoryArchiveAllocationPlan'] as const;
+
+export const getAdvisoryArchiveAllocationPlanMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof advisoryArchiveAllocationPlan>>, TError,AdvisoryArchiveAllocationPlanMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof advisoryArchiveAllocationPlan>>, TError,AdvisoryArchiveAllocationPlanMutationVariables, TContext> => {
+
+const mutationKey = getAdvisoryArchiveAllocationPlanMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof advisoryArchiveAllocationPlan>>, AdvisoryArchiveAllocationPlanMutationVariables> = (props) => {
+          const {clientId,planId,data} = props ?? {};
+
+          return  advisoryArchiveAllocationPlan(clientId,planId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdvisoryArchiveAllocationPlanMutationResult = NonNullable<Awaited<ReturnType<typeof advisoryArchiveAllocationPlan>>>
+    export type AdvisoryArchiveAllocationPlanMutationBody = BodyType<ReasonBody>
+    export type AdvisoryArchiveAllocationPlanMutationError = ErrorType<HTTPValidationError>
+    export type AdvisoryArchiveAllocationPlanMutationVariables = {clientId: string;planId: string;data: BodyType<ReasonBody>}
+
+    /** @summary Archive Allocation Plan */
+export const useAdvisoryArchiveAllocationPlan = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof advisoryArchiveAllocationPlan>>, TError,AdvisoryArchiveAllocationPlanMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof advisoryArchiveAllocationPlan>>,
+        TError,
+        AdvisoryArchiveAllocationPlanMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdvisoryArchiveAllocationPlanMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary Get Allocation Plan
+ */
+export const advisoryGetAllocationPlan = (
+    clientId: string,
+    planId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopePlanOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/allocation-plans/${planId}`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getAdvisoryGetAllocationPlanQueryKey = (clientId: string,
+    planId: string,) => {
+    return [
+    `/api/v1/intelbook/clients/${clientId}/allocation-plans/${planId}`
+    ] as const;
+    }
+
+
+export const getAdvisoryGetAllocationPlanQueryOptions = <TData = Awaited<ReturnType<typeof advisoryGetAllocationPlan>>, TError = ErrorType<HTTPValidationError>>(clientId: string,
+    planId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryGetAllocationPlan>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdvisoryGetAllocationPlanQueryKey(clientId,planId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof advisoryGetAllocationPlan>>> = ({ signal }) => advisoryGetAllocationPlan(clientId,planId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: clientId !== null && clientId !== undefined && planId !== null && planId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof advisoryGetAllocationPlan>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AdvisoryGetAllocationPlanQueryResult = NonNullable<Awaited<ReturnType<typeof advisoryGetAllocationPlan>>>
+export type AdvisoryGetAllocationPlanQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary Get Allocation Plan */
+export function useAdvisoryGetAllocationPlan<TData = Awaited<ReturnType<typeof advisoryGetAllocationPlan>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    planId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryGetAllocationPlan>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof advisoryGetAllocationPlan>>,
+          TError,
+          Awaited<ReturnType<typeof advisoryGetAllocationPlan>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Allocation Plan */
+export function useAdvisoryGetAllocationPlan<TData = Awaited<ReturnType<typeof advisoryGetAllocationPlan>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    planId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryGetAllocationPlan>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof advisoryGetAllocationPlan>>,
+          TError,
+          Awaited<ReturnType<typeof advisoryGetAllocationPlan>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Allocation Plan */
+export function useAdvisoryGetAllocationPlan<TData = Awaited<ReturnType<typeof advisoryGetAllocationPlan>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    planId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryGetAllocationPlan>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Allocation Plan */
+export function useAdvisoryGetAllocationPlan<TData = Awaited<ReturnType<typeof advisoryGetAllocationPlan>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    planId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryGetAllocationPlan>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAdvisoryGetAllocationPlanQueryOptions(clientId,planId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Update Allocation Plan
+ */
+export const advisoryUpdateAllocationPlan = (
+    clientId: string,
+    planId: string,
+    planUpdate: BodyType<PlanUpdate>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopePlanOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/allocation-plans/${planId}`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: planUpdate, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAdvisoryUpdateAllocationPlanMutationKey = () => ['advisoryUpdateAllocationPlan'] as const;
+
+export const getAdvisoryUpdateAllocationPlanMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof advisoryUpdateAllocationPlan>>, TError,AdvisoryUpdateAllocationPlanMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof advisoryUpdateAllocationPlan>>, TError,AdvisoryUpdateAllocationPlanMutationVariables, TContext> => {
+
+const mutationKey = getAdvisoryUpdateAllocationPlanMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof advisoryUpdateAllocationPlan>>, AdvisoryUpdateAllocationPlanMutationVariables> = (props) => {
+          const {clientId,planId,data} = props ?? {};
+
+          return  advisoryUpdateAllocationPlan(clientId,planId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdvisoryUpdateAllocationPlanMutationResult = NonNullable<Awaited<ReturnType<typeof advisoryUpdateAllocationPlan>>>
+    export type AdvisoryUpdateAllocationPlanMutationBody = BodyType<PlanUpdate>
+    export type AdvisoryUpdateAllocationPlanMutationError = ErrorType<HTTPValidationError>
+    export type AdvisoryUpdateAllocationPlanMutationVariables = {clientId: string;planId: string;data: BodyType<PlanUpdate>}
+
+    /** @summary Update Allocation Plan */
+export const useAdvisoryUpdateAllocationPlan = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof advisoryUpdateAllocationPlan>>, TError,AdvisoryUpdateAllocationPlanMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof advisoryUpdateAllocationPlan>>,
+        TError,
+        AdvisoryUpdateAllocationPlanMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdvisoryUpdateAllocationPlanMutationOptions(options), queryClient);
+    }
+
+/**
  * @summary Client Consolidated
  */
 export const portfolioClientConsolidated = (
@@ -2906,6 +3728,402 @@ export function usePortfolioClientConsolidated<TData = Awaited<ReturnType<typeof
 
 
 
+
+/**
+ * @summary List Data Requests
+ */
+export const advisoryListDataRequests = (
+    clientId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListDataRequestOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/data-requests`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getAdvisoryListDataRequestsQueryKey = (clientId: string,) => {
+    return [
+    `/api/v1/intelbook/clients/${clientId}/data-requests`
+    ] as const;
+    }
+
+
+export const getAdvisoryListDataRequestsQueryOptions = <TData = Awaited<ReturnType<typeof advisoryListDataRequests>>, TError = ErrorType<HTTPValidationError>>(clientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryListDataRequests>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdvisoryListDataRequestsQueryKey(clientId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof advisoryListDataRequests>>> = ({ signal }) => advisoryListDataRequests(clientId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: clientId !== null && clientId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof advisoryListDataRequests>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AdvisoryListDataRequestsQueryResult = NonNullable<Awaited<ReturnType<typeof advisoryListDataRequests>>>
+export type AdvisoryListDataRequestsQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary List Data Requests */
+export function useAdvisoryListDataRequests<TData = Awaited<ReturnType<typeof advisoryListDataRequests>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryListDataRequests>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof advisoryListDataRequests>>,
+          TError,
+          Awaited<ReturnType<typeof advisoryListDataRequests>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Data Requests */
+export function useAdvisoryListDataRequests<TData = Awaited<ReturnType<typeof advisoryListDataRequests>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryListDataRequests>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof advisoryListDataRequests>>,
+          TError,
+          Awaited<ReturnType<typeof advisoryListDataRequests>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Data Requests */
+export function useAdvisoryListDataRequests<TData = Awaited<ReturnType<typeof advisoryListDataRequests>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryListDataRequests>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Data Requests */
+export function useAdvisoryListDataRequests<TData = Awaited<ReturnType<typeof advisoryListDataRequests>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryListDataRequests>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAdvisoryListDataRequestsQueryOptions(clientId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Create Data Request
+ */
+export const advisoryCreateDataRequest = (
+    clientId: string,
+    dataRequestCreate: BodyType<DataRequestCreate>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeDataRequestOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/data-requests`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: dataRequestCreate, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAdvisoryCreateDataRequestMutationKey = () => ['advisoryCreateDataRequest'] as const;
+
+export const getAdvisoryCreateDataRequestMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof advisoryCreateDataRequest>>, TError,AdvisoryCreateDataRequestMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof advisoryCreateDataRequest>>, TError,AdvisoryCreateDataRequestMutationVariables, TContext> => {
+
+const mutationKey = getAdvisoryCreateDataRequestMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof advisoryCreateDataRequest>>, AdvisoryCreateDataRequestMutationVariables> = (props) => {
+          const {clientId,data} = props ?? {};
+
+          return  advisoryCreateDataRequest(clientId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdvisoryCreateDataRequestMutationResult = NonNullable<Awaited<ReturnType<typeof advisoryCreateDataRequest>>>
+    export type AdvisoryCreateDataRequestMutationBody = BodyType<DataRequestCreate>
+    export type AdvisoryCreateDataRequestMutationError = ErrorType<HTTPValidationError>
+    export type AdvisoryCreateDataRequestMutationVariables = {clientId: string;data: BodyType<DataRequestCreate>}
+
+    /** @summary Create Data Request */
+export const useAdvisoryCreateDataRequest = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof advisoryCreateDataRequest>>, TError,AdvisoryCreateDataRequestMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof advisoryCreateDataRequest>>,
+        TError,
+        AdvisoryCreateDataRequestMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdvisoryCreateDataRequestMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary Archive Data Request
+ */
+export const advisoryArchiveDataRequest = (
+    clientId: string,
+    itemId: string,
+    reasonBody: BodyType<ReasonBody>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeNoneType>(
+      {url: `/api/v1/intelbook/clients/${clientId}/data-requests/${itemId}`, method: 'DELETE',
+      headers: {'Content-Type': 'application/json', },
+      data: reasonBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAdvisoryArchiveDataRequestMutationKey = () => ['advisoryArchiveDataRequest'] as const;
+
+export const getAdvisoryArchiveDataRequestMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof advisoryArchiveDataRequest>>, TError,AdvisoryArchiveDataRequestMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof advisoryArchiveDataRequest>>, TError,AdvisoryArchiveDataRequestMutationVariables, TContext> => {
+
+const mutationKey = getAdvisoryArchiveDataRequestMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof advisoryArchiveDataRequest>>, AdvisoryArchiveDataRequestMutationVariables> = (props) => {
+          const {clientId,itemId,data} = props ?? {};
+
+          return  advisoryArchiveDataRequest(clientId,itemId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdvisoryArchiveDataRequestMutationResult = NonNullable<Awaited<ReturnType<typeof advisoryArchiveDataRequest>>>
+    export type AdvisoryArchiveDataRequestMutationBody = BodyType<ReasonBody>
+    export type AdvisoryArchiveDataRequestMutationError = ErrorType<HTTPValidationError>
+    export type AdvisoryArchiveDataRequestMutationVariables = {clientId: string;itemId: string;data: BodyType<ReasonBody>}
+
+    /** @summary Archive Data Request */
+export const useAdvisoryArchiveDataRequest = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof advisoryArchiveDataRequest>>, TError,AdvisoryArchiveDataRequestMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof advisoryArchiveDataRequest>>,
+        TError,
+        AdvisoryArchiveDataRequestMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdvisoryArchiveDataRequestMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary Get Data Request
+ */
+export const advisoryGetDataRequest = (
+    clientId: string,
+    itemId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeDataRequestOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/data-requests/${itemId}`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getAdvisoryGetDataRequestQueryKey = (clientId: string,
+    itemId: string,) => {
+    return [
+    `/api/v1/intelbook/clients/${clientId}/data-requests/${itemId}`
+    ] as const;
+    }
+
+
+export const getAdvisoryGetDataRequestQueryOptions = <TData = Awaited<ReturnType<typeof advisoryGetDataRequest>>, TError = ErrorType<HTTPValidationError>>(clientId: string,
+    itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryGetDataRequest>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdvisoryGetDataRequestQueryKey(clientId,itemId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof advisoryGetDataRequest>>> = ({ signal }) => advisoryGetDataRequest(clientId,itemId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: clientId !== null && clientId !== undefined && itemId !== null && itemId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof advisoryGetDataRequest>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AdvisoryGetDataRequestQueryResult = NonNullable<Awaited<ReturnType<typeof advisoryGetDataRequest>>>
+export type AdvisoryGetDataRequestQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary Get Data Request */
+export function useAdvisoryGetDataRequest<TData = Awaited<ReturnType<typeof advisoryGetDataRequest>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    itemId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryGetDataRequest>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof advisoryGetDataRequest>>,
+          TError,
+          Awaited<ReturnType<typeof advisoryGetDataRequest>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Data Request */
+export function useAdvisoryGetDataRequest<TData = Awaited<ReturnType<typeof advisoryGetDataRequest>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryGetDataRequest>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof advisoryGetDataRequest>>,
+          TError,
+          Awaited<ReturnType<typeof advisoryGetDataRequest>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Data Request */
+export function useAdvisoryGetDataRequest<TData = Awaited<ReturnType<typeof advisoryGetDataRequest>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryGetDataRequest>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Data Request */
+export function useAdvisoryGetDataRequest<TData = Awaited<ReturnType<typeof advisoryGetDataRequest>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryGetDataRequest>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAdvisoryGetDataRequestQueryOptions(clientId,itemId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Update Data Request
+ */
+export const advisoryUpdateDataRequest = (
+    clientId: string,
+    itemId: string,
+    dataRequestUpdate: BodyType<DataRequestUpdate>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeDataRequestOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/data-requests/${itemId}`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: dataRequestUpdate, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAdvisoryUpdateDataRequestMutationKey = () => ['advisoryUpdateDataRequest'] as const;
+
+export const getAdvisoryUpdateDataRequestMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof advisoryUpdateDataRequest>>, TError,AdvisoryUpdateDataRequestMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof advisoryUpdateDataRequest>>, TError,AdvisoryUpdateDataRequestMutationVariables, TContext> => {
+
+const mutationKey = getAdvisoryUpdateDataRequestMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof advisoryUpdateDataRequest>>, AdvisoryUpdateDataRequestMutationVariables> = (props) => {
+          const {clientId,itemId,data} = props ?? {};
+
+          return  advisoryUpdateDataRequest(clientId,itemId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdvisoryUpdateDataRequestMutationResult = NonNullable<Awaited<ReturnType<typeof advisoryUpdateDataRequest>>>
+    export type AdvisoryUpdateDataRequestMutationBody = BodyType<DataRequestUpdate>
+    export type AdvisoryUpdateDataRequestMutationError = ErrorType<HTTPValidationError>
+    export type AdvisoryUpdateDataRequestMutationVariables = {clientId: string;itemId: string;data: BodyType<DataRequestUpdate>}
+
+    /** @summary Update Data Request */
+export const useAdvisoryUpdateDataRequest = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof advisoryUpdateDataRequest>>, TError,AdvisoryUpdateDataRequestMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof advisoryUpdateDataRequest>>,
+        TError,
+        AdvisoryUpdateDataRequestMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdvisoryUpdateDataRequestMutationOptions(options), queryClient);
+    }
 
 /**
  * @summary List Holders
@@ -3065,6 +4283,798 @@ export const useHoldersCreateHolder = <TError = ErrorType<HTTPValidationError>,
         TContext
       > => {
       return useMutation(getHoldersCreateHolderMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary List Reconciliation Notes
+ */
+export const advisoryListReconciliationNotes = (
+    clientId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListReconciliationNoteOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/reconciliation-notes`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getAdvisoryListReconciliationNotesQueryKey = (clientId: string,) => {
+    return [
+    `/api/v1/intelbook/clients/${clientId}/reconciliation-notes`
+    ] as const;
+    }
+
+
+export const getAdvisoryListReconciliationNotesQueryOptions = <TData = Awaited<ReturnType<typeof advisoryListReconciliationNotes>>, TError = ErrorType<HTTPValidationError>>(clientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryListReconciliationNotes>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdvisoryListReconciliationNotesQueryKey(clientId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof advisoryListReconciliationNotes>>> = ({ signal }) => advisoryListReconciliationNotes(clientId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: clientId !== null && clientId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof advisoryListReconciliationNotes>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AdvisoryListReconciliationNotesQueryResult = NonNullable<Awaited<ReturnType<typeof advisoryListReconciliationNotes>>>
+export type AdvisoryListReconciliationNotesQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary List Reconciliation Notes */
+export function useAdvisoryListReconciliationNotes<TData = Awaited<ReturnType<typeof advisoryListReconciliationNotes>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryListReconciliationNotes>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof advisoryListReconciliationNotes>>,
+          TError,
+          Awaited<ReturnType<typeof advisoryListReconciliationNotes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Reconciliation Notes */
+export function useAdvisoryListReconciliationNotes<TData = Awaited<ReturnType<typeof advisoryListReconciliationNotes>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryListReconciliationNotes>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof advisoryListReconciliationNotes>>,
+          TError,
+          Awaited<ReturnType<typeof advisoryListReconciliationNotes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Reconciliation Notes */
+export function useAdvisoryListReconciliationNotes<TData = Awaited<ReturnType<typeof advisoryListReconciliationNotes>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryListReconciliationNotes>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Reconciliation Notes */
+export function useAdvisoryListReconciliationNotes<TData = Awaited<ReturnType<typeof advisoryListReconciliationNotes>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryListReconciliationNotes>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAdvisoryListReconciliationNotesQueryOptions(clientId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Create Reconciliation Note
+ */
+export const advisoryCreateReconciliationNote = (
+    clientId: string,
+    reconciliationNoteCreate: BodyType<ReconciliationNoteCreate>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeReconciliationNoteOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/reconciliation-notes`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: reconciliationNoteCreate, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAdvisoryCreateReconciliationNoteMutationKey = () => ['advisoryCreateReconciliationNote'] as const;
+
+export const getAdvisoryCreateReconciliationNoteMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof advisoryCreateReconciliationNote>>, TError,AdvisoryCreateReconciliationNoteMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof advisoryCreateReconciliationNote>>, TError,AdvisoryCreateReconciliationNoteMutationVariables, TContext> => {
+
+const mutationKey = getAdvisoryCreateReconciliationNoteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof advisoryCreateReconciliationNote>>, AdvisoryCreateReconciliationNoteMutationVariables> = (props) => {
+          const {clientId,data} = props ?? {};
+
+          return  advisoryCreateReconciliationNote(clientId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdvisoryCreateReconciliationNoteMutationResult = NonNullable<Awaited<ReturnType<typeof advisoryCreateReconciliationNote>>>
+    export type AdvisoryCreateReconciliationNoteMutationBody = BodyType<ReconciliationNoteCreate>
+    export type AdvisoryCreateReconciliationNoteMutationError = ErrorType<HTTPValidationError>
+    export type AdvisoryCreateReconciliationNoteMutationVariables = {clientId: string;data: BodyType<ReconciliationNoteCreate>}
+
+    /** @summary Create Reconciliation Note */
+export const useAdvisoryCreateReconciliationNote = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof advisoryCreateReconciliationNote>>, TError,AdvisoryCreateReconciliationNoteMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof advisoryCreateReconciliationNote>>,
+        TError,
+        AdvisoryCreateReconciliationNoteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdvisoryCreateReconciliationNoteMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary Archive Reconciliation Note
+ */
+export const advisoryArchiveReconciliationNote = (
+    clientId: string,
+    itemId: string,
+    reasonBody: BodyType<ReasonBody>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeNoneType>(
+      {url: `/api/v1/intelbook/clients/${clientId}/reconciliation-notes/${itemId}`, method: 'DELETE',
+      headers: {'Content-Type': 'application/json', },
+      data: reasonBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAdvisoryArchiveReconciliationNoteMutationKey = () => ['advisoryArchiveReconciliationNote'] as const;
+
+export const getAdvisoryArchiveReconciliationNoteMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof advisoryArchiveReconciliationNote>>, TError,AdvisoryArchiveReconciliationNoteMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof advisoryArchiveReconciliationNote>>, TError,AdvisoryArchiveReconciliationNoteMutationVariables, TContext> => {
+
+const mutationKey = getAdvisoryArchiveReconciliationNoteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof advisoryArchiveReconciliationNote>>, AdvisoryArchiveReconciliationNoteMutationVariables> = (props) => {
+          const {clientId,itemId,data} = props ?? {};
+
+          return  advisoryArchiveReconciliationNote(clientId,itemId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdvisoryArchiveReconciliationNoteMutationResult = NonNullable<Awaited<ReturnType<typeof advisoryArchiveReconciliationNote>>>
+    export type AdvisoryArchiveReconciliationNoteMutationBody = BodyType<ReasonBody>
+    export type AdvisoryArchiveReconciliationNoteMutationError = ErrorType<HTTPValidationError>
+    export type AdvisoryArchiveReconciliationNoteMutationVariables = {clientId: string;itemId: string;data: BodyType<ReasonBody>}
+
+    /** @summary Archive Reconciliation Note */
+export const useAdvisoryArchiveReconciliationNote = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof advisoryArchiveReconciliationNote>>, TError,AdvisoryArchiveReconciliationNoteMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof advisoryArchiveReconciliationNote>>,
+        TError,
+        AdvisoryArchiveReconciliationNoteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdvisoryArchiveReconciliationNoteMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary Get Reconciliation Note
+ */
+export const advisoryGetReconciliationNote = (
+    clientId: string,
+    itemId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeReconciliationNoteOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/reconciliation-notes/${itemId}`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getAdvisoryGetReconciliationNoteQueryKey = (clientId: string,
+    itemId: string,) => {
+    return [
+    `/api/v1/intelbook/clients/${clientId}/reconciliation-notes/${itemId}`
+    ] as const;
+    }
+
+
+export const getAdvisoryGetReconciliationNoteQueryOptions = <TData = Awaited<ReturnType<typeof advisoryGetReconciliationNote>>, TError = ErrorType<HTTPValidationError>>(clientId: string,
+    itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryGetReconciliationNote>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdvisoryGetReconciliationNoteQueryKey(clientId,itemId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof advisoryGetReconciliationNote>>> = ({ signal }) => advisoryGetReconciliationNote(clientId,itemId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: clientId !== null && clientId !== undefined && itemId !== null && itemId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof advisoryGetReconciliationNote>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AdvisoryGetReconciliationNoteQueryResult = NonNullable<Awaited<ReturnType<typeof advisoryGetReconciliationNote>>>
+export type AdvisoryGetReconciliationNoteQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary Get Reconciliation Note */
+export function useAdvisoryGetReconciliationNote<TData = Awaited<ReturnType<typeof advisoryGetReconciliationNote>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    itemId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryGetReconciliationNote>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof advisoryGetReconciliationNote>>,
+          TError,
+          Awaited<ReturnType<typeof advisoryGetReconciliationNote>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Reconciliation Note */
+export function useAdvisoryGetReconciliationNote<TData = Awaited<ReturnType<typeof advisoryGetReconciliationNote>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryGetReconciliationNote>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof advisoryGetReconciliationNote>>,
+          TError,
+          Awaited<ReturnType<typeof advisoryGetReconciliationNote>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Reconciliation Note */
+export function useAdvisoryGetReconciliationNote<TData = Awaited<ReturnType<typeof advisoryGetReconciliationNote>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryGetReconciliationNote>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Reconciliation Note */
+export function useAdvisoryGetReconciliationNote<TData = Awaited<ReturnType<typeof advisoryGetReconciliationNote>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryGetReconciliationNote>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAdvisoryGetReconciliationNoteQueryOptions(clientId,itemId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Update Reconciliation Note
+ */
+export const advisoryUpdateReconciliationNote = (
+    clientId: string,
+    itemId: string,
+    reconciliationNoteUpdate: BodyType<ReconciliationNoteUpdate>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeReconciliationNoteOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/reconciliation-notes/${itemId}`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: reconciliationNoteUpdate, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAdvisoryUpdateReconciliationNoteMutationKey = () => ['advisoryUpdateReconciliationNote'] as const;
+
+export const getAdvisoryUpdateReconciliationNoteMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof advisoryUpdateReconciliationNote>>, TError,AdvisoryUpdateReconciliationNoteMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof advisoryUpdateReconciliationNote>>, TError,AdvisoryUpdateReconciliationNoteMutationVariables, TContext> => {
+
+const mutationKey = getAdvisoryUpdateReconciliationNoteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof advisoryUpdateReconciliationNote>>, AdvisoryUpdateReconciliationNoteMutationVariables> = (props) => {
+          const {clientId,itemId,data} = props ?? {};
+
+          return  advisoryUpdateReconciliationNote(clientId,itemId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdvisoryUpdateReconciliationNoteMutationResult = NonNullable<Awaited<ReturnType<typeof advisoryUpdateReconciliationNote>>>
+    export type AdvisoryUpdateReconciliationNoteMutationBody = BodyType<ReconciliationNoteUpdate>
+    export type AdvisoryUpdateReconciliationNoteMutationError = ErrorType<HTTPValidationError>
+    export type AdvisoryUpdateReconciliationNoteMutationVariables = {clientId: string;itemId: string;data: BodyType<ReconciliationNoteUpdate>}
+
+    /** @summary Update Reconciliation Note */
+export const useAdvisoryUpdateReconciliationNote = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof advisoryUpdateReconciliationNote>>, TError,AdvisoryUpdateReconciliationNoteMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof advisoryUpdateReconciliationNote>>,
+        TError,
+        AdvisoryUpdateReconciliationNoteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdvisoryUpdateReconciliationNoteMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary List Review Notes
+ */
+export const advisoryListReviewNotes = (
+    clientId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListReviewNoteOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/review-notes`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getAdvisoryListReviewNotesQueryKey = (clientId: string,) => {
+    return [
+    `/api/v1/intelbook/clients/${clientId}/review-notes`
+    ] as const;
+    }
+
+
+export const getAdvisoryListReviewNotesQueryOptions = <TData = Awaited<ReturnType<typeof advisoryListReviewNotes>>, TError = ErrorType<HTTPValidationError>>(clientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryListReviewNotes>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdvisoryListReviewNotesQueryKey(clientId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof advisoryListReviewNotes>>> = ({ signal }) => advisoryListReviewNotes(clientId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: clientId !== null && clientId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof advisoryListReviewNotes>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AdvisoryListReviewNotesQueryResult = NonNullable<Awaited<ReturnType<typeof advisoryListReviewNotes>>>
+export type AdvisoryListReviewNotesQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary List Review Notes */
+export function useAdvisoryListReviewNotes<TData = Awaited<ReturnType<typeof advisoryListReviewNotes>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryListReviewNotes>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof advisoryListReviewNotes>>,
+          TError,
+          Awaited<ReturnType<typeof advisoryListReviewNotes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Review Notes */
+export function useAdvisoryListReviewNotes<TData = Awaited<ReturnType<typeof advisoryListReviewNotes>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryListReviewNotes>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof advisoryListReviewNotes>>,
+          TError,
+          Awaited<ReturnType<typeof advisoryListReviewNotes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Review Notes */
+export function useAdvisoryListReviewNotes<TData = Awaited<ReturnType<typeof advisoryListReviewNotes>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryListReviewNotes>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Review Notes */
+export function useAdvisoryListReviewNotes<TData = Awaited<ReturnType<typeof advisoryListReviewNotes>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryListReviewNotes>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAdvisoryListReviewNotesQueryOptions(clientId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Create Review Note
+ */
+export const advisoryCreateReviewNote = (
+    clientId: string,
+    reviewNoteCreate: BodyType<ReviewNoteCreate>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeReviewNoteOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/review-notes`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: reviewNoteCreate, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAdvisoryCreateReviewNoteMutationKey = () => ['advisoryCreateReviewNote'] as const;
+
+export const getAdvisoryCreateReviewNoteMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof advisoryCreateReviewNote>>, TError,AdvisoryCreateReviewNoteMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof advisoryCreateReviewNote>>, TError,AdvisoryCreateReviewNoteMutationVariables, TContext> => {
+
+const mutationKey = getAdvisoryCreateReviewNoteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof advisoryCreateReviewNote>>, AdvisoryCreateReviewNoteMutationVariables> = (props) => {
+          const {clientId,data} = props ?? {};
+
+          return  advisoryCreateReviewNote(clientId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdvisoryCreateReviewNoteMutationResult = NonNullable<Awaited<ReturnType<typeof advisoryCreateReviewNote>>>
+    export type AdvisoryCreateReviewNoteMutationBody = BodyType<ReviewNoteCreate>
+    export type AdvisoryCreateReviewNoteMutationError = ErrorType<HTTPValidationError>
+    export type AdvisoryCreateReviewNoteMutationVariables = {clientId: string;data: BodyType<ReviewNoteCreate>}
+
+    /** @summary Create Review Note */
+export const useAdvisoryCreateReviewNote = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof advisoryCreateReviewNote>>, TError,AdvisoryCreateReviewNoteMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof advisoryCreateReviewNote>>,
+        TError,
+        AdvisoryCreateReviewNoteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdvisoryCreateReviewNoteMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary Archive Review Note
+ */
+export const advisoryArchiveReviewNote = (
+    clientId: string,
+    itemId: string,
+    reasonBody: BodyType<ReasonBody>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeNoneType>(
+      {url: `/api/v1/intelbook/clients/${clientId}/review-notes/${itemId}`, method: 'DELETE',
+      headers: {'Content-Type': 'application/json', },
+      data: reasonBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAdvisoryArchiveReviewNoteMutationKey = () => ['advisoryArchiveReviewNote'] as const;
+
+export const getAdvisoryArchiveReviewNoteMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof advisoryArchiveReviewNote>>, TError,AdvisoryArchiveReviewNoteMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof advisoryArchiveReviewNote>>, TError,AdvisoryArchiveReviewNoteMutationVariables, TContext> => {
+
+const mutationKey = getAdvisoryArchiveReviewNoteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof advisoryArchiveReviewNote>>, AdvisoryArchiveReviewNoteMutationVariables> = (props) => {
+          const {clientId,itemId,data} = props ?? {};
+
+          return  advisoryArchiveReviewNote(clientId,itemId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdvisoryArchiveReviewNoteMutationResult = NonNullable<Awaited<ReturnType<typeof advisoryArchiveReviewNote>>>
+    export type AdvisoryArchiveReviewNoteMutationBody = BodyType<ReasonBody>
+    export type AdvisoryArchiveReviewNoteMutationError = ErrorType<HTTPValidationError>
+    export type AdvisoryArchiveReviewNoteMutationVariables = {clientId: string;itemId: string;data: BodyType<ReasonBody>}
+
+    /** @summary Archive Review Note */
+export const useAdvisoryArchiveReviewNote = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof advisoryArchiveReviewNote>>, TError,AdvisoryArchiveReviewNoteMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof advisoryArchiveReviewNote>>,
+        TError,
+        AdvisoryArchiveReviewNoteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdvisoryArchiveReviewNoteMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary Get Review Note
+ */
+export const advisoryGetReviewNote = (
+    clientId: string,
+    itemId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeReviewNoteOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/review-notes/${itemId}`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getAdvisoryGetReviewNoteQueryKey = (clientId: string,
+    itemId: string,) => {
+    return [
+    `/api/v1/intelbook/clients/${clientId}/review-notes/${itemId}`
+    ] as const;
+    }
+
+
+export const getAdvisoryGetReviewNoteQueryOptions = <TData = Awaited<ReturnType<typeof advisoryGetReviewNote>>, TError = ErrorType<HTTPValidationError>>(clientId: string,
+    itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryGetReviewNote>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdvisoryGetReviewNoteQueryKey(clientId,itemId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof advisoryGetReviewNote>>> = ({ signal }) => advisoryGetReviewNote(clientId,itemId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: clientId !== null && clientId !== undefined && itemId !== null && itemId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof advisoryGetReviewNote>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AdvisoryGetReviewNoteQueryResult = NonNullable<Awaited<ReturnType<typeof advisoryGetReviewNote>>>
+export type AdvisoryGetReviewNoteQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary Get Review Note */
+export function useAdvisoryGetReviewNote<TData = Awaited<ReturnType<typeof advisoryGetReviewNote>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    itemId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryGetReviewNote>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof advisoryGetReviewNote>>,
+          TError,
+          Awaited<ReturnType<typeof advisoryGetReviewNote>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Review Note */
+export function useAdvisoryGetReviewNote<TData = Awaited<ReturnType<typeof advisoryGetReviewNote>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryGetReviewNote>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof advisoryGetReviewNote>>,
+          TError,
+          Awaited<ReturnType<typeof advisoryGetReviewNote>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Review Note */
+export function useAdvisoryGetReviewNote<TData = Awaited<ReturnType<typeof advisoryGetReviewNote>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryGetReviewNote>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Review Note */
+export function useAdvisoryGetReviewNote<TData = Awaited<ReturnType<typeof advisoryGetReviewNote>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof advisoryGetReviewNote>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAdvisoryGetReviewNoteQueryOptions(clientId,itemId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Update Review Note
+ */
+export const advisoryUpdateReviewNote = (
+    clientId: string,
+    itemId: string,
+    reviewNoteUpdate: BodyType<ReviewNoteUpdate>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeReviewNoteOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/review-notes/${itemId}`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: reviewNoteUpdate, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAdvisoryUpdateReviewNoteMutationKey = () => ['advisoryUpdateReviewNote'] as const;
+
+export const getAdvisoryUpdateReviewNoteMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof advisoryUpdateReviewNote>>, TError,AdvisoryUpdateReviewNoteMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof advisoryUpdateReviewNote>>, TError,AdvisoryUpdateReviewNoteMutationVariables, TContext> => {
+
+const mutationKey = getAdvisoryUpdateReviewNoteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof advisoryUpdateReviewNote>>, AdvisoryUpdateReviewNoteMutationVariables> = (props) => {
+          const {clientId,itemId,data} = props ?? {};
+
+          return  advisoryUpdateReviewNote(clientId,itemId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdvisoryUpdateReviewNoteMutationResult = NonNullable<Awaited<ReturnType<typeof advisoryUpdateReviewNote>>>
+    export type AdvisoryUpdateReviewNoteMutationBody = BodyType<ReviewNoteUpdate>
+    export type AdvisoryUpdateReviewNoteMutationError = ErrorType<HTTPValidationError>
+    export type AdvisoryUpdateReviewNoteMutationVariables = {clientId: string;itemId: string;data: BodyType<ReviewNoteUpdate>}
+
+    /** @summary Update Review Note */
+export const useAdvisoryUpdateReviewNote = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof advisoryUpdateReviewNote>>, TError,AdvisoryUpdateReviewNoteMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof advisoryUpdateReviewNote>>,
+        TError,
+        AdvisoryUpdateReviewNoteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdvisoryUpdateReviewNoteMutationOptions(options), queryClient);
     }
 
 /**

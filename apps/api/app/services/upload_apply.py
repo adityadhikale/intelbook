@@ -17,7 +17,7 @@ from __future__ import annotations
 import re
 import uuid
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -786,8 +786,10 @@ async def _plans(a: Applier) -> None:
         )  # fmt: skip
         a.db.add(plan)
         await a.db.flush()
-        for line in lines:
-            a.db.add(_plan_line(a, plan, line, f"{PLAN_SHEET} row {line.number}"))
+        for i, line in enumerate(lines):
+            made = _plan_line(a, plan, line, f"{PLAN_SHEET} row {line.number}")
+            made.created_at = a.now + timedelta(microseconds=i)  # lists in the file's order
+            a.db.add(made)
         await a.db.flush()
         await write_audit(
             a.db,
