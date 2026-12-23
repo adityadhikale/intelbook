@@ -657,6 +657,19 @@ class SettingsIn(ApiModel):
     values: dict[str, StrictInt | StrictFloat] = Field(min_length=1, max_length=50)
 
 
+class DeletedRecordOut(OutModel):
+    entity_type: str
+    id: str
+    label: str
+    client_id: str | None
+    client_code: str | None
+    client_name: str | None
+    client_deleted: bool
+    deleted_at: datetime | None
+    deleted_by_name: str | None
+    deleted_reason: str | None
+
+
 class AuditEntryOut(OutModel):
     id: int
     event_time: datetime

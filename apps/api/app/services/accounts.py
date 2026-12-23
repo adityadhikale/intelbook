@@ -29,6 +29,7 @@ from app.core.errors import AppError
 from app.models.account import ACCOUNT_CODE_PATTERN, Account
 from app.models.client import Client
 from app.models.holder import Holder
+from app.models.holdings import Snapshot
 from app.models.product import ClientInvestment, Product
 from app.services.audit import AuditEvent, write_audit
 from app.services.auth import AuthContext, RequestInfo
@@ -444,6 +445,24 @@ async def delete_account(
             f"This account still has {investments} client investment"
             f"{'s' if investments != 1 else ''}. Delete them first.",
             [{"code": "HAS_INVESTMENTS"}],
+        )
+    # Holdings are written under a client lock that waits for this one, so none slip in.
+    holdings = await db.scalar(
+        select(func.count())
+        .select_from(Snapshot)
+        .where(
+            Snapshot.account_id == account_id,
+            Snapshot.status == "current",
+            Snapshot.line_count > 0,
+            Snapshot.is_deleted.is_(False),
+        )
+    )
+    if holdings:
+        raise AppError(
+            409,
+            "This account has holdings, so it cannot be deleted. "
+            + ("It is already closed." if account.status == "closed" else "Close it instead."),
+            [{"code": "HAS_HOLDINGS"}],
         )
     before = account_summary(account)
     account.is_deleted = True

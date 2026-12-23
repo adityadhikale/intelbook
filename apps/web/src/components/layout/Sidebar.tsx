@@ -1,6 +1,6 @@
 "use client";
 
-import { Briefcase, Home, ListTree, LogOut, Menu, Package, PanelLeftClose, PanelLeftOpen, ScrollText, Settings, Upload, UserRound, Users } from "lucide-react";
+import { ArchiveRestore, Briefcase, Home, ListTree, LogOut, Menu, Package, PanelLeftClose, PanelLeftOpen, ScrollText, Settings, Upload, UserRound, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ComponentType } from "react";
@@ -37,6 +37,7 @@ const ADMIN: NavItem[] = [
   { href: "/admin/users", label: "Users", icon: Users, permission: "manage_users" },
   { href: "/admin/settings", label: "Settings", icon: Settings, permission: "manage_settings" },
   { href: "/admin/audit-log", label: "Audit log", icon: ScrollText, permission: "view_audit_log" },
+  { href: "/admin/restore", label: "Restore", icon: ArchiveRestore, permission: "restore_items" },
 ];
 
 function useNav() {

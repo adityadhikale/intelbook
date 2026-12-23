@@ -2583,6 +2583,107 @@
         "title": "DeleteBody",
         "type": "object"
       },
+      "DeletedRecordOut": {
+        "properties": {
+          "clientCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clientcode"
+          },
+          "clientDeleted": {
+            "title": "Clientdeleted",
+            "type": "boolean"
+          },
+          "clientId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clientid"
+          },
+          "clientName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clientname"
+          },
+          "deletedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deletedat"
+          },
+          "deletedByName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deletedbyname"
+          },
+          "deletedReason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deletedreason"
+          },
+          "entityType": {
+            "title": "Entitytype",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entityType",
+          "id",
+          "label",
+          "clientId",
+          "clientCode",
+          "clientName",
+          "clientDeleted",
+          "deletedAt",
+          "deletedByName",
+          "deletedReason"
+        ],
+        "title": "DeletedRecordOut",
+        "type": "object"
+      },
       "EnrollBody": {
         "additionalProperties": false,
         "properties": {
@@ -4178,6 +4279,44 @@
           "data"
         ],
         "title": "Envelope[list[DataRequestOut]]",
+        "type": "object"
+      },
+      "Envelope_list_DeletedRecordOut__": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/DeletedRecordOut"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "isSuccess": {
+            "title": "Issuccess",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "required": [
+          "isSuccess",
+          "message",
+          "data"
+        ],
+        "title": "Envelope[list[DeletedRecordOut]]",
         "type": "object"
       },
       "Envelope_list_FeeScheduleOut__": {
@@ -8977,6 +9116,49 @@
         "title": "RestoreBody",
         "type": "object"
       },
+      "RestoreRecordBody": {
+        "additionalProperties": false,
+        "properties": {
+          "entityType": {
+            "enum": [
+              "client",
+              "client_business_line",
+              "holder",
+              "account",
+              "client_investment",
+              "product",
+              "instrument_alias",
+              "review_note",
+              "action_item",
+              "data_request",
+              "reconciliation_note",
+              "allocation_plan",
+              "client_view"
+            ],
+            "title": "Entitytype",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 1000,
+            "minLength": 3,
+            "pattern": "^[^\\x00]*$",
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entityType",
+          "id",
+          "reason"
+        ],
+        "title": "RestoreRecordBody",
+        "type": "object"
+      },
       "ReviewNoteCreate": {
         "additionalProperties": false,
         "properties": {
@@ -12170,6 +12352,136 @@
         "summary": "Audit Options",
         "tags": [
           "admin-audit"
+        ]
+      }
+    },
+    "/api/v1/intelbook/admin/deleted": {
+      "get": {
+        "description": "Soft-deleted records, the newest deletion first. Holdings are restored as versions.",
+        "operationId": "admin-restore_list_deleted",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "entity_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "client",
+                    "client_business_line",
+                    "holder",
+                    "account",
+                    "client_investment",
+                    "product",
+                    "instrument_alias",
+                    "review_note",
+                    "action_item",
+                    "data_request",
+                    "reconciliation_note",
+                    "allocation_plan",
+                    "client_view"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entity Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 1000000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_list_DeletedRecordOut__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Deleted",
+        "tags": [
+          "admin-restore"
+        ]
+      }
+    },
+    "/api/v1/intelbook/admin/restore": {
+      "post": {
+        "operationId": "admin-restore_restore_record",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreRecordBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_NoneType_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore Record",
+        "tags": [
+          "admin-restore"
         ]
       }
     },

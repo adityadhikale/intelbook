@@ -31,6 +31,7 @@ import type {
   ActionItemUpdate,
   AdminAuditExportAuditParams,
   AdminAuditSearchAuditParams,
+  AdminRestoreListDeletedParams,
   AdvisoryListAllocationPlansParams,
   AliasBody,
   ChangePasswordBody,
@@ -69,6 +70,7 @@ import type {
   EnvelopeListClientOut,
   EnvelopeListClientViewOut,
   EnvelopeListDataRequestOut,
+  EnvelopeListDeletedRecordOut,
   EnvelopeListFeeScheduleOut,
   EnvelopeListHolderOut,
   EnvelopeListInstrumentAliasOut,
@@ -134,6 +136,7 @@ import type {
   ReconciliationNoteCreate,
   ReconciliationNoteUpdate,
   RestoreBody,
+  RestoreRecordBody,
   ReviewNoteCreate,
   ReviewNoteUpdate,
   SettingsIn,
@@ -1188,6 +1191,179 @@ export function useAdminAuditAuditOptions<TData = Awaited<ReturnType<typeof admi
 
 
 
+
+/**
+ * Soft-deleted records, the newest deletion first. Holdings are restored as versions.
+ * @summary List Deleted
+ */
+export const adminRestoreListDeleted = (
+    params?: AdminRestoreListDeletedParams,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListDeletedRecordOut>(
+      {url: `/api/v1/intelbook/admin/deleted`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAdminRestoreListDeletedQueryKey = (params?: AdminRestoreListDeletedParams,) => {
+    return [
+    `/api/v1/intelbook/admin/deleted`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getAdminRestoreListDeletedQueryOptions = <TData = Awaited<ReturnType<typeof adminRestoreListDeleted>>, TError = ErrorType<HTTPValidationError>>(params?: AdminRestoreListDeletedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminRestoreListDeleted>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdminRestoreListDeletedQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof adminRestoreListDeleted>>> = ({ signal }) => adminRestoreListDeleted(params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof adminRestoreListDeleted>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AdminRestoreListDeletedQueryResult = NonNullable<Awaited<ReturnType<typeof adminRestoreListDeleted>>>
+export type AdminRestoreListDeletedQueryError = ErrorType<HTTPValidationError>
+
+
+/**
+ * Soft-deleted records, the newest deletion first. Holdings are restored as versions.
+ * @summary List Deleted
+ */
+export function useAdminRestoreListDeleted<TData = Awaited<ReturnType<typeof adminRestoreListDeleted>>, TError = ErrorType<HTTPValidationError>>(
+ params: undefined |  AdminRestoreListDeletedParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminRestoreListDeleted>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminRestoreListDeleted>>,
+          TError,
+          Awaited<ReturnType<typeof adminRestoreListDeleted>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Soft-deleted records, the newest deletion first. Holdings are restored as versions.
+ * @summary List Deleted
+ */
+export function useAdminRestoreListDeleted<TData = Awaited<ReturnType<typeof adminRestoreListDeleted>>, TError = ErrorType<HTTPValidationError>>(
+ params?: AdminRestoreListDeletedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminRestoreListDeleted>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminRestoreListDeleted>>,
+          TError,
+          Awaited<ReturnType<typeof adminRestoreListDeleted>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Soft-deleted records, the newest deletion first. Holdings are restored as versions.
+ * @summary List Deleted
+ */
+export function useAdminRestoreListDeleted<TData = Awaited<ReturnType<typeof adminRestoreListDeleted>>, TError = ErrorType<HTTPValidationError>>(
+ params?: AdminRestoreListDeletedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminRestoreListDeleted>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Soft-deleted records, the newest deletion first. Holdings are restored as versions.
+ * @summary List Deleted
+ */
+export function useAdminRestoreListDeleted<TData = Awaited<ReturnType<typeof adminRestoreListDeleted>>, TError = ErrorType<HTTPValidationError>>(
+ params?: AdminRestoreListDeletedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminRestoreListDeleted>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAdminRestoreListDeletedQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Restore Record
+ */
+export const adminRestoreRestoreRecord = (
+    restoreRecordBody: BodyType<RestoreRecordBody>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeNoneType>(
+      {url: `/api/v1/intelbook/admin/restore`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: restoreRecordBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAdminRestoreRestoreRecordMutationKey = () => ['adminRestoreRestoreRecord'] as const;
+
+export const getAdminRestoreRestoreRecordMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminRestoreRestoreRecord>>, TError,AdminRestoreRestoreRecordMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminRestoreRestoreRecord>>, TError,AdminRestoreRestoreRecordMutationVariables, TContext> => {
+
+const mutationKey = getAdminRestoreRestoreRecordMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminRestoreRestoreRecord>>, AdminRestoreRestoreRecordMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  adminRestoreRestoreRecord(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminRestoreRestoreRecordMutationResult = NonNullable<Awaited<ReturnType<typeof adminRestoreRestoreRecord>>>
+    export type AdminRestoreRestoreRecordMutationBody = BodyType<RestoreRecordBody>
+    export type AdminRestoreRestoreRecordMutationError = ErrorType<HTTPValidationError>
+    export type AdminRestoreRestoreRecordMutationVariables = {data: BodyType<RestoreRecordBody>}
+
+    /** @summary Restore Record */
+export const useAdminRestoreRestoreRecord = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminRestoreRestoreRecord>>, TError,AdminRestoreRestoreRecordMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof adminRestoreRestoreRecord>>,
+        TError,
+        AdminRestoreRestoreRecordMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdminRestoreRestoreRecordMutationOptions(options), queryClient);
+    }
 
 /**
  * @summary List Settings

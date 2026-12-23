@@ -42,6 +42,7 @@ const SECTION: Record<string, string> = {
   users: "Users",
   settings: "Settings",
   "audit-log": "Audit log",
+  restore: "Restore",
   profile: "Profile",
   holders: "Holders",
   accounts: "Accounts",
