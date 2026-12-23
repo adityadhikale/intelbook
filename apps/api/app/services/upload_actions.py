@@ -303,6 +303,8 @@ async def create_client_from_upload(
     except FileStoreError:
         raise AppError(503, "The file could not be read. Try again shortly.") from None
     result = await asyncio.to_thread(read_workbook, data, load_spec)
+    if (issue := result.structure_issue) is not None:
+        raise AppError(409, issue.message, [{"code": issue.code}])
     rows = result.sheets.get("Client") or []
     code = result.meta.get("client_code") or (rows[0].values.get("client_code") if rows else None)
     if not rows or not code or not CLIENT_ID.fullmatch(str(code)):

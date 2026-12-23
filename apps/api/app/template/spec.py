@@ -350,6 +350,8 @@ class LoadedSpec(BaseModel):
 
     spec: TemplateSpec
     checksum: str  # SHA-256 of the canonical JSON (PLAN.md §9.3 `_meta.spec_checksum`)
+    # Columns by sheet that this release reads but does not save (a newer spec added them).
+    unsaved: dict[str, list[str]] = {}
 
 
 class TemplateSpecError(ValueError):

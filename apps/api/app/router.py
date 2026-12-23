@@ -19,6 +19,7 @@ from app.api.endpoints import (
     portfolio,
     products,
     snapshots,
+    template_versions,
     templates,
     uploads,
 )
@@ -44,4 +45,5 @@ api_router.include_router(client_views.router)
 api_router.include_router(holding_lines.router)
 api_router.include_router(instruments.router)
 api_router.include_router(templates.router)
+api_router.include_router(template_versions.router)
 api_router.include_router(uploads.router)

@@ -14,7 +14,7 @@ from __future__ import annotations
 import asyncio
 import uuid
 from collections import defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -41,7 +41,7 @@ from app.services.uploads import get_upload
 from app.storage.file_store import FileStore, FileStoreError
 from app.template.holdingline import CommitError, line_fields, new_instrument_fields
 from app.template.reader import Row, read_workbook
-from app.template.spec import LoadedSpec
+from app.template.spec import LoadedSpec, TemplateSpec
 
 KEEP = ("added", "updated", "unchanged")  # the lines a new snapshot is made of
 STALE = "W-002"
@@ -266,6 +266,12 @@ async def commit(
     except FileStoreError:
         raise AppError(503, "The file could not be read. Try again shortly.") from None
     result = await asyncio.to_thread(read_workbook, data, load_spec)
+    if (issue := result.structure_issue) is not None:
+        # Its template version stopped being accepted after the review.
+        raise AppError(409, issue.message, [{"code": issue.code}])
+    if result.spec is None:  # the file is not a workbook any more
+        raise AppError(409, "The stored file cannot be read as the template.")
+    spec = result.spec.spec
     rows: dict[tuple[str, int], Row] = {
         (sheet, r.number): r for sheet, found_rows in result.sheets.items() for r in found_rows
     }
@@ -292,7 +298,9 @@ async def commit(
     now = datetime.now(UTC)
     try:
         applier = Applier(db, ctx, auth, pans, upload, client, rows, others, now)
-        written = await _apply(db, ctx, auth, upload, client, rows, changes, batches, now, applier)
+        written = await _apply(
+            db, ctx, auth, upload, client, rows, changes, batches, now, applier, spec
+        )
     except CommitError as exc:
         raise AppError(409, str(exc)) from None
     client.data_version += 1
@@ -317,6 +325,7 @@ async def _apply(
     batches: list[UploadBatch],
     now: datetime,
     applier: Applier,
+    spec: TemplateSpec,
 ) -> dict[str, Any]:
     new_accounts = await apply_structure(applier)
     wanted = {c.matched_instrument_id for c in changes if c.matched_instrument_id}
@@ -382,6 +391,7 @@ async def _apply(
             by_batch[change.batch_id].append(change)
     snapshots = 0
     lines_written = 0
+    columns = {s.name: {c.key for c in s.columns} for s in spec.sheets}
     for batch in batches:
         mine = by_batch.get(batch.id, [])
         if batch.account_id is None:  # an account this upload adds
@@ -393,8 +403,9 @@ async def _apply(
         if account is None or account.is_deleted or account.client_id != upload.client_id:
             raise CommitError(f"Account {batch.account_code} is not available.")
         wrote = await _snapshot(
-            db, ctx, auth, upload, client, account, batch, mine, rows, survivors, created, now
-        )
+            db, ctx, auth, upload, client, account, batch, mine, rows, survivors, created, now,
+            columns,
+        )  # fmt: skip
         snapshots += 1 if wrote else 0
         lines_written += wrote
     records = await apply_records(applier)
@@ -490,6 +501,29 @@ async def _save_aliases(
     return added
 
 
+CHUNK = 500
+
+
+async def _extras(
+    db: AsyncSession, changes: list[UploadChange], snapshot_id: uuid.UUID
+) -> dict[uuid.UUID, tuple[str | None, dict[str, Any]]]:
+    """The sheet and the `extra` values of the lines these changes replace: only in the snapshot
+    of the same date, as a figure of an earlier date must not be shown as this one's."""
+    ids = [c.target_id for c in changes if c.change_type in KEEP and c.target_id is not None]
+    found: dict[uuid.UUID, tuple[str | None, dict[str, Any]]] = {}
+    for start in range(0, len(ids), CHUNK):
+        rows = await db.execute(
+            select(HoldingLine.id, HoldingLine.source_sheet, HoldingLine.extra).where(
+                HoldingLine.id.in_(ids[start : start + CHUNK]),
+                HoldingLine.snapshot_id == snapshot_id,
+                HoldingLine.extra.is_not(None),
+            )
+        )
+        for line_id, sheet, extra in rows:
+            found[line_id] = (sheet, dict(extra or {}))
+    return found
+
+
 async def _snapshot(
     db: AsyncSession,
     ctx: RequestInfo,
@@ -503,6 +537,7 @@ async def _snapshot(
     survivors: dict[uuid.UUID, Instrument],
     created: dict[uuid.UUID, uuid.UUID],
     now: datetime,
+    columns: Mapping[str, set[str]],
 ) -> int:
     """One account on one date: a new version when something changed, version 1 when the date
     is new. Returns the number of lines written (0 when nothing needed writing)."""
@@ -549,6 +584,7 @@ async def _snapshot(
     count = 0
     db.add(snapshot)
     await db.flush()
+    before = await _extras(db, changes, same_date.id) if same_date is not None else {}
     for change in changes:
         if change.change_type not in KEEP:
             continue
@@ -563,6 +599,12 @@ async def _snapshot(
                 )
             instrument_id = target.id
         fields = line_fields(change.sheet_name, row.number, row.values, account.is_advised)
+        sheet, held = before.get(change.target_id or uuid.UUID(int=0), (None, {}))
+        if sheet == change.sheet_name:
+            # A column this file's template does not have is not blank: its value stays.
+            known = columns.get(change.sheet_name, set())
+            kept = {k: v for k, v in held.items() if k not in known}
+            fields["extra"] = {**kept, **(fields["extra"] or {})} or None
         db.add(
             HoldingLine(
                 id=uuid.uuid4(),

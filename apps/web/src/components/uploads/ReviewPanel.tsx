@@ -138,7 +138,7 @@ function Cell({ change, field, digits }: { change: UploadChangeOut; field: strin
 function alsoChanged(change: UploadChangeOut): string | null {
   const parts = change.changedFields
     .filter((f) => !SHOWN.has(f))
-    .map((f) => `${OTHER_LABEL[f] ?? f} ${String(change.oldValues?.[f] ?? "—")} → ${String(change.newValues?.[f] ?? "—")}`);
+    .map((f) => `${OTHER_LABEL[f] ?? f.replaceAll("_", " ")} ${String(change.oldValues?.[f] ?? "—")} → ${String(change.newValues?.[f] ?? "—")}`);
   return parts.length > 0 ? `also changed: ${parts.join(", ")}` : null;
 }
 

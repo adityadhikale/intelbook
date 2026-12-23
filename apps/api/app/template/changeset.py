@@ -19,10 +19,10 @@ from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Context, Decimal, InvalidOperation
 from typing import Any, Literal
 
-from app.template.holdingline import slot_of
+from app.template.holdingline import CORE, NOT_COMPARED, slot_of
 from app.template.matcher import Candidate, LineMatch, Scored
 from app.template.reader import Issue, ReadResult, Row, shown
 from app.template.sheetdiff import StagedRow
@@ -34,6 +34,7 @@ LISTED_SHEETS = ("Equity", "ETFs", "REITs & InvITs")  # W-306 is about listed in
 LAKH = (Decimal(50_000), Decimal(200_000))  # W-305: a value off by a factor in this range
 ZERO = Decimal(0)
 HUNDRED = Decimal(100)
+DIGITS = Context(prec=15)  # what two numbers in `extra` are compared to
 # The fields a change compares, and the decimal places the database keeps for each.
 SCALE = {
     "quantity": 8,
@@ -66,6 +67,7 @@ class PriorLine:
     market_value_inr: Decimal | None
     invested_inr: Decimal | None
     slot: str = ""  # folio or maturity date: tells two lines of one instrument apart
+    extra: Mapping[str, Any] = field(default_factory=dict)  # the sheet's other columns, as stored
 
     @property
     def key(self) -> str:
@@ -146,6 +148,7 @@ class _Line:
     listed: bool | None
     instrument: Candidate | None
     slot: str = ""  # folio, or maturity date and description: see slot_of
+    extra: dict[str, Any] = field(default_factory=dict)  # the columns kept in the line's `extra`
 
     @property
     def created(self) -> bool:
@@ -180,7 +183,9 @@ def _num(value: Any) -> Decimal | None:
 
 
 def _json(value: Any) -> Any:
-    return format(value, "f") if isinstance(value, Decimal) else value
+    if isinstance(value, Decimal):
+        return format(value, "f")
+    return value.isoformat()[:10] if isinstance(value, date) else value
 
 
 def as_json(values: Mapping[str, Any]) -> dict[str, Any]:
@@ -248,7 +253,21 @@ def _parse(
         slot=slot_of(
             sheet, values.get("folio"), values.get("maturity_date"), values.get("instrument_name")
         ),
+        extra={k: v for k, v in values.items() if k not in CORE and k not in NOT_COMPARED},
     )
+
+
+def _same_extra(stored: Any, value: Any) -> bool:
+    """A stored `extra` value (JSON) against the file's. Blank and missing agree, and so do
+    two ways to write one number."""
+    if stored in (None, "") or value in (None, ""):
+        return stored in (None, "") and value in (None, "")
+    if isinstance(value, Decimal):
+        try:  # Excel keeps about 15 digits, so a number can come back a little different
+            return DIGITS.plus(Decimal(str(stored))) == DIGITS.plus(value)
+        except InvalidOperation:
+            return False
+    return bool(stored == _json(value))
 
 
 def _comparable(values: Mapping[str, Any], keys: Sequence[str]) -> dict[str, Any]:
@@ -302,7 +321,8 @@ def build_change_set(
             priors.get(key),
             columns,
             tolerances,
-            spec.sheet_asset_classes,
+            # In the order of the sheets: a stored spec does not keep the order of an object.
+            {s.name: spec.sheet_asset_classes.get(s.name, []) for s in spec.sheets},
         )
     _overlap_checks(out, groups, accounts)
     _pms_checks(out, result, groups, tolerances)
@@ -369,11 +389,18 @@ def _stage_group(
             ]
             before, after = _comparable(old.values, keys), _comparable(line.values, keys)
             changed = [k for k in keys if before[k] != after[k]]
-            out.changes.append(
-                _change(
-                    line, "updated" if changed else "unchanged", old, line.values, changed, columns
-                )
-            )
+            # Only the columns this file has: an older template says nothing about the others.
+            more = [k for k, v in line.extra.items() if not _same_extra(old.extra.get(k), v)]
+            change = _change(
+                line, "updated" if changed or more else "unchanged", old,
+                {**line.values, **{k: line.extra[k] for k in more}}, changed + more, columns,
+            )  # fmt: skip
+            if more:
+                change.old_values = {
+                    **(change.old_values or {}),
+                    **{k: old.extra.get(k) for k in more},
+                }
+            out.changes.append(change)
             if prior is not None:
                 _line_checks(out, line, old, prior, tol)
         _quantity_price(out, line, tol)

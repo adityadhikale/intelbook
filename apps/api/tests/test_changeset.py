@@ -3,6 +3,7 @@ a file with the previous snapshot (§11.3). Pure tests, synthetic data."""
 
 from __future__ import annotations
 
+import dataclasses
 import uuid
 from datetime import date
 from decimal import Decimal
@@ -26,6 +27,7 @@ from app.template.reader import ReadResult, read_workbook
 from app.template.writer import TemplateRequest, write_template
 from tests.test_template_validate import account, base, equity, holder, loader, put
 
+PE = "pe_reported"  # a column kept in the line's `extra`
 D1, D0 = date(2026, 12, 1), date(2026, 11, 1)
 ALPHA = Candidate(uuid.uuid4(), "Alpha Ltd", "equity", "active")
 BETA = Candidate(uuid.uuid4(), "Beta Ltd", "equity", "active")
@@ -108,6 +110,33 @@ def test_with_no_snapshot_every_line_is_added_and_totals_are_summed(blank: bytes
     assert cs.changes[0].new_values["market_value"] == "1200"
     assert cs.changes[0].new_values["instrument_name"] == "Alpha Ltd"
     assert cs.changes[0].natural_key == str(ALPHA.id)
+
+
+def test_a_change_in_only_an_extra_column_is_an_update(blank: bytes) -> None:
+    pe = next(c for c in loader("IB-T1.0").spec.sheet("Equity").columns if c.key == PE)
+
+    def compared(stored: Any, typed: Any) -> Any:
+        def change(wb: Workbook) -> None:
+            base(wb)
+            equity(wb, 2, "Alpha Ltd")
+            put(wb, "Equity", 2, **{PE: typed})
+
+        old = dataclasses.replace(
+            line(ALPHA), extra={PE: stored, "column_this_file_does_not_have": "kept"}
+        )
+        cs = build(read(blank, change), [hit("Equity", 2, ALPHA)], {("A1", D1): prior(D1, old)})
+        (found,) = cs.changes
+        return found
+
+    assert pe.type == "num"
+    assert compared("21.50", 21.5).change_type == "unchanged"
+    changed = compared("21.5", 22)
+    assert (changed.change_type, changed.changed_fields) == ("updated", [PE])
+    assert changed.old_values[PE] == "21.5" and changed.new_values[PE] == "22"
+    # Excel keeps fewer digits than a formula's result has.
+    assert compared("22.333333333333332", 22.33333333333333).change_type == "unchanged"
+    assert compared("21.5", None).change_type == "updated"  # cleared
+    assert compared(None, None).change_type == "unchanged"
 
 
 def test_one_fund_in_two_folios_is_two_lines_compared_one_by_one(blank: bytes) -> None:
@@ -467,3 +496,59 @@ def test_a_removed_line_carries_the_instruments_name(blank: bytes) -> None:
     cs = build(read(blank, change), [hit("Equity", 2, ALPHA)], {("A1", D1): p})
     removed = next(c for c in cs.changes if c.change_type == "removed")
     assert removed.old_values is not None and removed.old_values["instrument_name"] == "Beta Ltd"
+
+
+def test_the_sheet_of_a_line_does_not_depend_on_the_order_of_stored_json() -> None:
+    from types import SimpleNamespace
+
+    from app.services.template_holdings import _sheet_of
+    from app.template.spec import canonical_json, parse_spec
+
+    from_file = loader("IB-T1.0").spec
+    stored = parse_spec(canonical_json(from_file.model_dump())).spec  # keys sorted, as from JSONB
+    assert list(stored.sheet_asset_classes) != list(from_file.sheet_asset_classes)
+    portal_line: Any = SimpleNamespace(source_sheet=None, currency="INR")
+    for value in from_file.lists["asset_classes"].values:
+        expected = next(
+            (n for n, classes in from_file.sheet_asset_classes.items() if value.value in classes),
+            "Cash & Others",
+        )
+        assert _sheet_of(stored, {}, portal_line, value.value) == expected
+
+
+def test_a_date_in_an_extra_column_is_compared_and_can_be_stored(blank: bytes) -> None:
+    import json
+
+    day = date(2025, 3, 4)
+
+    def compared(stored: str) -> Any:
+        def change(wb: Workbook) -> None:
+            base(wb)
+            put(wb, "Global & Offshore", 2, account_code="A1", as_of_date=D1,
+                instrument_name="Alpha Ltd", global_type="us_equity", quantity=10, invested=1000,
+                market_value=1200, currency="USD", fx_rate=80, subscription_date=day)  # fmt: skip
+
+        old = dataclasses.replace(
+            line(ALPHA, currency="USD", fx_rate=Decimal(80)),
+            sheet="Global & Offshore", extra={"subscription_date": stored},
+        )  # fmt: skip
+        cs = build(
+            read(blank, change), [hit("Global & Offshore", 2, ALPHA)], {("A1", D1): prior(D1, old)}
+        )
+        (found,) = cs.changes
+        json.dumps([found.old_values, found.new_values])
+        return found
+
+    assert compared("2025-03-04").change_type == "unchanged"
+    changed = compared("2025-03-01")
+    assert changed.changed_fields == ["subscription_date"]
+    assert changed.new_values["subscription_date"] == "2025-03-04"
+
+
+def test_versions_are_not_different_because_a_number_is_written_another_way() -> None:
+    from app.services.snapshots import _same
+
+    assert _same("12.500", "12.5") and _same("22.333333333333332", "22.33333333333333")
+    assert _same(None, None) and _same(Decimal("1.0"), Decimal(1))
+    for x, y in [("12.5", "12.6"), ("007", "7"), (None, "1.5"), ("a.b", "a.c"), (True, False)]:
+        assert not _same(x, y)

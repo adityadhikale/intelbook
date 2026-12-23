@@ -12,7 +12,8 @@ from fastapi.responses import Response
 from app.api.deps import AuthContext, DbSession, Role, request_info, require_role
 from app.core.errors import AppError
 from app.services import template_export
-from app.template.spec import LoadedSpec, TemplateSpecError, load_spec
+from app.services.template_versions import current_spec
+from app.template.spec import LoadedSpec, TemplateSpecError
 
 router = APIRouter(tags=["templates"])
 
@@ -22,9 +23,9 @@ XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 FILE_RESPONSE: dict[int | str, dict[str, Any]] = {200: {"content": {XLSX: {}}}}
 
 
-def _spec(request: Request) -> LoadedSpec:
+async def _spec(request: Request, db: DbSession) -> LoadedSpec:
     try:
-        return load_spec(request.app.state.settings.template_spec_dir)
+        return await current_spec(db, request.app.state.settings.template_spec_dir)
     except TemplateSpecError:
         raise AppError(503, "The template is not available. Try again shortly.") from None
 
@@ -32,8 +33,9 @@ def _spec(request: Request) -> LoadedSpec:
 async def _send(
     request: Request, db: DbSession, auth: AuthContext, mode: Mode, client_id: uuid.UUID | None
 ) -> Response:
+    loaded = await _spec(request, db)
     name, content = await template_export.export_template(
-        db, request_info(request), auth, _spec(request), mode=mode, client_id=client_id
+        db, request_info(request), auth, loaded, mode=mode, client_id=client_id
     )
     return Response(
         content,

@@ -4813,6 +4813,44 @@
         "title": "Envelope[list[SnapshotOut]]",
         "type": "object"
       },
+      "Envelope_list_TemplateVersionOut__": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateVersionOut"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "isSuccess": {
+            "title": "Issuccess",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "required": [
+          "isSuccess",
+          "message",
+          "data"
+        ],
+        "title": "Envelope[list[TemplateVersionOut]]",
+        "type": "object"
+      },
       "Envelope_list_UploadChangeOut__": {
         "properties": {
           "data": {
@@ -10370,6 +10408,152 @@
           "status"
         ],
         "title": "Status",
+        "type": "object"
+      },
+      "TemplateColumnOut": {
+        "properties": {
+          "header": {
+            "title": "Header",
+            "type": "string"
+          },
+          "kept": {
+            "title": "Kept",
+            "type": "boolean"
+          },
+          "sheet": {
+            "title": "Sheet",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sheet",
+          "header",
+          "kept"
+        ],
+        "title": "TemplateColumnOut",
+        "type": "object"
+      },
+      "TemplateVersionChange": {
+        "additionalProperties": false,
+        "description": "A version stops being current only when another becomes it, so false is not taken.",
+        "properties": {
+          "acceptedForUpload": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acceptedforupload"
+          },
+          "isCurrent": {
+            "anyOf": [
+              {
+                "const": true,
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Iscurrent"
+          }
+        },
+        "title": "TemplateVersionChange",
+        "type": "object"
+      },
+      "TemplateVersionIn": {
+        "additionalProperties": false,
+        "properties": {
+          "spec": {
+            "additionalProperties": true,
+            "title": "Spec",
+            "type": "object"
+          }
+        },
+        "required": [
+          "spec"
+        ],
+        "title": "TemplateVersionIn",
+        "type": "object"
+      },
+      "TemplateVersionOut": {
+        "properties": {
+          "acceptedForUpload": {
+            "title": "Acceptedforupload",
+            "type": "boolean"
+          },
+          "activatedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activatedat"
+          },
+          "checksum": {
+            "title": "Checksum",
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "createdByName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Createdbyname"
+          },
+          "fromRelease": {
+            "title": "Fromrelease",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "isCurrent": {
+            "title": "Iscurrent",
+            "type": "boolean"
+          },
+          "newColumns": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateColumnOut"
+            },
+            "title": "Newcolumns",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "checksum",
+          "isCurrent",
+          "acceptedForUpload",
+          "activatedAt",
+          "createdAt",
+          "createdByName",
+          "fromRelease",
+          "newColumns"
+        ],
+        "title": "TemplateVersionOut",
         "type": "object"
       },
       "TokenPasswordBody": {
@@ -17162,6 +17346,120 @@
         "summary": "Download Blank",
         "tags": [
           "templates"
+        ]
+      }
+    },
+    "/api/v1/intelbook/template/versions": {
+      "get": {
+        "operationId": "template-versions_list_versions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_list_TemplateVersionOut__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Versions",
+        "tags": [
+          "template-versions"
+        ]
+      },
+      "post": {
+        "description": "Add a compatible version. It is accepted for upload and not yet current.",
+        "operationId": "template-versions_add_version",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplateVersionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_list_TemplateVersionOut__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Version",
+        "tags": [
+          "template-versions"
+        ]
+      }
+    },
+    "/api/v1/intelbook/template/versions/{version_id}": {
+      "put": {
+        "operationId": "template-versions_change_version",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Version Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplateVersionChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_list_TemplateVersionOut__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Version",
+        "tags": [
+          "template-versions"
         ]
       }
     },

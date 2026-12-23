@@ -10,7 +10,7 @@ from __future__ import annotations
 import uuid
 from collections import defaultdict
 from datetime import UTC, datetime
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from sqlalchemy import func, select
@@ -24,6 +24,7 @@ from app.models.instrument import Instrument
 from app.models.user import User
 from app.services.audit import AuditEvent, write_audit
 from app.services.auth import AuthContext, RequestInfo
+from app.template.changeset import DIGITS
 
 COMPARED = (
     "quantity", "avg_cost", "price_native", "invested_inr", "market_value_inr",
@@ -156,7 +157,20 @@ def _keyed(rows: list[tuple[HoldingLine, Instrument]]) -> dict[tuple[uuid.UUID, 
 
 
 def _fields(line: HoldingLine) -> dict[str, Any]:
-    return {name: getattr(line, name) for name in COMPARED}
+    return {**(line.extra or {}), **{name: getattr(line, name) for name in COMPARED}}
+
+
+def _same(x: Any, y: Any) -> bool:
+    """Equal, or one decimal number kept as text in two ways (12.500 and 12.5). Text without a
+    decimal point is compared as it is: a folio 007 is not 7."""
+    if x == y:
+        return True
+    if not (isinstance(x, str) and isinstance(y, str) and ("." in x or "." in y)):
+        return False
+    try:
+        return DIGITS.plus(Decimal(x)) == DIGITS.plus(Decimal(y))
+    except InvalidOperation:
+        return False
 
 
 def _shown(values: dict[str, Any]) -> dict[str, Any]:
@@ -185,7 +199,8 @@ async def diff(db: AsyncSession, from_id: uuid.UUID, to_id: uuid.UUID) -> dict[s
             kind, changed = "removed", []
         else:
             x, y = _fields(before[0]), _fields(after[0])
-            changed = [n for n in COMPARED if x[n] != y[n]]
+            others = sorted((x.keys() | y.keys()) - set(COMPARED))  # the sheet's other columns
+            changed = [n for n in (*COMPARED, *others) if not _same(x.get(n), y.get(n))]
             kind = "changed" if changed else "unchanged"
         rows.append(
             {

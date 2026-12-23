@@ -55,6 +55,7 @@ async def test_a_download_holds_the_latest_snapshot_and_uploads_back_unchanged(
     fund = _instrument(client, tokens, name=f"Pre Fund {tag}", isin=isin_f,
                        assetClass="mutual_fund")  # fmt: skip
     fd = _instrument(client, tokens, name=f"Pre FD {tag}", assetClass="fd")
+    abroad = _instrument(client, tokens, name=f"Pre Abroad {tag} Inc", assetClass="us_equity")
     cid, code = _new_client(client, tokens)
     holder = {"holderCode": "H-P", "name": "Holder", "holderType": "individual"}
     h = client.post(f"{BASE}/clients/{cid}/holders", json=holder, headers=tokens["analyst"])
@@ -66,7 +67,8 @@ async def test_a_download_holds_the_latest_snapshot_and_uploads_back_unchanged(
     wb = load_workbook(BytesIO(_download(client, tokens, cid)))
     put(wb, "Equity", 2, account_code="ACC-P", as_of_date=DAY, instrument_name=alpha["name"],
         isin=isin_a, is_listed="Y", quantity=10, avg_cost=100, invested=1000, price=120,
-        market_value=1200, return_1y_reported=12.5, source_text="Test broker")  # fmt: skip
+        market_value=1200, return_1y_reported=12.5, pe_reported=22.333333333333332,
+        source_text="Test broker")  # fmt: skip
     for row, folio, qty in ((2, "F-1", 5), (3, "F-2", 7)):
         put(wb, "Mutual Funds", row, account_code="ACC-P", as_of_date=DAY,
             instrument_name=fund["name"], isin=isin_f, folio=folio, quantity=qty,
@@ -74,6 +76,10 @@ async def test_a_download_holds_the_latest_snapshot_and_uploads_back_unchanged(
     put(wb, "Cash & Others", 2, account_code="ACC-P", as_of_date=DAY,
         instrument_name=fd["name"], cash_type="FD", invested=5000, market_value=5200,
         maturity_date=date(2027, 6, 30), rate=7.1)  # fmt: skip
+    put(wb, "Global & Offshore", 2, account_code="ACC-P", as_of_date=DAY,
+        instrument_name=abroad["name"], global_type="US Stock", quantity=3, invested=300,
+        market_value=330, currency="USD", fx_rate=84.5,
+        subscription_date=date(2025, 3, 4))  # fmt: skip
     out = BytesIO()
     wb.save(out)
     up = _send(client, tokens, out.getvalue()).json()["data"]
@@ -108,7 +114,7 @@ async def test_a_download_holds_the_latest_snapshot_and_uploads_back_unchanged(
     await _process(factory, files, again["id"])
     assert [i for i in _issues(client, tokens, again["id"]) if i["level"] == "error"] == []
     lines = _changes(client, tokens, again["id"])
-    assert len(lines) == 4 and {c["changeType"] for c in lines} == {"unchanged"}
+    assert len(lines) == 5 and {c["changeType"] for c in lines} == {"unchanged"}
 
     # --- one edited value: exactly one updated line
     wb = load_workbook(BytesIO(current))
@@ -120,7 +126,7 @@ async def test_a_download_holds_the_latest_snapshot_and_uploads_back_unchanged(
     third = _send(client, tokens, edited.getvalue(), "edited.xlsx").json()["data"]
     await _process(factory, files, third["id"])
     kinds = sorted(c["changeType"] for c in _changes(client, tokens, third["id"]))
-    assert kinds == ["unchanged", "unchanged", "unchanged", "updated"]
+    assert kinds == ["unchanged"] * 4 + ["updated"]
 
     # --- next update: no date, and the old price and value are notes on the empty cells
     nxt = load_workbook(BytesIO(_download(client, tokens, cid, "next")))

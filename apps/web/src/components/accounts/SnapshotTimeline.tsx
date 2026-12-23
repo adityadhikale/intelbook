@@ -88,7 +88,7 @@ function Diff({ from, to }: { from: string; to: string }) {
                   ? "—"
                   : r.changedFields.map((f) => (
                       <div key={f}>
-                        {FIELD[f] ?? f}: {String(r.before?.[f] ?? "—")} → {String(r.after?.[f] ?? "—")}
+                        {FIELD[f] ?? f.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`)}: {String(r.before?.[f] ?? "—")} → {String(r.after?.[f] ?? "—")}
                       </div>
                     ))}
               </td>

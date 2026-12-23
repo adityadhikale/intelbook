@@ -657,6 +657,26 @@ class SettingsIn(ApiModel):
     values: dict[str, StrictInt | StrictFloat] = Field(min_length=1, max_length=50)
 
 
+class TemplateColumnOut(OutModel):
+    sheet: str
+    header: str
+    # True: its value is kept with the holdings line. False: it is read but not saved yet.
+    kept: bool
+
+
+class TemplateVersionOut(OutModel):
+    id: str
+    version: str
+    checksum: str
+    is_current: bool
+    accepted_for_upload: bool
+    activated_at: datetime | None
+    created_at: datetime
+    created_by_name: str | None
+    from_release: bool
+    new_columns: list[TemplateColumnOut]
+
+
 class DeletedRecordOut(OutModel):
     entity_type: str
     id: str

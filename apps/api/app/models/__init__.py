@@ -18,6 +18,7 @@ from app.models.instrument import Instrument, InstrumentAlias
 from app.models.job import Job
 from app.models.product import ClientInvestment, FeeSchedule, Product
 from app.models.setting import Setting
+from app.models.template_version import TemplateVersion
 from app.models.upload import Upload, UploadBatch, UploadChange, UploadIssue
 from app.models.user import User, UserSession
 
@@ -45,6 +46,7 @@ __all__ = [
     "ReviewNote",
     "Setting",
     "Snapshot",
+    "TemplateVersion",
     "Upload",
     "UploadBatch",
     "UploadChange",

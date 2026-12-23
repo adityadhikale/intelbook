@@ -84,6 +84,7 @@ import type {
   EnvelopeListReviewNoteOut,
   EnvelopeListSettingOut,
   EnvelopeListSnapshotOut,
+  EnvelopeListTemplateVersionOut,
   EnvelopeListUploadChangeOut,
   EnvelopeListUploadIssueOut,
   EnvelopeListUploadOut,
@@ -141,6 +142,8 @@ import type {
   ReviewNoteUpdate,
   SettingsIn,
   SnapshotsSnapshotDiffParams,
+  TemplateVersionChange,
+  TemplateVersionIn,
   TemplatesDownloadForClientParams,
   TokenPasswordBody,
   UpdateBody,
@@ -8578,6 +8581,236 @@ export function useTemplatesDownloadBlank<TData = Awaited<ReturnType<typeof temp
 
 
 
+
+/**
+ * @summary List Versions
+ */
+export const templateVersionsListVersions = (
+
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListTemplateVersionOut>(
+      {url: `/api/v1/intelbook/template/versions`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getTemplateVersionsListVersionsQueryKey = () => {
+    return [
+    `/api/v1/intelbook/template/versions`
+    ] as const;
+    }
+
+
+export const getTemplateVersionsListVersionsQueryOptions = <TData = Awaited<ReturnType<typeof templateVersionsListVersions>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof templateVersionsListVersions>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getTemplateVersionsListVersionsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof templateVersionsListVersions>>> = ({ signal }) => templateVersionsListVersions(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof templateVersionsListVersions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type TemplateVersionsListVersionsQueryResult = NonNullable<Awaited<ReturnType<typeof templateVersionsListVersions>>>
+export type TemplateVersionsListVersionsQueryError = ErrorType<unknown>
+
+
+/** @summary List Versions */
+export function useTemplateVersionsListVersions<TData = Awaited<ReturnType<typeof templateVersionsListVersions>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof templateVersionsListVersions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof templateVersionsListVersions>>,
+          TError,
+          Awaited<ReturnType<typeof templateVersionsListVersions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Versions */
+export function useTemplateVersionsListVersions<TData = Awaited<ReturnType<typeof templateVersionsListVersions>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof templateVersionsListVersions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof templateVersionsListVersions>>,
+          TError,
+          Awaited<ReturnType<typeof templateVersionsListVersions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Versions */
+export function useTemplateVersionsListVersions<TData = Awaited<ReturnType<typeof templateVersionsListVersions>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof templateVersionsListVersions>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Versions */
+export function useTemplateVersionsListVersions<TData = Awaited<ReturnType<typeof templateVersionsListVersions>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof templateVersionsListVersions>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getTemplateVersionsListVersionsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Add a compatible version. It is accepted for upload and not yet current.
+ * @summary Add Version
+ */
+export const templateVersionsAddVersion = (
+    templateVersionIn: BodyType<TemplateVersionIn>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListTemplateVersionOut>(
+      {url: `/api/v1/intelbook/template/versions`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: templateVersionIn, signal
+    },
+      options);
+    }
+
+
+
+
+export const getTemplateVersionsAddVersionMutationKey = () => ['templateVersionsAddVersion'] as const;
+
+export const getTemplateVersionsAddVersionMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof templateVersionsAddVersion>>, TError,TemplateVersionsAddVersionMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof templateVersionsAddVersion>>, TError,TemplateVersionsAddVersionMutationVariables, TContext> => {
+
+const mutationKey = getTemplateVersionsAddVersionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof templateVersionsAddVersion>>, TemplateVersionsAddVersionMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  templateVersionsAddVersion(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TemplateVersionsAddVersionMutationResult = NonNullable<Awaited<ReturnType<typeof templateVersionsAddVersion>>>
+    export type TemplateVersionsAddVersionMutationBody = BodyType<TemplateVersionIn>
+    export type TemplateVersionsAddVersionMutationError = ErrorType<HTTPValidationError>
+    export type TemplateVersionsAddVersionMutationVariables = {data: BodyType<TemplateVersionIn>}
+
+    /**
+ * Add a compatible version. It is accepted for upload and not yet current.
+ * @summary Add Version
+ */
+export const useTemplateVersionsAddVersion = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof templateVersionsAddVersion>>, TError,TemplateVersionsAddVersionMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof templateVersionsAddVersion>>,
+        TError,
+        TemplateVersionsAddVersionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getTemplateVersionsAddVersionMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary Change Version
+ */
+export const templateVersionsChangeVersion = (
+    versionId: string,
+    templateVersionChange: BodyType<TemplateVersionChange>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListTemplateVersionOut>(
+      {url: `/api/v1/intelbook/template/versions/${versionId}`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: templateVersionChange, signal
+    },
+      options);
+    }
+
+
+
+
+export const getTemplateVersionsChangeVersionMutationKey = () => ['templateVersionsChangeVersion'] as const;
+
+export const getTemplateVersionsChangeVersionMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof templateVersionsChangeVersion>>, TError,TemplateVersionsChangeVersionMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof templateVersionsChangeVersion>>, TError,TemplateVersionsChangeVersionMutationVariables, TContext> => {
+
+const mutationKey = getTemplateVersionsChangeVersionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof templateVersionsChangeVersion>>, TemplateVersionsChangeVersionMutationVariables> = (props) => {
+          const {versionId,data} = props ?? {};
+
+          return  templateVersionsChangeVersion(versionId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TemplateVersionsChangeVersionMutationResult = NonNullable<Awaited<ReturnType<typeof templateVersionsChangeVersion>>>
+    export type TemplateVersionsChangeVersionMutationBody = BodyType<TemplateVersionChange>
+    export type TemplateVersionsChangeVersionMutationError = ErrorType<HTTPValidationError>
+    export type TemplateVersionsChangeVersionMutationVariables = {versionId: string;data: BodyType<TemplateVersionChange>}
+
+    /** @summary Change Version */
+export const useTemplateVersionsChangeVersion = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof templateVersionsChangeVersion>>, TError,TemplateVersionsChangeVersionMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof templateVersionsChangeVersion>>,
+        TError,
+        TemplateVersionsChangeVersionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getTemplateVersionsChangeVersionMutationOptions(options), queryClient);
+    }
 
 /**
  * @summary List Uploads

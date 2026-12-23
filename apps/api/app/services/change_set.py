@@ -208,6 +208,7 @@ async def _priors(
                         (line.extra or {}).get("maturity_date"),
                         line.raw_name,
                     ),
+                    extra=line.extra or {},
                 )
             )
     priors: dict[tuple[str, date], Prior | None] = {

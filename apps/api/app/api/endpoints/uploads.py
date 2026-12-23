@@ -7,6 +7,7 @@ until the status is `review_required` or `failed`.
 
 from __future__ import annotations
 
+import logging
 import uuid
 from typing import Annotated, Any
 
@@ -38,12 +39,17 @@ from app.api.schemas import (
     UploadStaleOverrideIn,
 )
 from app.core.envelope import ok
+from app.core.errors import AppError
 from app.core.security.pan import PanGuard
 from app.services import upload_actions as actions
 from app.services import upload_commit as commits
 from app.services import uploads as service
+from app.services.template_versions import accepted_specs
 from app.storage.file_store import FileStore
-from app.template.spec import load_spec
+from app.template.reader import SpecLoader
+from app.template.spec import TemplateSpecError
+
+logger = logging.getLogger("intelbook.uploads")
 
 router = APIRouter(prefix="/uploads", tags=["uploads"])
 
@@ -52,6 +58,15 @@ Admin = Annotated[AuthContext, require_role(Role.ADMIN)]
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 Store = Annotated[FileStore, Depends(get_file_store)]
 Pans = Annotated[PanGuard, Depends(get_pan_guard)]
+
+
+async def _specs(request: Request, db: DbSession) -> SpecLoader:
+    """The template versions a file may have, read before the work starts."""
+    try:
+        return await accepted_specs(db, request.app.state.settings.template_spec_dir)
+    except TemplateSpecError:
+        logger.exception("Template spec")
+        raise AppError(503, "The template is not available. Try again shortly.") from None
 
 
 async def _body(request: Request, limit_mb: int) -> bytes:
@@ -237,11 +252,11 @@ async def create_new_client(
 ) -> Any:
     """Confirm "Create new client CCL-xxxxxx?": the client is made from the file's Client sheet
     with the business lines given, and the checks start again against it."""
-    directory = request.app.state.settings.template_spec_dir
+    load_spec = await _specs(request, db)
     await actions.create_client_from_upload(
         db,
         store,
-        lambda version: load_spec(directory, version),
+        load_spec,
         request_info(request),
         auth,
         upload_id,
@@ -282,11 +297,11 @@ async def commit_upload(
     upload_id: uuid.UUID, request: Request, auth: Writer, db: DbSession, store: Store, pans: Pans
 ) -> Any:
     """Apply the upload: one transaction, 409 when anything is not met or the data changed."""
-    directory = request.app.state.settings.template_spec_dir
+    load_spec = await _specs(request, db)
     await commits.commit(
         db,
         store,
-        lambda version: load_spec(directory, version),
+        load_spec,
         request_info(request),
         auth,
         upload_id,

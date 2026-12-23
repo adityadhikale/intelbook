@@ -59,9 +59,10 @@ def _sheet_of(spec: TemplateSpec, holdings: dict[str, Sheet], line: HoldingLine,
         return str(line.source_sheet)
     if line.currency != "INR" and "Global & Offshore" in holdings:
         return "Global & Offshore"  # the sheet with a currency and an FX rate
-    for name, classes in spec.sheet_asset_classes.items():
-        if cls in classes:
-            return name
+    # In the order of the sheets: a stored spec does not keep the order of an object.
+    for sheet in spec.sheets:
+        if cls in spec.sheet_asset_classes.get(sheet.name, []):
+            return sheet.name
     return "Cash & Others"
 
 

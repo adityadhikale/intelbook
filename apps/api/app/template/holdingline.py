@@ -21,6 +21,9 @@ CORE = frozenset(
         "category", "realised_pnl_reported", "expense_ratio",
     }
 )  # fmt: skip
+# Kept in `extra`, but a difference is not a change of the line: the first two describe the
+# instrument, the others tell two lines apart (see slot_of).
+NOT_COMPARED = frozenset({"etf_type", "trust_type", "folio", "maturity_date"})
 INR_SHEETS = frozenset({"Cash & Others"})  # amounts are in rupees already
 
 

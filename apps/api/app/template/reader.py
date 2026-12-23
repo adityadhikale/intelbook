@@ -68,7 +68,12 @@ class ReadResult:
     @property
     def structure_ok(self) -> bool:
         """True when the file can be read as the template (no E-1xx)."""
-        return not any(i.code.startswith("E-1") for i in self.issues)
+        return self.structure_issue is None
+
+    @property
+    def structure_issue(self) -> Issue | None:
+        """The first reason the file cannot be read as the template."""
+        return next((i for i in self.issues if i.code.startswith("E-1")), None)
 
     @property
     def errors(self) -> list[Issue]:
@@ -149,9 +154,31 @@ def _read(wb: Any, load_spec: SpecLoader, result: ReadResult) -> None:
             _read_table(ws, sheet, result, spec.max_data_rows)
     if not result.structure_ok:
         return
+    for sheet_name, keys in result.spec.unsaved.items():
+        _drop_unsaved(spec.sheet(sheet_name), keys, result)
 
 
 # --- structure -------------------------------------------------------------------------------
+
+
+def _drop_unsaved(sheet: Sheet, keys: list[str], result: ReadResult) -> None:
+    """Blank the columns this release cannot save, so no change is shown that would be lost."""
+    used: list[str] = []
+    for key in keys:
+        filled = [r for r in result.sheets.get(sheet.name, []) if r.values.get(key) is not None]
+        for row in filled:
+            row.values[key] = None
+        if filled:
+            used.append(sheet.column(key).header)
+    if used:
+        result.issues.append(
+            Issue(
+                "W-110",
+                "warning",
+                f"{sheet.name}: IntelBook does not save these columns yet: {_list_text(used)}.",
+                sheet=sheet.name,
+            )
+        )
 
 
 def _header_issues(sheet: Sheet, found: list[str], result: ReadResult, *, start: int = 1) -> bool:
