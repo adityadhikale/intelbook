@@ -767,13 +767,14 @@ async def _plans(a: Applier) -> None:
                 select(AllocationPlan).where(
                     AllocationPlan.client_id == a.client.id,
                     AllocationPlan.plan_date == day,
-                    AllocationPlan.is_deleted.is_(False),
                 )
             )
         ).scalars()
-        versions = [
+        # Archived versions too: a version number is never used twice.
+        numbered = [
             p for p in same_day if " ".join(p.plan_name.split()).casefold() == name.casefold()
         ]
+        versions = [p for p in numbered if not p.is_deleted]
         previous = next((v for v in versions if v.status != "superseded"), None)
         for old in versions:
             if old.status != "superseded":
@@ -781,7 +782,7 @@ async def _plans(a: Applier) -> None:
         await a.db.flush()  # one live version per plan name and date
         plan = AllocationPlan(
             id=uuid.uuid4(), client_id=a.client.id, plan_name=name, plan_date=day,
-            version_num=max((v.version_num for v in versions), default=0) + 1,
+            version_num=max((v.version_num for v in numbered), default=0) + 1,
             status="active", upload_id=a.upload.id, created_by=a.auth.user.id,
         )  # fmt: skip
         a.db.add(plan)

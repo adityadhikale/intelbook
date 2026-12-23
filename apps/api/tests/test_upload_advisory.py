@@ -271,3 +271,27 @@ async def test_archiving_a_review_note_unlinks_its_actions_and_ids_match_in_any_
     uid = _send(client, tokens, _bytes(wb)).json()["data"]["id"]
     await _process(factory, files, uid)
     assert not [i for i in _issues(client, tokens, uid) if i["code"] == "E-250"]
+
+
+async def test_a_plan_with_the_name_and_date_of_an_archived_one_is_its_next_version(
+    client: TestClient, tokens: Tokens, factory: async_sessionmaker[AsyncSession], files: Any
+) -> None:
+    cid, _ = _new_client(client, tokens)
+    plans = f"{BASE}/clients/{cid}/allocation-plans"
+    body = {"planName": "FY27", "planDate": "2026-12-01",
+            "lines": [{"assetClass": "equity", "targetPct": "60"}]}  # fmt: skip
+    old = client.post(plans, json=body, headers=tokens["analyst"]).json()["data"]["id"]
+    r = client.request("DELETE", f"{plans}/{old}", json={"reason": "Not needed"},
+                       headers=tokens["analyst"])  # fmt: skip
+    assert r.status_code == 200, r.text
+
+    wb = load_workbook(BytesIO(_download(client, tokens, cid)))
+    _fill(wb, "Allocation Plan", 2, {
+        "Plan Name": "FY27", "Plan Date": date(2026, 12, 1),
+        "Product / Asset Class": "equity", "Target %": 70,
+    })  # fmt: skip
+    _, r = await _commit(client, tokens, factory, files, _bytes(wb))
+    assert r.status_code == 200, r.text
+    live = client.get(plans, headers=tokens["analyst"]).json()["data"]
+    assert [(p["versionNum"], p["status"]) for p in live] == [(2, "active")]
+    assert client.get(f"{plans}/{old}", headers=tokens["analyst"]).status_code == 404
