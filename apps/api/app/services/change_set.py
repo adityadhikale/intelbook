@@ -39,7 +39,7 @@ from app.template.changeset import (
     build_change_set,
     candidates_json,
 )
-from app.template.holdingline import slot_of
+from app.template.holdingline import ALSO_COMPARED, slot_of
 from app.template.matcher import Outcome
 from app.template.reader import ReadResult
 from app.template.sheetdiff import stage_sheets
@@ -208,7 +208,10 @@ async def _priors(
                         (line.extra or {}).get("maturity_date"),
                         line.raw_name,
                     ),
-                    extra=line.extra or {},
+                    extra={
+                        **(line.extra or {}),
+                        **{k: getattr(line, k) for k in ALSO_COMPARED},
+                    },
                 )
             )
     priors: dict[tuple[str, date], Prior | None] = {

@@ -35,6 +35,7 @@ const CHANGE: Record<string, string> = { added: "Added", removed: "Removed", cha
 const FIELD: Record<string, string> = {
   quantity: "Quantity", avgCost: "Average cost", priceNative: "Price", investedInr: "Invested", unrealisedPnlInr: "Unrealised P&L", marketValueNative: "Value (own currency)",
   marketValueInr: "Value", currency: "Currency", fxRate: "FX rate", isAdvised: "Advised",
+  notes: "Notes", sourceText: "Source", realisedPnlReported: "Realised P&L",
 };
 
 const name = (s: SnapshotOut) => `${formatDate(s.asOfDate)} v${s.versionNum}`;

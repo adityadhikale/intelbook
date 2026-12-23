@@ -32,7 +32,7 @@ const FIELDS: { key: string; label: string; digits: number }[] = [
   { key: "market_value", label: "Value", digits: 2 },
 ];
 const SHOWN = new Set(FIELDS.map((f) => f.key));
-const OTHER_LABEL: Record<string, string> = { fx_rate: "FX rate", currency: "Currency", is_advised: "Advised" };
+const OTHER_LABEL: Record<string, string> = { fx_rate: "FX rate", currency: "Currency", is_advised: "Advised", notes: "Notes", source_text: "Source", realised_pnl_reported: "Realised P&L" };
 const PAGE_SIZE = 100;
 
 function pnl(value: string | null | undefined, invested: string | null | undefined): number | null {

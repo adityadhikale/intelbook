@@ -20,7 +20,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
@@ -39,7 +39,7 @@ from app.services.instruments import normalise_name
 from app.services.upload_apply import Applier, apply_records, apply_structure
 from app.services.uploads import get_upload
 from app.storage.file_store import FileStore, FileStoreError
-from app.template.holdingline import CommitError, line_fields, new_instrument_fields
+from app.template.holdingline import CommitError, line_fields, new_instrument_fields, sector_of
 from app.template.reader import Row, read_workbook
 from app.template.spec import LoadedSpec, TemplateSpec
 
@@ -327,15 +327,15 @@ async def _apply(
     applier: Applier,
     spec: TemplateSpec,
 ) -> dict[str, Any]:
-    new_accounts = await apply_structure(applier)
     wanted = {c.matched_instrument_id for c in changes if c.matched_instrument_id}
     survivors: dict[uuid.UUID, Instrument] = {}
     if wanted:
         found = (await db.execute(select(Instrument).where(Instrument.id.in_(wanted)))).scalars()
         survivors = await ended_in(db, list(found))
+    new_accounts = await apply_structure(applier)
     created: dict[uuid.UUID, uuid.UUID] = {}  # change id -> new instrument id
     aliases: list[tuple[str, uuid.UUID]] = []
-    made: dict[str, uuid.UUID] = {}
+    made: dict[str, Instrument] = {}
     for change in changes:
         if change.change_type not in KEEP:
             continue
@@ -344,10 +344,12 @@ async def _apply(
             raise CommitError(f"{change.sheet_name} row {change.row_number} is not in the file.")
         decision = change.decision or {}
         if decision.get("action") == "create":
-            fields = new_instrument_fields(change.sheet_name, row.values)
+            fields = new_instrument_fields(change.sheet_name, row.number, row.values)
             key = str(fields.get("isin") or normalise_name(str(fields["name"])))
             if key in made:  # the same new instrument on two rows: one instrument
-                created[change.id] = made[key]
+                created[change.id] = made[key].id
+                if not made[key].sector:
+                    made[key].sector = fields.get("sector")
                 continue
             if fields.get("isin"):
                 taken = (
@@ -364,7 +366,7 @@ async def _apply(
                     )
             instrument = Instrument(id=uuid.uuid4(), created_by=auth.user.id, **fields)
             db.add(instrument)
-            made[key] = instrument.id
+            made[key] = instrument
             created[change.id] = instrument.id
             await write_audit(
                 db,
@@ -412,6 +414,7 @@ async def _apply(
     views = await apply_upload_views(
         db, ctx, auth, client.id, upload.id, _wanted_views(changes, rows, survivors, created)
     )
+    sectors = await _fill_sectors(db, ctx, auth, upload, changes, rows, survivors, now)
     return {
         "snapshots": snapshots,
         "lines": lines_written,
@@ -419,6 +422,7 @@ async def _apply(
         **views,
         "instruments_created": len(created),
         "aliases_added": saved_aliases,
+        "sectors_added": sectors,
         "run": upload.run_no,
     }
 
@@ -452,6 +456,70 @@ def _wanted_views(
             )
         wanted.setdefault(found, (str(view), change.row_number or 0))
     return {k: v[0] for k, v in wanted.items()}
+
+
+async def _fill_sectors(
+    db: AsyncSession,
+    ctx: RequestInfo,
+    auth: AuthContext,
+    upload: Upload,
+    changes: list[UploadChange],
+    rows: dict[tuple[str, int], Row],
+    survivors: dict[uuid.UUID, Instrument],
+    now: datetime,
+) -> int:
+    """The Sector column is stored on an instrument that has none (PLAN.md §9.3), never over
+    one: the instrument is shared by every client. The first row that gives one is used.
+
+    It never waits for an instrument. The commit already holds the client and the audit lock,
+    so waiting for someone who holds the instrument and needs one of those would block both. An
+    instrument being changed at that very moment is left as it is; a later upload fills it."""
+    wanted: dict[uuid.UUID, str] = {}
+    for change in changes:
+        if change.change_type not in KEEP or change.matched_instrument_id is None:
+            continue
+        target = survivors.get(change.matched_instrument_id)
+        row = rows.get((change.sheet_name, change.row_number or 0))
+        if row is None or target is None or target.sector or target.id in wanted:
+            continue
+        if sector := sector_of(change.sheet_name, row.number, row.values):
+            wanted[target.id] = sector
+    if not wanted:
+        return 0
+    free = (
+        await db.execute(
+            select(Instrument.id)
+            .where(
+                Instrument.id.in_(wanted),
+                func.coalesce(Instrument.sector, "") == "",
+                Instrument.status != "merged",
+                Instrument.is_deleted.is_(False),
+            )
+            .with_for_update(skip_locked=True, key_share=True)
+        )
+    ).scalars()
+    filled = 0
+    for instrument_id in list(free):
+        await db.execute(
+            update(Instrument)
+            .where(Instrument.id == instrument_id)
+            .values(
+                sector=wanted[instrument_id],
+                data_version=Instrument.data_version + 1,
+                updated_at=now,
+                updated_by=auth.user.id,
+            )
+            .execution_options(synchronize_session=False)
+        )
+        await write_audit(
+            db,
+            _event(
+                "UPDATE", "instrument", instrument_id, upload, ctx, auth,
+                {"sector": wanted[instrument_id], "source": "upload"},
+            ),
+        )  # fmt: skip
+        filled += 1
+    return filled
 
 
 async def _save_aliases(

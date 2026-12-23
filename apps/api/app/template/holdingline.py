@@ -10,6 +10,8 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
+from app.template.normalise import EMPTY_MARKS
+
 ISIN = re.compile(r"^[A-Z]{2}[A-Z0-9]{9}[0-9]$")
 # Columns that become fields of the line itself or of the instrument; the rest go to `extra`.
 CORE = frozenset(
@@ -21,6 +23,8 @@ CORE = frozenset(
         "category", "realised_pnl_reported", "expense_ratio",
     }
 )  # fmt: skip
+# Fields of the line itself that are compared like the columns in `extra`.
+ALSO_COMPARED = ("notes", "source_text", "realised_pnl_reported")
 # Kept in `extra`, but a difference is not a change of the line: the first two describe the
 # instrument, the others tell two lines apart (see slot_of).
 NOT_COMPARED = frozenset({"etf_type", "trust_type", "folio", "maturity_date"})
@@ -67,7 +71,11 @@ def slot_of(sheet: str | None, folio: Any, maturity: Any, name: Any = None) -> s
     return ""
 
 
-LIMITS = {"quantity": 10**16, "avg_cost": 10**12, "invested": 10**16, "market": 10**16, "fx": 10**6}
+LIMITS = {
+    "quantity": 10**16, "avg_cost": 10**12, "invested": 10**16, "market": 10**16, "fx": 10**6,
+    "realised_pnl": 10**16,
+}  # fmt: skip
+SECTOR_LENGTH = 300  # what the Instruments page accepts
 
 
 def _within(sheet: str, row: int, **amounts: Decimal | None) -> None:
@@ -80,6 +88,17 @@ def _within(sheet: str, row: int, **amounts: Decimal | None) -> None:
             raise CommitError(f"{sheet} row {row}: the FX rate must be above zero.")
         if abs(value) >= LIMITS[name]:
             raise CommitError(f"{sheet} row {row}: the {name.replace('_', ' ')} is too large.")
+
+
+def sector_of(sheet: str, row: int, values: Mapping[str, Any]) -> str | None:
+    """The Sector typed on the row. A dash or "NA" means none: the sector is stored on the
+    instrument, which every client shares."""
+    text = str(values.get("sector") or "").strip()
+    if text.lower() in EMPTY_MARKS:
+        return None
+    if len(text) > SECTOR_LENGTH:
+        raise CommitError(f"{sheet} row {row}: the sector is too long.")
+    return text
 
 
 def line_fields(
@@ -109,6 +128,8 @@ def line_fields(
     _within(
         sheet, row, quantity=quantity, avg_cost=avg_cost, invested=invested, market=market, fx=fx
     )
+    realised = _num(values.get("realised_pnl_reported"))
+    _within(sheet, row, realised_pnl=realised)
     fields: dict[str, Any] = {
         "raw_name": (str(values.get("instrument_name") or "").strip() or None),
         "raw_identifier": identifier(values),
@@ -124,7 +145,7 @@ def line_fields(
         "invested_inr": invested_inr,
         "market_value_inr": market_inr,
         "unrealised_pnl_inr": market_inr - invested_inr if invested_inr is not None else None,
-        "realised_pnl_reported": _num(values.get("realised_pnl_reported")),
+        "realised_pnl_reported": realised,
         "is_advised": advised,
         "source_text": values.get("source_text") or None,
         "notes": values.get("notes") or None,
@@ -133,7 +154,7 @@ def line_fields(
     return fields
 
 
-def new_instrument_fields(sheet: str, values: Mapping[str, Any]) -> dict[str, Any]:
+def new_instrument_fields(sheet: str, row: int, values: Mapping[str, Any]) -> dict[str, Any]:
     """What is known about an instrument the person chose to create. It is stored as
     unverified; an Admin checks it later."""
     name = str(values.get("instrument_name") or "").strip()
@@ -162,7 +183,7 @@ def new_instrument_fields(sheet: str, values: Mapping[str, Any]) -> dict[str, An
         "isin": isin,
         "ticker": ticker,
         "currency": values.get("currency") if sheet != "Cash & Others" else None,
-        "sector": values.get("sector") or None,
+        "sector": sector_of(sheet, row, values),
         "plan": values.get("plan") if values.get("plan") in ("direct", "regular") else None,
         "option": values.get("option") if values.get("option") in ("growth", "idcw") else None,
         "amfi_code": values.get("amfi_code") or None,

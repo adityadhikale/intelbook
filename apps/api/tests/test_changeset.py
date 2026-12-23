@@ -4,6 +4,7 @@ a file with the previous snapshot (§11.3). Pure tests, synthetic data."""
 from __future__ import annotations
 
 import dataclasses
+import json
 import uuid
 from datetime import date
 from decimal import Decimal
@@ -21,7 +22,7 @@ from app.template.changeset import (
     Tolerances,
     build_change_set,
 )
-from app.template.holdingline import slot_of
+from app.template.holdingline import CommitError, line_fields, sector_of, slot_of
 from app.template.matcher import Candidate, LineMatch
 from app.template.reader import ReadResult, read_workbook
 from app.template.writer import TemplateRequest, write_template
@@ -552,3 +553,41 @@ def test_versions_are_not_different_because_a_number_is_written_another_way() ->
     assert _same(None, None) and _same(Decimal("1.0"), Decimal(1))
     for x, y in [("12.5", "12.6"), ("007", "7"), (None, "1.5"), ("a.b", "a.c"), (True, False)]:
         assert not _same(x, y)
+
+
+@pytest.mark.parametrize(
+    ("key", "stored", "same", "other"),
+    [
+        ("notes", "Call first", "Call first", "Call later"),
+        ("source_text", "Broker 30-Nov", "Broker 30-Nov", "Broker 31-Dec"),
+        ("realised_pnl_reported", Decimal("1234.5679"), 1234.56789, 1300),
+    ],
+)
+def test_an_edit_to_only_a_note_the_source_or_the_realised_pnl_is_an_update(
+    blank: bytes, key: str, stored: Any, same: Any, other: Any
+) -> None:
+    def compared(typed: Any) -> Any:
+        def change(wb: Workbook) -> None:
+            base(wb)
+            put(wb, "ETFs", 2, account_code="A1", as_of_date=D1, instrument_name="Alpha Ltd",
+                quantity=10, invested=1000, market_value=1200, **{key: typed})  # fmt: skip
+
+        old = dataclasses.replace(line(ALPHA), sheet="ETFs", extra={key: stored})
+        cs = build(read(blank, change), [hit("ETFs", 2, ALPHA)], {("A1", D1): prior(D1, old)})
+        (found,) = cs.changes
+        return found
+
+    assert compared(same).change_type == "unchanged"  # money is kept to 4 decimals
+    edited = compared(other)
+    assert edited.changed_fields == [key]
+    json.dumps([edited.old_values, edited.new_values])  # both are stored as JSON
+    assert compared(None).changed_fields == [key]  # cleared
+
+
+def test_a_sector_that_means_none_is_not_kept_and_large_amounts_name_the_row() -> None:
+    assert sector_of("Equity", 2, {"sector": " Banks "}) == "Banks"
+    assert [sector_of("Equity", 2, {"sector": x}) for x in ("-", "NA", "", None)] == [None] * 4
+    with pytest.raises(CommitError, match="Equity row 7: the sector is too long"):
+        sector_of("Equity", 7, {"sector": "x" * 301})
+    with pytest.raises(CommitError, match="ETFs row 3: the realised pnl is too large"):
+        line_fields("ETFs", 3, {"realised_pnl_reported": Decimal(10**16)}, True)

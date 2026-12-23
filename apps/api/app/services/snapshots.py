@@ -29,6 +29,7 @@ from app.template.changeset import DIGITS
 COMPARED = (
     "quantity", "avg_cost", "price_native", "invested_inr", "market_value_inr",
     "currency", "fx_rate", "is_advised", "unrealised_pnl_inr", "market_value_native",
+    "realised_pnl_reported", "notes", "source_text",
 )  # fmt: skip
 
 

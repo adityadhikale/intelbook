@@ -22,7 +22,7 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Context, Decimal, InvalidOperation
 from typing import Any, Literal
 
-from app.template.holdingline import CORE, NOT_COMPARED, slot_of
+from app.template.holdingline import ALSO_COMPARED, CORE, NOT_COMPARED, slot_of
 from app.template.matcher import Candidate, LineMatch, Scored
 from app.template.reader import Issue, ReadResult, Row, shown
 from app.template.sheetdiff import StagedRow
@@ -67,7 +67,8 @@ class PriorLine:
     market_value_inr: Decimal | None
     invested_inr: Decimal | None
     slot: str = ""  # folio or maturity date: tells two lines of one instrument apart
-    extra: Mapping[str, Any] = field(default_factory=dict)  # the sheet's other columns, as stored
+    # The sheet's other columns, as stored: `extra`, and the line's ALSO_COMPARED fields.
+    extra: Mapping[str, Any] = field(default_factory=dict)
 
     @property
     def key(self) -> str:
@@ -148,7 +149,7 @@ class _Line:
     listed: bool | None
     instrument: Candidate | None
     slot: str = ""  # folio, or maturity date and description: see slot_of
-    extra: dict[str, Any] = field(default_factory=dict)  # the columns kept in the line's `extra`
+    extra: dict[str, Any] = field(default_factory=dict)  # the same columns in the file
 
     @property
     def created(self) -> bool:
@@ -253,8 +254,21 @@ def _parse(
         slot=slot_of(
             sheet, values.get("folio"), values.get("maturity_date"), values.get("instrument_name")
         ),
-        extra={k: v for k, v in values.items() if k not in CORE and k not in NOT_COMPARED},
+        extra=_others(values),
     )
+
+
+def _others(values: Mapping[str, Any]) -> dict[str, Any]:
+    """The columns of the row that are compared one by one, besides the amounts."""
+    out = {
+        k: v
+        for k, v in values.items()
+        if k in ALSO_COMPARED or (k not in CORE and k not in NOT_COMPARED)
+    }
+    realised = out.get("realised_pnl_reported")
+    if isinstance(realised, Decimal):  # compared at the digits the database keeps
+        out["realised_pnl_reported"] = _q("invested", realised)
+    return out
 
 
 def _same_extra(stored: Any, value: Any) -> bool:
@@ -398,7 +412,7 @@ def _stage_group(
             if more:
                 change.old_values = {
                     **(change.old_values or {}),
-                    **{k: old.extra.get(k) for k in more},
+                    **{k: _json(old.extra.get(k)) for k in more},
                 }
             out.changes.append(change)
             if prior is not None:
