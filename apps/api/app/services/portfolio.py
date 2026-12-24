@@ -13,7 +13,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -39,7 +39,7 @@ def _num(value: Decimal | None, places: int = 4) -> str | None:
     """A decimal as plain text rounded to `places`, so no float ever carries money."""
     if value is None:
         return None
-    text = format(value.quantize(Decimal(1).scaleb(-places)), "f")
+    text = format(value, f".{places}f")
     return text[1:] if text.startswith("-") and not text.strip("-0.") else text  # no "-0.0000"
 
 
@@ -67,7 +67,10 @@ async def _client(db: AsyncSession, client_id: uuid.UUID) -> Client:
     return client
 
 
-async def load(db: AsyncSession, client_id: uuid.UUID, as_of: date | None) -> Book:
+async def _accounts(
+    db: AsyncSession, client_id: uuid.UUID, as_of: date | None
+) -> tuple[Client, date, list[AccountFacts]]:
+    """The client's accounts that are open on the date, each with its snapshot for it."""
     client = await _client(db, client_id)
     day = as_of or today_ist()
     rows = (
@@ -107,43 +110,102 @@ async def load(db: AsyncSession, client_id: uuid.UUID, as_of: date | None) -> Bo
             )
         ).scalars()
     }
+    return client, day, [AccountFacts(a, h, snaps.get(a.id)) for a, h in live]
+
+
+async def load(db: AsyncSession, client_id: uuid.UUID, as_of: date | None) -> Book:
+    client, day, facts = await _accounts(db, client_id, as_of)
+    # Only the columns used: building whole records of both tables is slow for thousands.
     found = await db.execute(
-        select(HoldingLine, Instrument)
+        select(
+            HoldingLine.snapshot_id, HoldingLine.currency, HoldingLine.quantity,
+            HoldingLine.avg_cost, HoldingLine.invested_inr, HoldingLine.market_value_inr,
+            HoldingLine.is_advised, Instrument.id, Instrument.name, Instrument.isin,
+            Instrument.asset_class,
+            func.coalesce(func.nullif(Instrument.crest_sector, ""), Instrument.sector),
+        )
         .join(Instrument, Instrument.id == HoldingLine.instrument_id)
         .where(
-            HoldingLine.snapshot_id.in_([s.id for s in snaps.values()]),
+            HoldingLine.snapshot_id.in_([f.snapshot.id for f in facts if f.snapshot]),
             HoldingLine.is_deleted.is_(False),
         )
         .order_by(Instrument.name, HoldingLine.source_sheet, HoldingLine.source_row, HoldingLine.id)
-    )
-    by_snapshot: dict[uuid.UUID, list[tuple[HoldingLine, Instrument]]] = {}
-    for line, inst in found.all():
-        by_snapshot.setdefault(line.snapshot_id, []).append((line, inst))
-    facts: list[AccountFacts] = []
+    )  # fmt: skip
+    by_snapshot: dict[uuid.UUID, list[tuple[Any, ...]]] = {}
+    for snapshot_id, *rest in found.tuples():
+        by_snapshot.setdefault(snapshot_id, []).append(tuple(rest))
     lines: list[val.Line] = []
-    for account, holder in live:
-        snap = snaps.get(account.id)
-        facts.append(AccountFacts(account, holder, snap))
-        for line, inst in by_snapshot.get(snap.id, []) if snap else []:
+    for f in facts:
+        account, holder, snap = f.account, f.holder, f.snapshot
+        for (
+            currency, quantity, avg_cost, invested, value, line_advised,
+            instrument_id, name, isin, asset_class, sector,
+        ) in by_snapshot.get(snap.id, []) if snap else []:  # fmt: skip
             lines.append(
                 val.Line(
                     account_id=account.id,
                     holder_id=holder.id,
                     sleeve=account.sleeve,
-                    instrument_id=inst.id,
-                    instrument_name=inst.name,
-                    isin=inst.isin,
-                    asset_class=inst.asset_class,
-                    sector=inst.crest_sector or inst.sector,
-                    currency=line.currency,
-                    quantity=line.quantity,
-                    avg_cost=line.avg_cost,
-                    invested=line.invested_inr,
-                    value=line.market_value_inr,
-                    advised=bool(account.is_advised and line.is_advised),
+                    instrument_id=instrument_id,
+                    instrument_name=name,
+                    isin=isin,
+                    asset_class=asset_class,
+                    sector=sector,
+                    currency=currency,
+                    quantity=quantity,
+                    avg_cost=avg_cost,
+                    invested=invested,
+                    value=value,
+                    advised=bool(account.is_advised and line_advised),
                 )
             )
     return Book(client, day, facts, lines)
+
+
+async def _groups(db: AsyncSession, facts: list[AccountFacts]) -> list[val.Group]:
+    """The holdings added up by the database: the overview needs totals, not lines."""
+    by_snapshot = {f.snapshot.id: f for f in facts if f.snapshot}
+    cost, value = HoldingLine.invested_inr, HoldingLine.market_value_inr
+    found = await db.execute(
+        select(
+            HoldingLine.snapshot_id,
+            Instrument.asset_class,
+            HoldingLine.is_advised,
+            func.sum(value),
+            func.coalesce(func.sum(cost), 0),
+            func.coalesce(func.sum(value - cost), 0),  # only the lines that carry a cost
+            func.count(),
+            func.count().filter(cost.is_(None)),
+        )
+        .join(Instrument, Instrument.id == HoldingLine.instrument_id)
+        .where(HoldingLine.snapshot_id.in_(list(by_snapshot)), HoldingLine.is_deleted.is_(False))
+        .group_by(HoldingLine.snapshot_id, Instrument.asset_class, HoldingLine.is_advised)
+    )
+    groups: list[val.Group] = []
+    for (
+        snapshot_id,
+        asset_class,
+        line_advised,
+        worth,
+        paid,
+        gain,
+        lines,
+        uncosted,
+    ) in found.tuples():
+        account = by_snapshot[snapshot_id].account
+        groups.append(
+            val.Group(
+                account_id=account.id,
+                holder_id=by_snapshot[snapshot_id].holder.id,
+                sleeve=account.sleeve,
+                asset_class=asset_class,
+                advised=bool(account.is_advised and line_advised),
+                totals=val.Totals(worth, paid, gain, lines, uncosted),
+            )
+        )
+    # In the order of the accounts, so that equal rows are always listed the same way.
+    order = {f.account.id: n for n, f in enumerate(facts)}
+    return sorted(groups, key=lambda g: (order[g.account_id], g.asset_class))
 
 
 def totals_view(t: val.Totals) -> dict[str, Any]:
@@ -157,12 +219,14 @@ def totals_view(t: val.Totals) -> dict[str, Any]:
     }
 
 
-def _both(lines: list[val.Line]) -> dict[str, Any]:
-    advised, memo = val.split(lines)
-    return {"advised": totals_view(val.totals(advised)), "memo": totals_view(val.totals(memo))}
+def _both(groups: list[val.Group]) -> dict[str, Any]:
+    return {
+        "advised": totals_view(val.combine(g.totals for g in groups if g.advised)),
+        "memo": totals_view(val.combine(g.totals for g in groups if not g.advised)),
+    }
 
 
-def _breakdown(lines: list[val.Line], key: Any, label: Any) -> list[dict[str, Any]]:
+def _breakdown(lines: list[val.Group], key: Any, label: Any) -> list[dict[str, Any]]:
     groups = val.group_by(lines, key)
     rows = [{"key": str(k) if k is not None else None, "label": label(k), **_both(v)}
             for k, v in groups.items()]  # fmt: skip
@@ -171,11 +235,12 @@ def _breakdown(lines: list[val.Line], key: Any, label: Any) -> list[dict[str, An
 
 
 async def valuation(db: AsyncSession, client_id: uuid.UUID, as_of: date | None) -> dict[str, Any]:
-    book = await load(db, client_id, as_of)
+    client, day, facts = await _accounts(db, client_id, as_of)
+    groups = await _groups(db, facts)
     stale_days = await app_settings.whole_number(db, "stale_account_days")
-    by_account = val.group_by(book.lines, lambda x: x.account_id)
+    by_account = val.group_by(groups, lambda x: x.account_id)
     accounts = []
-    for f in book.accounts:
+    for f in facts:
         own = by_account.get(f.account.id, [])
         snap = f.snapshot
         accounts.append(
@@ -190,24 +255,24 @@ async def valuation(db: AsyncSession, client_id: uuid.UUID, as_of: date | None) 
                 "isAdvised": f.account.is_advised,
                 "asOfDate": snap.as_of_date.isoformat() if snap else None,
                 "versionNum": snap.version_num if snap else None,
-                "ageDays": val.age_days(snap.as_of_date, book.as_of) if snap else None,
-                "stale": val.is_stale(snap.as_of_date, book.as_of, stale_days) if snap else None,
+                "ageDays": val.age_days(snap.as_of_date, day) if snap else None,
+                "stale": val.is_stale(snap.as_of_date, day, stale_days) if snap else None,
                 "hasData": snap is not None,
                 **_both(own),
             }
         )
-    holders = {f.holder.id: f.holder.name for f in book.accounts}
+    holders = {f.holder.id: f.holder.name for f in facts}
     return {
-        "clientId": str(book.client.id),
-        "asOfDate": book.as_of.isoformat(),
+        "clientId": str(client.id),
+        "asOfDate": day.isoformat(),
         "method": "entered",
         "dataQuality": "exact",
         "currency": "INR",
-        **_both(book.lines),
+        **_both(groups),
         "accounts": accounts,
-        "byHolder": _breakdown(book.lines, lambda x: x.holder_id, lambda k: holders.get(k, "")),
-        "bySleeve": _breakdown(book.lines, lambda x: x.sleeve, lambda k: k or "No sleeve"),
-        "byAssetClass": _breakdown(book.lines, lambda x: x.asset_class, lambda k: k),
+        "byHolder": _breakdown(groups, lambda x: x.holder_id, lambda k: holders.get(k, "")),
+        "bySleeve": _breakdown(groups, lambda x: x.sleeve, lambda k: k or "No sleeve"),
+        "byAssetClass": _breakdown(groups, lambda x: x.asset_class, lambda k: k),
         "accountsWithoutData": [a["accountCode"] for a in accounts if not a["hasData"]],
     }
 

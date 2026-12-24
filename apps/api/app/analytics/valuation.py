@@ -67,6 +67,31 @@ def totals(lines: Iterable[Line]) -> Totals:
     return Totals(value, invested, pnl, count, missing)
 
 
+def combine(parts: Iterable[Totals]) -> Totals:
+    """The totals of several groups of lines taken together."""
+    value = invested = pnl = ZERO
+    count = missing = 0
+    for t in parts:
+        value += t.value
+        invested += t.invested
+        pnl += t.pnl
+        count += t.lines
+        missing += t.lines_without_cost
+    return Totals(value, invested, pnl, count, missing)
+
+
+@dataclass(frozen=True)
+class Group:
+    """The lines of one account, asset class and advised flag, already added up."""
+
+    account_id: uuid.UUID
+    holder_id: uuid.UUID
+    sleeve: str | None
+    asset_class: str
+    advised: bool
+    totals: Totals
+
+
 def split(lines: Iterable[Line]) -> tuple[list[Line], list[Line]]:
     """(advised, memo)."""
     advised: list[Line] = []
@@ -76,8 +101,8 @@ def split(lines: Iterable[Line]) -> tuple[list[Line], list[Line]]:
     return advised, memo
 
 
-def group_by[K](lines: Iterable[Line], key: Callable[[Line], K]) -> dict[K, list[Line]]:
-    out: dict[K, list[Line]] = {}
+def group_by[T, K](lines: Iterable[T], key: Callable[[T], K]) -> dict[K, list[T]]:
+    out: dict[K, list[T]] = {}
     for line in lines:
         out.setdefault(key(line), []).append(line)
     return out
