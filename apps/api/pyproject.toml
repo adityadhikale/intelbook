@@ -9,6 +9,7 @@ dependencies = [
     "asyncpg>=0.32.0",
     "bcrypt>=5.1.0",
     "cryptography>=51.0.1",
+    "defusedxml>=0.7.1",
     "fastapi>=0.166.0",
     "gunicorn>=27.0.1",
     "openpyxl>=3.1.5",

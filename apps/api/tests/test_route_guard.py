@@ -5,11 +5,12 @@ from fastapi import APIRouter, FastAPI
 from fastapi.testclient import TestClient
 
 from app.api.deps import Role, public, require_role, role_allows
-from app.api.route_guard import UnguardedRouteError, check_routes
+from app.api.route_guard import UnguardedRouteError, check_routes, declared_routes
 
 
 def test_real_app_passes_the_check(app: FastAPI) -> None:
     check_routes(app)
+    assert len(list(declared_routes(app))) > 80  # the check really sees the routes
 
 
 def test_route_without_access_fails_startup() -> None:
@@ -44,6 +45,19 @@ def test_router_level_access_counts() -> None:
 
     app.include_router(router)
     check_routes(app)
+
+
+def test_an_open_route_inside_included_routers_is_found() -> None:
+    app, outer, inner = FastAPI(), APIRouter(prefix="/outer"), APIRouter(prefix="/inner")
+
+    @inner.get("/open")
+    async def open_route() -> None:
+        return None
+
+    outer.include_router(inner)
+    app.include_router(outer, prefix="/api")
+    with pytest.raises(UnguardedRouteError, match="GET /api/outer/inner/open: no access"):
+        check_routes(app)
 
 
 def test_role_protected_route_refuses_until_login_exists() -> None:

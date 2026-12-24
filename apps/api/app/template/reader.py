@@ -16,7 +16,7 @@ from decimal import Decimal
 from io import BytesIO
 from typing import Any, Literal
 
-from openpyxl import load_workbook
+from openpyxl import DEFUSEDXML, load_workbook
 from openpyxl.utils import get_column_letter
 
 from app.template.normalise import (
@@ -87,6 +87,12 @@ def _key(text: Any) -> str:
 def _list_text(items: list[str]) -> str:
     shown = ", ".join(items[:MAX_LISTED])
     return shown + (f" and {len(items) - MAX_LISTED} more" if len(items) > MAX_LISTED else "")
+
+
+# openpyxl refuses XML entities (a small file that unpacks without end, or that names a file on
+# the server) only when defusedxml is installed; without it uploads must not be read at all.
+if not DEFUSEDXML:
+    raise RuntimeError("defusedxml is not installed: uploads cannot be read safely")
 
 
 def read_workbook(data: bytes, load_spec: SpecLoader) -> ReadResult:
