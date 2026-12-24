@@ -186,7 +186,7 @@ export function UploadProgress({ id }: { id: string }) {
       {upload.status === "committed" ? (
         <p role="status" className="text-sm">This upload was committed{upload.clientName ? ` to ${upload.clientName}` : ""}.</p>
       ) : null}
-      {upload.status === "discarded" ? <p role="status" className="text-sm">This upload was discarded.</p> : null}
+      {upload.status === "discarded" ? <p role="status" className="text-sm">{upload.expired ? "This upload was left in review too long and was discarded automatically. Send the file again if you still need it." : "This upload was discarded."}</p> : null}
 
       {(() => {
         const common = { uploadId: id, staleOverridden: upload.staleOverridden };

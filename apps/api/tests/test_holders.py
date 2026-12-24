@@ -306,6 +306,18 @@ async def test_admin_reveals_the_pan_and_it_is_audited(
     assert any(rec.getMessage() == "PAN revealed" for rec in caplog.records)
     assert all(PAN_P not in rec.getMessage() + str(rec.__dict__) for rec in caplog.records)
 
+    # Each active Admin gets one email job, saved with the audit row: ids only.
+    jobs = await owner.fetch(
+        "SELECT payload::text AS p FROM ib_jobs WHERE job_type = 'send_email' "
+        "AND payload->>'holder_id' = $1", hid,
+    )  # fmt: skip
+    admins = await owner.fetchval(
+        "SELECT count(*) FROM ib_users WHERE role = 'admin' AND is_active "
+        "AND password_hash IS NOT NULL"
+    )
+    assert len(jobs) == admins >= 1
+    assert all(PAN_P not in job["p"] for job in jobs)
+
     nopan = _holder(client, tokens["analyst"], cid, holderCode="NOPAN")["data"]["id"]
     assert client.post(f"{BASE}/holders/{nopan}/pan/reveal",
                        headers=tokens["admin"]).status_code == 404  # fmt: skip

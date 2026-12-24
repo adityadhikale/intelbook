@@ -35,6 +35,7 @@ const upload = {
   uploadedAt: "2026-12-17T06:00:00Z",
   processedAt: "2026-12-17T06:00:05Z",
   failureDetail: null,
+  expired: false,
   dataVersion: 1,
   run: 1,
   staleOverridden: false,
@@ -520,6 +521,14 @@ describe("Review actions", () => {
     expect(await screen.findByText("Commit to Dummy Family (CCL-000001)?")).toBeInTheDocument();
     fireEvent.click(screen.getAllByRole("button", { name: "Commit" }).at(-1) as HTMLElement);
     expect(await screen.findByText(/Data changed since this review/)).toBeInTheDocument();
+  });
+
+  it("says when an upload was discarded automatically", async () => {
+    signedInAs("analyst");
+    server.on("GET /uploads/u1", [200, ok({ ...upload, status: "discarded", expired: true })]);
+    server.on("GET /uploads/u1/issues", [200, ok([])]);
+    renderWithClient(<UploadProgress id="u1" />);
+    expect(await screen.findByText(/left in review too long/)).toBeInTheDocument();
   });
 
   it("discards with an optional reason", async () => {

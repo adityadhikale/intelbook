@@ -1,6 +1,6 @@
 """Job handlers by job type (PLAN.md §20.5). Each is idempotent. They join with their
-features: process_upload (M4), generate_report (M10), recompute_client (Phase 2), expire_uploads,
-send_email."""
+features: process_upload (M4), generate_report (M10), send_email (Admin notices), the nightly
+expire_uploads, verify_audit and purge_sessions, recompute_client (Phase 2)."""
 
 from __future__ import annotations
 
@@ -11,7 +11,9 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings
-from app.services import reports
+from app.services import nightly, reports
+from app.services.email import email_sender
+from app.services.notices import send_notice
 from app.services.template_versions import accepted_specs
 from app.services.upload_processing import process_upload
 from app.storage.file_store import LocalFileStore
@@ -27,6 +29,7 @@ def _unavailable(version: str) -> LoadedSpec:
 
 def build_handlers(settings: Settings) -> dict[str, Handler]:
     store = LocalFileStore(settings.local_file_root, settings.signed_url_secret)
+    sender = email_sender(settings)
 
     async def _process_upload(
         factory: async_sessionmaker[AsyncSession], payload: dict[str, Any]
@@ -44,4 +47,40 @@ def build_handlers(settings: Settings) -> dict[str, Handler]:
     ) -> None:
         await reports.generate(factory, store, uuid.UUID(payload["report_id"]))
 
-    return {"process_upload": _process_upload, "generate_report": _generate_report}
+    async def _send_email(
+        factory: async_sessionmaker[AsyncSession], payload: dict[str, Any]
+    ) -> None:
+        await send_notice(factory, sender, payload)
+
+    async def _expire_uploads(
+        factory: async_sessionmaker[AsyncSession], payload: dict[str, Any]
+    ) -> None:
+        await nightly.expire_uploads(factory)
+
+    async def _verify_audit(
+        factory: async_sessionmaker[AsyncSession], payload: dict[str, Any]
+    ) -> None:
+        await nightly.verify_audit(factory)
+
+    async def _purge_sessions(
+        factory: async_sessionmaker[AsyncSession], payload: dict[str, Any]
+    ) -> None:
+        await nightly.purge_sessions(factory)
+
+    return {
+        "process_upload": _process_upload,
+        "generate_report": _generate_report,
+        "send_email": _send_email,
+        "expire_uploads": _expire_uploads,
+        "verify_audit": _verify_audit,
+        "purge_sessions": _purge_sessions,
+    }
+
+
+async def upkeep(factory: async_sessionmaker[AsyncSession]) -> None:
+    """What the worker does about once a minute besides the jobs."""
+    try:
+        await reports.fail_abandoned(factory)
+    except Exception:  # must not keep the nightly jobs from being queued
+        logger.exception("Closing abandoned reports failed")
+    await nightly.queue_nightly(factory)

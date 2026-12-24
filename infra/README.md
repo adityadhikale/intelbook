@@ -107,7 +107,10 @@ Use this for `IB_FIELD_ENCRYPTION_KEY` and, as a second, different value, `IB_PA
 - **Files:** only the local file store exists yet, and Render's disk is wiped on every deploy.
   Phase 0 stores no files. Supabase Storage (`SupabaseStorageFileStore`) must be in place
   before uploads or reports are used in staging or prod.
-- **Rate limits** (sign-in and links) are kept in memory per gunicorn worker. With
+- **Worker:** `ib-worker` is not in `render.yaml` yet. Until it runs, uploads and reports are not
+  processed, Admins get no email when a PAN is shown, and the nightly audit check does not run.
+  It needs the same settings as the API, email included. Required before go-live.
+- **Rate limits** (sign-in, links, and requests, uploads and reports per user) are kept in memory per gunicorn worker. With
   `WEB_CONCURRENCY=2` they are effectively twice as loose. Move them to a shared store
   before running more than one instance.
 - **Changing `IB_PROXY_SECRET`:** set the new value on Render and Vercel together and redeploy

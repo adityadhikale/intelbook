@@ -71,8 +71,7 @@ SPECS: dict[str, Spec] = {
         "Most rows per sheet", UPLOADS, "rows", 20000, note="Set by the template version."
     ),
     "upload_review_expiry_days": Spec(
-        "Discard uploads left in review after", UPLOADS, "days", 14,
-        note="Not in use yet: uploads are not discarded automatically.",
+        "Discard uploads left in review after", UPLOADS, "days", 14, Decimal(1), Decimal(365)
     ),
     # At least the access token's life; at most the absolute session limit (12 hours).
     "idle_timeout_minutes": Spec(

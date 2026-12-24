@@ -2,8 +2,8 @@
 # infra/render.yaml when connecting the repository. Applying it creates paid services
 # (Starter instances: the pre-deploy migration needs a paid plan); see infra/README.md first.
 #
-# Only the API for now. The worker (ib-worker) and cron jobs (ib-marketdata, ib-nightly) are
-# added when they are built (Phase 1 and 2).
+# Only the API for now. The worker (ib-worker, which also runs the nightly jobs) and the cron
+# job ib-marketdata (Phase 2) are added when the owner approves them.
 #
 # Values marked sync: false are secrets: Render asks for them when the Blueprint is applied
 # and they never live in this file.

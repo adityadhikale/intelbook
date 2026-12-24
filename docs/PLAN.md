@@ -1,4 +1,4 @@
-# IntelBook — Product Requirements & Technical Plan (v1.7)
+# IntelBook — Product Requirements & Technical Plan (v1.8)
 
 Internal portfolio data platform for CREST. Single source of truth for the development team: product scope, data model, template, flows, architecture, security, testing and delivery plan.
 
@@ -18,6 +18,7 @@ Internal portfolio data platform for CREST. Single source of truth for the devel
 | **1.5** | **10-Dec-2026** | **CREST** | **Two-stage hosting: Stage 1 (development and early clients) on Supabase (Postgres + Storage) with the web app on Vercel and the API on Render; Stage 2 on Azure after 2–3 clients. In-house login unchanged. New §21.0 (Stage 1 platform) and §21.5 (migration to Azure). Appendix A2 lists the v1.5 changes.** |
 | **1.6** | **16-Dec-2026** | **CREST** | **Client ID format `CCL-000001`. Client classification by business line (RIA, PMS, Outer PMS) with a category per line. Product list replaced by the CREST fund list grouped by business line. Storage is Supabase only until the Azure move. Appendix A3 lists the v1.6 changes.** |
 | **1.7** | **23-Dec-2026** | **CREST** | **Report PDFs are drawn with ReportLab instead of WeasyPrint, which needs system libraries on Windows and on the host (M10, §20.1, §20.2, §20.7, §26.1). What each report section shows and leaves out is written down in M10; `ib_reports` gains `is_draft`, `file_size` and `failure_detail` (§18.9).** |
+| **1.8** | **24-Dec-2026** | **CREST** | **Until Stage 2 the nightly audit check, session clean-up and upload expiry run in `ib-worker` after 01:00 IST, not in a separate `ib-nightly` cron job (§21.0). Every active Admin is emailed when a full PAN is shown or the audit chain breaks (§23.3).** |
 
 ### 0.2 How to read this document
 
@@ -764,7 +765,7 @@ uploaded ─► processing ─► review_required ─► committing ─► commi
               failed          discarded      review_required (on conflict / error, nothing written)
 ```
 
-`review_required` also covers "has errors": commit is disabled until a corrected file is uploaded (new upload) — the review screen still shows everything. Uploads older than 14 days in `review_required` move to `discarded` (reason "expired").
+`review_required` also covers "has errors": commit is disabled until a corrected file is uploaded (new upload) — the review screen still shows everything. Uploads left in `review_required` for 14 days since the file was last read (`upload_review_expiry_days`) move to `discarded` (reason "expired").
 
 ### 10.2 Steps
 
@@ -1950,7 +1951,7 @@ Phase 1 implementations: `AppJWTVerifier`, `SupabaseFileStore` (private buckets,
 
 - A separate container (`ib-worker`) runs the same image with `python -m app.worker`.
 - Queue = `ib_jobs` table, claimed with `SELECT … FOR UPDATE SKIP LOCKED`; retries with backoff (3 attempts); jobs are idempotent.
-- Job types: `process_upload`, `recompute_client`, `generate_report`, `expire_uploads`, `send_email`.
+- Job types: `process_upload`, `recompute_client`, `generate_report`, `expire_uploads`, `send_email`, `verify_audit`, `purge_sessions`.
 - Scheduled jobs run as Azure Container Apps Jobs (cron): market data (19:30, 21:30, 07:00 IST), AMFI NAV (23:00 IST), weekly master refresh, nightly audit hash-chain verification, nightly backup export.
 - FastAPI `BackgroundTasks` are not used for business work (they are lost on restart).
 
@@ -2007,7 +2008,7 @@ IntelBook runs in two stages. **Stage 1** (Phase 0 to the onboarding of 2–3 cl
 | Login | In-house (M1), unchanged. Supabase Auth is not used (no sign-ups, no users in `auth.users`) | Same |
 | File storage | Supabase Storage **private** buckets `ib-uploads`, `ib-reports`, `ib-backups`; `SupabaseStorageFileStore` implements `FileStore` using the service-role key **on the backend only**; signed URLs 60 min | Azure Blob (`AzureBlobFileStore`) |
 | Frontend hosting | **Vercel** (Pro), Next.js, function region **bom1 (Mumbai)**, custom domain `intelbook.<crest-domain>` | Container App `ib-web` |
-| Backend hosting | **Render** (Docker): web service `ib-api`, background worker `ib-worker`, cron jobs `ib-marketdata`, `ib-nightly`; **Singapore** region (Render has no India region); `alembic upgrade head` as the pre-deploy command | Container Apps |
+| Backend hosting | **Render** (Docker): web service `ib-api`, background worker `ib-worker` (also runs the nightly audit check, session clean-up and upload expiry), cron job `ib-marketdata`; **Singapore** region (Render has no India region); `alembic upgrade head` as the pre-deploy command | Container Apps |
 | Same-origin API | Vercel rewrite `/api/*` → Render `ib-api`, so cookies and CSP stay same-origin | Same-domain routing |
 | Secrets | Render and Vercel encrypted environment variables (`IB_JWT_SECRET`, `IB_FIELD_ENCRYPTION_KEY`, database URLs, Supabase service-role key, email API key, Sentry DSN); field-encryption key also in an offline sealed copy held by two Admins | Azure Key Vault |
 | Email | Transactional email provider (e.g. Resend or SendGrid) behind an `EmailSender` interface; CREST sender domain with SPF/DKIM/DMARC | Azure Communication Services |
@@ -2189,13 +2190,13 @@ Each row: who, when, IP, user agent, request ID, entity, client, before/after JS
 | Signal | Tool | Alert |
 |---|---|---|
 | 5xx errors, exceptions (PII scrubbed in `before_send`) | Sentry | Any new issue → email; > 10/hour → page |
-| PAN reveal | Sentry/App Insights | Always notify Admins |
+| PAN reveal | Email to every active Admin (from `ib-worker`) | Always |
 | Upload failures | App Insights | Failure rate > 5% in 1 hour |
 | Job failures (market data, reports, recompute) | ib_jobs + email | Any final failure |
 | API latency | App Insights | p95 > 1 s for 15 min |
 | Database CPU / storage / connections | Azure Monitor | CPU > 80% 15 min; storage > 80% |
 | Availability | App Insights availability test on `/health` every 5 min from India | 2 consecutive failures |
-| Audit chain | Nightly job | Any break |
+| Audit chain | Nightly job in `ib-worker` + email to every active Admin | Any break |
 
 ---
 

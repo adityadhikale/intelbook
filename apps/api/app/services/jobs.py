@@ -32,6 +32,8 @@ JOB_TYPES = (
     "generate_report",
     "expire_uploads",
     "send_email",
+    "verify_audit",
+    "purge_sessions",
 )
 MAX_ATTEMPTS = 3
 # Wait before attempt 2 and attempt 3.

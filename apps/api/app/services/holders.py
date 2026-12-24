@@ -29,6 +29,7 @@ from app.models.holder import HOLDER_CODE_PATTERN, Holder
 from app.services.audit import AuditEvent, write_audit
 from app.services.auth import AuthContext, RequestInfo
 from app.services.clients import IST, _constraint, _lock_user
+from app.services.notices import PAN_REVEALED, queue_admin_notice
 
 logger = logging.getLogger("intelbook.holders")
 
@@ -496,9 +497,12 @@ async def reveal_pan(
         raise AppError(
             500, "The stored PAN could not be read. Enter it again or contact the IntelBook team."
         ) from exc
+    # Every Admin is told by email (§22.4, §23.3); ids only, never the PAN.
+    await queue_admin_notice(
+        db, PAN_REVEALED, {"by": str(auth.user.id), "holder_id": str(holder.id)}
+    )
     await write_audit(db, _event(ctx, auth, "PAN_REVEAL", holder))
     await db.commit()
-    # An alert can be raised on this line (Sentry, §22.4); it carries ids only, never the PAN.
     logger.warning(
         "PAN revealed", extra={"holder_id": str(holder.id), "user_id": str(auth.user.id)}
     )

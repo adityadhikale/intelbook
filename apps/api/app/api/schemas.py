@@ -329,6 +329,7 @@ class UploadOut(OutModel):
     data_version: int
     run: int
     stale_overridden: bool
+    expired: bool  # discarded by the nightly job, not by a person
 
 
 class UploadIssueOut(OutModel):

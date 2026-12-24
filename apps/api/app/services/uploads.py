@@ -212,6 +212,7 @@ def upload_view(row: UploadRow) -> dict[str, Any]:
         "dataVersion": u.data_version,
         "run": u.run_no,
         "staleOverridden": u.stale_override_by is not None,
+        "expired": u.status == "discarded" and u.discarded_by is None,
     }
 
 

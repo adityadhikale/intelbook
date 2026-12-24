@@ -11644,6 +11644,10 @@
             "title": "Errorcount",
             "type": "integer"
           },
+          "expired": {
+            "title": "Expired",
+            "type": "boolean"
+          },
           "failureDetail": {
             "anyOf": [
               {
@@ -11759,7 +11763,8 @@
           "failureDetail",
           "dataVersion",
           "run",
-          "staleOverridden"
+          "staleOverridden",
+          "expired"
         ],
         "title": "UploadOut",
         "type": "object"

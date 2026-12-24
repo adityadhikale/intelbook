@@ -12,6 +12,7 @@ export interface UploadOut {
   clientName: string | null;
   dataVersion: number;
   errorCount: number;
+  expired: boolean;
   failureDetail: string | null;
   fileSize: number;
   id: string;

@@ -64,7 +64,7 @@ def test_every_seeded_setting_is_listed_with_its_meaning(
         "qty_price_tolerance_pct", "pms_tieout_tolerance_pct", "pms_tieout_tolerance_abs_inr",
         "value_move_warning_pct", "account_move_warning_pct", "max_snapshot_age_days",
         "fuzzy_auto_threshold", "fuzzy_candidate_threshold", "stale_account_days",
-        "upload_max_mb", "idle_timeout_minutes",
+        "upload_max_mb", "idle_timeout_minutes", "upload_review_expiry_days",
     }  # fmt: skip
     for row in rows:
         assert row["value"] == row["default"], row["key"]
@@ -99,6 +99,7 @@ def test_a_change_is_saved_audited_once_and_a_repeat_writes_nothing(
         {"no_such_setting": 1},
         {"upload_max_mb": 26},
         {"idle_timeout_minutes": 5},
+        {"upload_review_expiry_days": 0},
         {"stale_account_days": 35.5},
         {"stale_account_days": 10**400},
         {"qty_price_tolerance_pct": -1},
