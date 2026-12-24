@@ -17,6 +17,8 @@ import urllib.request
 from dataclasses import dataclass
 from typing import Protocol, TextIO
 
+from app.core.config import Settings
+
 logger = logging.getLogger("intelbook.email")
 
 RESEND_URL = "https://api.resend.com/emails"
@@ -101,3 +103,10 @@ class ResendEmailSender:
         if not 200 <= status < 300:
             logger.warning("email not sent: provider returned %s", status)
             raise EmailSendError(f"provider returned {status}")
+
+
+def email_sender(settings: Settings) -> EmailSender:
+    """The sender the settings ask for, used by the API and the worker."""
+    if settings.email_sender == "resend" and settings.resend_api_key:  # key checked by Settings
+        return ResendEmailSender(settings.email_from, settings.resend_api_key)
+    return ConsoleEmailSender(settings.email_from)

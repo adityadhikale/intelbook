@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
 from app.core.logging import request_id_var
+from app.core.ratelimit import RateLimiter
 from app.core.roles import ROLE_RANK, Role, role_allows
 from app.core.security.pan import PanGuard
 from app.db.session import get_db
@@ -60,6 +61,12 @@ def _bearer(request: Request) -> str:
     return token.strip()
 
 
+def limit_user(request: Request, auth: AuthContext, name: str) -> None:
+    """429 once this user is over the rate limit `name` (main.py)."""
+    limiter: RateLimiter = request.app.state.rate_limits[name]
+    limiter.check(f"user:{auth.user.id}")
+
+
 def require_role(minimum: Role) -> Any:
     """Allows the route for signed-in users whose role is at least `minimum`."""
 
@@ -71,6 +78,8 @@ def require_role(minimum: Role) -> Any:
         db: DbSession,
     ) -> AuthContext:
         auth = await authenticate(db, get_auth_services(request), token)
+        # Before the role check, so requests that are refused count too (PLAN.md §22.8).
+        limit_user(request, auth, "user")
         if not role_allows(auth.role, minimum):
             raise AppError(403, "You do not have access to this.", [{"code": "FORBIDDEN"}])
         # Admin powers need a session that passed MFA (PLAN.md §5.1: MFA mandatory for Admins).

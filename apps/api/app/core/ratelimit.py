@@ -1,7 +1,9 @@
 """In-process sliding-window rate limits (PLAN.md §22.8).
 
-Login: 10 per minute per IP and per email. Limits are per process, which matches Stage 1
-(one API instance); a shared store is needed once there are several instances.
+Login: 10 per minute per IP and per email; every signed-in request: 600 per minute per user;
+uploads: 10 per minute per user (app.state.rate_limits in main.py). Limits are per process:
+with two web workers they are up to twice as loose, accepted for Stage 1 (infra/README.md). A
+shared store is needed once there are several instances.
 """
 
 from __future__ import annotations
@@ -14,8 +16,14 @@ from app.core.errors import AppError
 
 
 class RateLimiter:
-    def __init__(self, limit: int, window_seconds: float) -> None:
+    def __init__(
+        self,
+        limit: int,
+        window_seconds: float,
+        message: str = "Too many attempts. Wait a minute and try again.",
+    ) -> None:
         self.limit = limit
+        self.message = message
         self.window = window_seconds
         self._hits: dict[str, deque[float]] = {}
         self._lock = Lock()
@@ -45,7 +53,7 @@ class RateLimiter:
         if not all(allowed):
             raise AppError(
                 429,
-                "Too many attempts. Wait a minute and try again.",
+                self.message,
                 [{"code": "RATE_LIMITED"}],
                 headers={"Retry-After": str(int(self.window))},
             )

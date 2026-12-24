@@ -56,7 +56,10 @@ def client(tmp_path_factory: pytest.TempPathFactory, files: Any) -> Iterator[Tes
         tmp_path_factory.mktemp("up"), database_url=APP_URL, db_pool_size=3, db_max_overflow=0,
         local_file_root=files,
     )  # fmt: skip
-    with TestClient(create_app(settings), base_url="https://testserver") as test_client:
+    app = create_app(settings)
+    # These modules send many files a minute as one user; the limit has its own test.
+    app.state.rate_limits["upload"].limit = 1000
+    with TestClient(app, base_url="https://testserver") as test_client:
         yield test_client
 
 
@@ -162,6 +165,17 @@ def _zip(parts: dict[str, bytes]) -> bytes:
 def test_a_file_over_the_limit_is_refused_early(client: TestClient, tokens: Tokens) -> None:
     r = _send(client, tokens, b"PK\x03\x04" + b"0" * (25 * 1024 * 1024 + 1))
     assert r.status_code == 413 and r.json()["errors"][0]["code"] == "E-002"
+
+
+def test_uploads_are_limited_per_user(client: TestClient, tokens: Tokens) -> None:
+    limiter = client.app.state.rate_limits["upload"]  # type: ignore[attr-defined]
+    before, limiter.limit = limiter.limit, 0
+    try:
+        r = _send(client, tokens, b"x")
+    finally:
+        limiter.limit = before
+    assert r.status_code == 429 and r.json()["errors"][0]["code"] == "RATE_LIMITED"
+    assert _send(client, tokens, b"x").status_code == 400  # the file is looked at again
 
 
 def test_only_admin_and_analyst_may_upload(client: TestClient, tokens: Tokens) -> None:

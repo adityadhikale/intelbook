@@ -23,7 +23,7 @@ from app.db.guards import check_delete_guard
 from app.db.session import create_engine, session_factory
 from app.router import API_PREFIX, api_router
 from app.services.auth import AuthServices
-from app.services.email import ConsoleEmailSender, EmailSender, ResendEmailSender
+from app.services.email import email_sender
 from app.storage.file_store import LocalFileStore
 
 
@@ -65,7 +65,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.engine = None
     app.state.session_factory = None
-    app.state.email_sender = _email_sender(settings)
+    app.state.email_sender = email_sender(settings)
     app.state.file_store = LocalFileStore(
         settings.local_file_root, settings.signed_url_secret, f"{API_PREFIX}/files"
     )
@@ -80,12 +80,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.pan = PanGuard(cipher, settings.pan_hash_key)
     # PLAN.md §22.8: login 10/min per IP and per email; one-time links and MFA codes likewise.
+    # 600 requests and 10 uploads a minute per user.
     app.state.rate_limits = {
         "login": RateLimiter(limit=10, window_seconds=60),
         # Holder saves that carry a PAN, per user (app/api/endpoints/holders.py).
         "pan": RateLimiter(limit=30, window_seconds=600),
         "report": RateLimiter(limit=20, window_seconds=3600),
         "token": RateLimiter(limit=10, window_seconds=60),
+        "upload": RateLimiter(10, 60, "Too many uploads. Wait a minute and try again."),
+        "user": RateLimiter(600, 60, "Too many requests. Wait a minute and try again."),
     }
 
     register_error_handlers(app)
@@ -117,12 +120,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         docs_paths=frozenset(p for p in (openapi_url, docs_url) if p),
     )
     return app
-
-
-def _email_sender(settings: Settings) -> EmailSender:
-    if settings.email_sender == "resend" and settings.resend_api_key:  # key checked by Settings
-        return ResendEmailSender(settings.email_from, settings.resend_api_key)
-    return ConsoleEmailSender(settings.email_from)
 
 
 app = create_app()

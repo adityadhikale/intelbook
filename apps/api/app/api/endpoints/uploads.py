@@ -20,6 +20,7 @@ from app.api.deps import (
     Role,
     get_file_store,
     get_pan_guard,
+    limit_user,
     request_info,
     require_role,
 )
@@ -94,6 +95,7 @@ async def submit_upload(
     filename: Annotated[str, Query(min_length=1, max_length=255)],
 ) -> Any:
     """Send the .xlsx file as the request body."""
+    limit_user(request, auth, "upload")
     limit_mb = await service.max_mb(db)
     data = await _body(request, limit_mb)
     upload = await service.receive(

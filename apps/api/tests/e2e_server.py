@@ -155,6 +155,8 @@ def main(argv: list[str] | None = None) -> int:
         "token": RateLimiter(limit=1000, window_seconds=60),
         "pan": RateLimiter(limit=1000, window_seconds=600),
         "report": RateLimiter(limit=1000, window_seconds=3600),
+        "upload": RateLimiter(limit=1000, window_seconds=60),
+        "user": RateLimiter(limit=100_000, window_seconds=60),
     }
     _start_worker(settings)
     uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
