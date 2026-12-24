@@ -38,6 +38,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/eslintrc": "^3",
     "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "^4",
