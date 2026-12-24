@@ -122,7 +122,10 @@ jobs:
           uv run --project ../apps/api mypy no_ai_check
           uv run --project ../apps/api pytest
       - name: Dependency audit
-        run: uv run pip-audit --progress-spinner off
+        # CVE-2026-137940: a crash in Pillow's ImageMath, no fixed release yet (23-Dec-2026).
+        # Pillow is here only for ReportLab and nothing uses ImageMath. Remove this exception
+        # and update Pillow as soon as a fixed version is out.
+        run: uv run pip-audit --progress-spinner off --ignore-vuln CVE-2026-137940
 
   web:
     name: Web (eslint, tsc, Vitest, build, Playwright, audit)
