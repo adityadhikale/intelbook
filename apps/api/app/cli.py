@@ -11,6 +11,7 @@ Commands:
   export-openapi Write the OpenAPI schema for the web app's generated client.
   template-blank Write a blank Excel template (--out FILE or folder, optional --client-code).
   template-docs  Write docs/template-spec.md from the template spec JSON.
+  report-samples Write a made-up PDF and Excel client report into a folder (--out FOLDER).
   load-instruments  Load the instrument master from a file you supply (--source nse|bse|amfi
                  --file PATH). Reads the file from disk; downloads nothing. Safe to repeat.
 """
@@ -183,6 +184,19 @@ def _export_openapi_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def _report_samples_command(args: argparse.Namespace) -> int:
+    from app.reports.pdf import render_pdf
+    from app.reports.sample import sample
+    from app.reports.xlsx import render_xlsx
+
+    folder = Path(args.out)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "sample-report.pdf").write_bytes(render_pdf(sample()))
+    (folder / "sample-report.xlsx").write_bytes(render_xlsx(sample()))
+    print(f"Wrote sample-report.pdf and sample-report.xlsx to {folder}")
+    return 0
+
+
 def _template_blank_command(args: argparse.Namespace) -> int:
     from datetime import UTC, datetime
 
@@ -253,6 +267,8 @@ def main(argv: list[str] | None = None) -> int:
     blank.add_argument("--out", required=True, help="Output .xlsx file, or a folder")
     blank.add_argument("--client-code", default=None, help="Client ID to pre-fill, e.g. CCL-000001")
     blank.add_argument("--version", default="IB-T1.0", help="Template version")
+    samples = sub.add_parser("report-samples", help="Write a made-up PDF and Excel report")
+    samples.add_argument("--out", required=True, help="Output folder")
     docs = sub.add_parser("template-docs", help="Write the template spec as Markdown")
     docs.add_argument("--out", required=True, help="Output .md file")
     docs.add_argument("--version", default="IB-T1.0", help="Template version")
@@ -268,6 +284,7 @@ def main(argv: list[str] | None = None) -> int:
         "create-admin": _create_admin_command,
         "export-openapi": _export_openapi_command,
         "template-blank": _template_blank_command,
+        "report-samples": _report_samples_command,
         "template-docs": _template_docs_command,
         "load-instruments": _load_instruments_command,
     }

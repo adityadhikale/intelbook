@@ -17,6 +17,7 @@ from app.models.holdings import CashFlow, HoldingLine, PmsStatementSummary, Snap
 from app.models.instrument import Instrument, InstrumentAlias
 from app.models.job import Job
 from app.models.product import ClientInvestment, FeeSchedule, Product
+from app.models.report import Report
 from app.models.setting import Setting
 from app.models.template_version import TemplateVersion
 from app.models.upload import Upload, UploadBatch, UploadChange, UploadIssue
@@ -43,6 +44,7 @@ __all__ = [
     "PmsStatementSummary",
     "Product",
     "ReconciliationNote",
+    "Report",
     "ReviewNote",
     "Setting",
     "Snapshot",

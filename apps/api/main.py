@@ -66,7 +66,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.engine = None
     app.state.session_factory = None
     app.state.email_sender = _email_sender(settings)
-    app.state.file_store = LocalFileStore(settings.local_file_root, settings.signed_url_secret)
+    app.state.file_store = LocalFileStore(
+        settings.local_file_root, settings.signed_url_secret, f"{API_PREFIX}/files"
+    )
     cipher = FieldCipher(
         settings.field_encryption_key, settings.field_key_version, settings.field_old_keys
     )
@@ -82,6 +84,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         "login": RateLimiter(limit=10, window_seconds=60),
         # Holder saves that carry a PAN, per user (app/api/endpoints/holders.py).
         "pan": RateLimiter(limit=30, window_seconds=600),
+        "report": RateLimiter(limit=20, window_seconds=3600),
         "token": RateLimiter(limit=10, window_seconds=60),
     }
 

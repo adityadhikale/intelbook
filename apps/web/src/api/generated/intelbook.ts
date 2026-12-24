@@ -81,6 +81,7 @@ import type {
   EnvelopeListPlanOut,
   EnvelopeListProductOut,
   EnvelopeListReconciliationNoteOut,
+  EnvelopeListReportOut,
   EnvelopeListReviewNoteOut,
   EnvelopeListSettingOut,
   EnvelopeListSnapshotOut,
@@ -94,6 +95,8 @@ import type {
   EnvelopePlanOut,
   EnvelopeProductOut,
   EnvelopeReconciliationNoteOut,
+  EnvelopeReportLinkOut,
+  EnvelopeReportOut,
   EnvelopeReviewNoteOut,
   EnvelopeRevokedOut,
   EnvelopeSessionOut,
@@ -109,6 +112,7 @@ import type {
   EnvelopeUploadReviewOut,
   EnvelopeValuationOut,
   FeeBody,
+  FilesSignedFileParams,
   HTTPValidationError,
   HolderCreateBody,
   HolderDeleteBody,
@@ -136,6 +140,9 @@ import type {
   ReasonBody,
   ReconciliationNoteCreate,
   ReconciliationNoteUpdate,
+  ReportIn,
+  ReportsClientReportsParams,
+  ReportsListReportsParams,
   RestoreBody,
   RestoreRecordBody,
   ReviewNoteCreate,
@@ -5718,6 +5725,174 @@ export const useAdvisoryUpdateReconciliationNote = <TError = ErrorType<HTTPValid
     }
 
 /**
+ * @summary Client Reports
+ */
+export const reportsClientReports = (
+    clientId: string,
+    params?: ReportsClientReportsParams,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListReportOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/reports`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getReportsClientReportsQueryKey = (clientId: string,
+    params?: ReportsClientReportsParams,) => {
+    return [
+    `/api/v1/intelbook/clients/${clientId}/reports`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getReportsClientReportsQueryOptions = <TData = Awaited<ReturnType<typeof reportsClientReports>>, TError = ErrorType<HTTPValidationError>>(clientId: string,
+    params?: ReportsClientReportsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reportsClientReports>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getReportsClientReportsQueryKey(clientId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof reportsClientReports>>> = ({ signal }) => reportsClientReports(clientId,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: clientId !== null && clientId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof reportsClientReports>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ReportsClientReportsQueryResult = NonNullable<Awaited<ReturnType<typeof reportsClientReports>>>
+export type ReportsClientReportsQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary Client Reports */
+export function useReportsClientReports<TData = Awaited<ReturnType<typeof reportsClientReports>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    params: undefined |  ReportsClientReportsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof reportsClientReports>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof reportsClientReports>>,
+          TError,
+          Awaited<ReturnType<typeof reportsClientReports>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Client Reports */
+export function useReportsClientReports<TData = Awaited<ReturnType<typeof reportsClientReports>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    params?: ReportsClientReportsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reportsClientReports>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof reportsClientReports>>,
+          TError,
+          Awaited<ReturnType<typeof reportsClientReports>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Client Reports */
+export function useReportsClientReports<TData = Awaited<ReturnType<typeof reportsClientReports>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    params?: ReportsClientReportsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reportsClientReports>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Client Reports */
+export function useReportsClientReports<TData = Awaited<ReturnType<typeof reportsClientReports>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    params?: ReportsClientReportsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reportsClientReports>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getReportsClientReportsQueryOptions(clientId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Generate Report
+ */
+export const reportsGenerateReport = (
+    clientId: string,
+    reportIn: BodyType<ReportIn>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListReportOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/reports`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: reportIn, signal
+    },
+      options);
+    }
+
+
+
+
+export const getReportsGenerateReportMutationKey = () => ['reportsGenerateReport'] as const;
+
+export const getReportsGenerateReportMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reportsGenerateReport>>, TError,ReportsGenerateReportMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof reportsGenerateReport>>, TError,ReportsGenerateReportMutationVariables, TContext> => {
+
+const mutationKey = getReportsGenerateReportMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reportsGenerateReport>>, ReportsGenerateReportMutationVariables> = (props) => {
+          const {clientId,data} = props ?? {};
+
+          return  reportsGenerateReport(clientId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReportsGenerateReportMutationResult = NonNullable<Awaited<ReturnType<typeof reportsGenerateReport>>>
+    export type ReportsGenerateReportMutationBody = BodyType<ReportIn>
+    export type ReportsGenerateReportMutationError = ErrorType<HTTPValidationError>
+    export type ReportsGenerateReportMutationVariables = {clientId: string;data: BodyType<ReportIn>}
+
+    /** @summary Generate Report */
+export const useReportsGenerateReport = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reportsGenerateReport>>, TError,ReportsGenerateReportMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reportsGenerateReport>>,
+        TError,
+        ReportsGenerateReportMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReportsGenerateReportMutationOptions(options), queryClient);
+    }
+
+/**
  * @summary List Review Notes
  */
 export const advisoryListReviewNotes = (
@@ -6303,6 +6478,108 @@ export function usePortfolioClientValuation<TData = Awaited<ReturnType<typeof po
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getPortfolioClientValuationQueryOptions(clientId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Signed File
+ */
+export const filesSignedFile = (
+    path: string,
+    params: FilesSignedFileParams,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<Blob>(
+      {url: `/api/v1/intelbook/files/${path}`, method: 'GET',
+        params,
+        responseType: 'blob', signal
+    },
+      options);
+    }
+
+
+
+
+export const getFilesSignedFileQueryKey = (path: string,
+    params?: FilesSignedFileParams,) => {
+    return [
+    `/api/v1/intelbook/files/${path}`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getFilesSignedFileQueryOptions = <TData = Awaited<ReturnType<typeof filesSignedFile>>, TError = ErrorType<HTTPValidationError>>(path: string,
+    params: FilesSignedFileParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof filesSignedFile>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getFilesSignedFileQueryKey(path,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof filesSignedFile>>> = ({ signal }) => filesSignedFile(path,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: path !== null && path !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof filesSignedFile>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type FilesSignedFileQueryResult = NonNullable<Awaited<ReturnType<typeof filesSignedFile>>>
+export type FilesSignedFileQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary Signed File */
+export function useFilesSignedFile<TData = Awaited<ReturnType<typeof filesSignedFile>>, TError = ErrorType<HTTPValidationError>>(
+ path: string,
+    params: FilesSignedFileParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof filesSignedFile>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof filesSignedFile>>,
+          TError,
+          Awaited<ReturnType<typeof filesSignedFile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Signed File */
+export function useFilesSignedFile<TData = Awaited<ReturnType<typeof filesSignedFile>>, TError = ErrorType<HTTPValidationError>>(
+ path: string,
+    params: FilesSignedFileParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof filesSignedFile>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof filesSignedFile>>,
+          TError,
+          Awaited<ReturnType<typeof filesSignedFile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Signed File */
+export function useFilesSignedFile<TData = Awaited<ReturnType<typeof filesSignedFile>>, TError = ErrorType<HTTPValidationError>>(
+ path: string,
+    params: FilesSignedFileParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof filesSignedFile>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Signed File */
+export function useFilesSignedFile<TData = Awaited<ReturnType<typeof filesSignedFile>>, TError = ErrorType<HTTPValidationError>>(
+ path: string,
+    params: FilesSignedFileParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof filesSignedFile>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getFilesSignedFileQueryOptions(path,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -8221,6 +8498,312 @@ export const useProductsAddProductFees = <TError = ErrorType<HTTPValidationError
       > => {
       return useMutation(getProductsAddProductFeesMutationOptions(options), queryClient);
     }
+
+/**
+ * The archive across clients, newest first.
+ * @summary List Reports
+ */
+export const reportsListReports = (
+    params?: ReportsListReportsParams,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListReportOut>(
+      {url: `/api/v1/intelbook/reports`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getReportsListReportsQueryKey = (params?: ReportsListReportsParams,) => {
+    return [
+    `/api/v1/intelbook/reports`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getReportsListReportsQueryOptions = <TData = Awaited<ReturnType<typeof reportsListReports>>, TError = ErrorType<HTTPValidationError>>(params?: ReportsListReportsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reportsListReports>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getReportsListReportsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof reportsListReports>>> = ({ signal }) => reportsListReports(params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof reportsListReports>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ReportsListReportsQueryResult = NonNullable<Awaited<ReturnType<typeof reportsListReports>>>
+export type ReportsListReportsQueryError = ErrorType<HTTPValidationError>
+
+
+/**
+ * The archive across clients, newest first.
+ * @summary List Reports
+ */
+export function useReportsListReports<TData = Awaited<ReturnType<typeof reportsListReports>>, TError = ErrorType<HTTPValidationError>>(
+ params: undefined |  ReportsListReportsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof reportsListReports>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof reportsListReports>>,
+          TError,
+          Awaited<ReturnType<typeof reportsListReports>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The archive across clients, newest first.
+ * @summary List Reports
+ */
+export function useReportsListReports<TData = Awaited<ReturnType<typeof reportsListReports>>, TError = ErrorType<HTTPValidationError>>(
+ params?: ReportsListReportsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reportsListReports>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof reportsListReports>>,
+          TError,
+          Awaited<ReturnType<typeof reportsListReports>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The archive across clients, newest first.
+ * @summary List Reports
+ */
+export function useReportsListReports<TData = Awaited<ReturnType<typeof reportsListReports>>, TError = ErrorType<HTTPValidationError>>(
+ params?: ReportsListReportsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reportsListReports>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The archive across clients, newest first.
+ * @summary List Reports
+ */
+export function useReportsListReports<TData = Awaited<ReturnType<typeof reportsListReports>>, TError = ErrorType<HTTPValidationError>>(
+ params?: ReportsListReportsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reportsListReports>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getReportsListReportsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Get Report
+ */
+export const reportsGetReport = (
+    reportId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeReportOut>(
+      {url: `/api/v1/intelbook/reports/${reportId}`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getReportsGetReportQueryKey = (reportId: string,) => {
+    return [
+    `/api/v1/intelbook/reports/${reportId}`
+    ] as const;
+    }
+
+
+export const getReportsGetReportQueryOptions = <TData = Awaited<ReturnType<typeof reportsGetReport>>, TError = ErrorType<HTTPValidationError>>(reportId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reportsGetReport>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getReportsGetReportQueryKey(reportId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof reportsGetReport>>> = ({ signal }) => reportsGetReport(reportId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: reportId !== null && reportId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof reportsGetReport>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ReportsGetReportQueryResult = NonNullable<Awaited<ReturnType<typeof reportsGetReport>>>
+export type ReportsGetReportQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary Get Report */
+export function useReportsGetReport<TData = Awaited<ReturnType<typeof reportsGetReport>>, TError = ErrorType<HTTPValidationError>>(
+ reportId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof reportsGetReport>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof reportsGetReport>>,
+          TError,
+          Awaited<ReturnType<typeof reportsGetReport>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Report */
+export function useReportsGetReport<TData = Awaited<ReturnType<typeof reportsGetReport>>, TError = ErrorType<HTTPValidationError>>(
+ reportId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reportsGetReport>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof reportsGetReport>>,
+          TError,
+          Awaited<ReturnType<typeof reportsGetReport>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Report */
+export function useReportsGetReport<TData = Awaited<ReturnType<typeof reportsGetReport>>, TError = ErrorType<HTTPValidationError>>(
+ reportId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reportsGetReport>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Report */
+export function useReportsGetReport<TData = Awaited<ReturnType<typeof reportsGetReport>>, TError = ErrorType<HTTPValidationError>>(
+ reportId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reportsGetReport>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getReportsGetReportQueryOptions(reportId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * A link to the file, good for 60 minutes. Every request for one is audited.
+ * @summary Download Report
+ */
+export const reportsDownloadReport = (
+    reportId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeReportLinkOut>(
+      {url: `/api/v1/intelbook/reports/${reportId}/download`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getReportsDownloadReportQueryKey = (reportId: string,) => {
+    return [
+    `/api/v1/intelbook/reports/${reportId}/download`
+    ] as const;
+    }
+
+
+export const getReportsDownloadReportQueryOptions = <TData = Awaited<ReturnType<typeof reportsDownloadReport>>, TError = ErrorType<HTTPValidationError>>(reportId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reportsDownloadReport>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getReportsDownloadReportQueryKey(reportId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof reportsDownloadReport>>> = ({ signal }) => reportsDownloadReport(reportId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: reportId !== null && reportId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof reportsDownloadReport>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ReportsDownloadReportQueryResult = NonNullable<Awaited<ReturnType<typeof reportsDownloadReport>>>
+export type ReportsDownloadReportQueryError = ErrorType<HTTPValidationError>
+
+
+/**
+ * A link to the file, good for 60 minutes. Every request for one is audited.
+ * @summary Download Report
+ */
+export function useReportsDownloadReport<TData = Awaited<ReturnType<typeof reportsDownloadReport>>, TError = ErrorType<HTTPValidationError>>(
+ reportId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof reportsDownloadReport>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof reportsDownloadReport>>,
+          TError,
+          Awaited<ReturnType<typeof reportsDownloadReport>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * A link to the file, good for 60 minutes. Every request for one is audited.
+ * @summary Download Report
+ */
+export function useReportsDownloadReport<TData = Awaited<ReturnType<typeof reportsDownloadReport>>, TError = ErrorType<HTTPValidationError>>(
+ reportId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reportsDownloadReport>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof reportsDownloadReport>>,
+          TError,
+          Awaited<ReturnType<typeof reportsDownloadReport>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * A link to the file, good for 60 minutes. Every request for one is audited.
+ * @summary Download Report
+ */
+export function useReportsDownloadReport<TData = Awaited<ReturnType<typeof reportsDownloadReport>>, TError = ErrorType<HTTPValidationError>>(
+ reportId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reportsDownloadReport>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * A link to the file, good for 60 minutes. Every request for one is audited.
+ * @summary Download Report
+ */
+export function useReportsDownloadReport<TData = Awaited<ReturnType<typeof reportsDownloadReport>>, TError = ErrorType<HTTPValidationError>>(
+ reportId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reportsDownloadReport>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getReportsDownloadReportQueryOptions(reportId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 /**
  * @summary Snapshot Diff

@@ -4,7 +4,7 @@ Paths are `<bucket>/<client_code>/<yyyy>/<id>.<ext>` on every platform. There is
 files are retained (minimum 5 years, §25.4).
 
 LocalFileStore keeps files on disk for development and tests. Its signed URLs are HMAC-signed
-and expire; they point at a development download route added with uploads in Phase 1.
+and expire; api/endpoints/files.py serves them.
 """
 
 from __future__ import annotations
@@ -29,7 +29,9 @@ class FileStoreError(Exception):
 class FileStore(Protocol):
     async def put(self, path: str, data: bytes, content_type: str) -> str: ...
     async def get(self, path: str) -> bytes: ...
-    async def signed_url(self, path: str, expires_in: int = 3600) -> str: ...
+    async def signed_url(
+        self, path: str, expires_in: int = 3600, filename: str = ""
+    ) -> str: ...  # `filename` is what the browser saves the file as
 
 
 def validate_path(path: str) -> PurePosixPath:
@@ -73,16 +75,20 @@ class LocalFileStore:
             raise FileStoreError("File not found")
         return await asyncio.to_thread(full.read_bytes)
 
-    async def signed_url(self, path: str, expires_in: int = 3600) -> str:
+    async def signed_url(self, path: str, expires_in: int = 3600, filename: str = "") -> str:
         self._full_path(path)
         expires = int(time.time()) + expires_in
-        return f"{self.url_base}/{quote(path)}?expires={expires}&sig={self._sign(path, expires)}"
+        url = f"{self.url_base}/{quote(path)}?expires={expires}"
+        url += f"&sig={self._sign(path, expires, filename)}"
+        return f"{url}&name={quote(filename)}" if filename else url
 
-    def verify_signature(self, path: str, expires: int, signature: str) -> bool:
+    def verify_signature(self, path: str, expires: int, signature: str, filename: str = "") -> bool:
         if expires < int(time.time()):
             return False
-        return hmac.compare_digest(self._sign(path, expires), signature)
+        return hmac.compare_digest(
+            self._sign(path, expires, filename).encode(), signature.encode("utf-8", "replace")
+        )
 
-    def _sign(self, path: str, expires: int) -> str:
-        message = f"{path}\n{expires}".encode()
+    def _sign(self, path: str, expires: int, filename: str) -> str:
+        message = f"{path}\n{expires}\n{filename}".encode("utf-8", "replace")
         return hmac.new(self._secret, message, hashlib.sha256).hexdigest()

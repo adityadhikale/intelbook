@@ -29,6 +29,7 @@ IB_TABLES = (
     "ib_audit_log",
     "ib_settings",
     "ib_template_versions",
+    "ib_reports",
     "ib_clients",
     "ib_client_business_lines",
     "ib_holders",

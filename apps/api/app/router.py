@@ -12,12 +12,14 @@ from app.api.endpoints import (
     auth,
     client_views,
     clients,
+    files,
     health,
     holders,
     holding_lines,
     instruments,
     portfolio,
     products,
+    reports,
     snapshots,
     template_versions,
     templates,
@@ -47,3 +49,5 @@ api_router.include_router(instruments.router)
 api_router.include_router(templates.router)
 api_router.include_router(template_versions.router)
 api_router.include_router(uploads.router)
+api_router.include_router(reports.router)
+api_router.include_router(files.router)

@@ -199,10 +199,17 @@ async def test_the_worker_loop_works_through_jobs_and_stops(
     async def handler(_: Factory, payload: dict[str, Any]) -> None:
         done.append(1)
 
+    kept_up: list[int] = []
+
+    async def upkeep(_: Factory) -> None:
+        kept_up.append(1)
+
     ids = [await _enqueue(factory) for _ in range(3)]
     stop = asyncio.Event()
     task = asyncio.create_task(
-        run_forever(factory, {"send_email": handler}, stop=stop, poll_seconds=0.05, me="w1")
+        run_forever(
+            factory, {"send_email": handler}, stop=stop, poll_seconds=0.05, me="w1", upkeep=upkeep
+        )
     )
     for _ in range(100):
         if len(done) == 3:
@@ -210,7 +217,7 @@ async def test_the_worker_loop_works_through_jobs_and_stops(
         await asyncio.sleep(0.05)
     stop.set()
     await asyncio.wait_for(task, timeout=5)
-    assert len(done) == 3
+    assert len(done) == 3 and kept_up == [1]  # once at the start, then every minute
     assert [(await _row(owner, i))["status"] for i in ids] == ["done"] * 3
 
 

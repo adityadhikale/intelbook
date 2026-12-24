@@ -184,7 +184,7 @@ class _Writer:
         self.wb.security = WorkbookProtection(lockStructure=True)
         out = BytesIO()
         self.wb.save(out)
-        return _with_app_properties(out.getvalue())
+        return with_app_properties(out.getvalue())
 
     # --- properties -------------------------------------------------------------------
 
@@ -619,7 +619,7 @@ APP_PROPERTIES = (
 )
 
 
-def _with_app_properties(data: bytes) -> bytes:
+def with_app_properties(data: bytes) -> bytes:
     """Replace the library's application stamp in docProps/app.xml: the file's properties
     name only CREST and IntelBook (PLAN.md §22.9)."""
     out = BytesIO()

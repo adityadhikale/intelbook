@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from app.core.config import get_settings
 from app.core.logging import configure_logging
 from app.db.session import session_factory
+from app.services.reports import fail_abandoned
 from app.worker.handlers import build_handlers
 from app.worker.runner import run_forever
 
@@ -38,7 +39,8 @@ async def main() -> int:
         with contextlib.suppress(NotImplementedError):
             loop.add_signal_handler(sig, stop.set)
     try:
-        await run_forever(session_factory(engine), build_handlers(settings), stop=stop)
+        await run_forever(session_factory(engine), build_handlers(settings), stop=stop,
+                          upkeep=fail_abandoned)  # fmt: skip
     finally:
         await engine.dispose()
     return 0

@@ -54,12 +54,14 @@ jobs:
       - uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.12"
-      - name: Generated template (PLAN.md §22.9)
+      - name: Generated template and sample reports (PLAN.md §22.9)
         working-directory: apps/api
         run: |
           uv sync --locked
           uv run python -m app.cli template-blank --out var/templates
           uv run python ../../tools/no_ai_check/check.py artifacts var/templates/*.xlsx
+          uv run python -m app.cli report-samples --out var/reports
+          uv run python ../../tools/no_ai_check/check.py artifacts var/reports/*.pdf var/reports/*.xlsx
 
   api:
     name: API (ruff, mypy, pytest, audit)

@@ -110,9 +110,10 @@ async def run_forever(
     stop: asyncio.Event,
     poll_seconds: float = 2.0,
     me: str | None = None,
+    upkeep: Callable[[async_sessionmaker[AsyncSession]], Awaitable[None]] | None = None,
 ) -> None:
     """Work through due jobs, then wait `poll_seconds` for more; stops when `stop` is set,
-    after the job in hand."""
+    after the job in hand. `upkeep` runs about once a minute."""
     me = me or worker_id()
     last_recovery = 0.0
     loop = asyncio.get_running_loop()
@@ -125,6 +126,8 @@ async def run_forever(
                     recovered = await jobs.recover_stale(db)
                 if recovered:
                     logger.warning("Recovered stale jobs", extra={"count": recovered})
+                if upkeep is not None:
+                    await upkeep(factory)
             if await run_one(factory, handlers, me):
                 continue  # more may be due: no wait
         except Exception:

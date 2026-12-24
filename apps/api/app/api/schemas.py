@@ -713,3 +713,26 @@ class AuditEntryOut(OutModel):
 class AuditOptionsOut(OutModel):
     event_types: list[str]
     entity_types: list[str]
+
+
+class ReportOut(OutModel):
+    id: str
+    client_id: str
+    client_name: str
+    client_code: str
+    report_date: str
+    sections: list[str]
+    format: Literal["pdf", "xlsx"]
+    status: Literal["queued", "generating", "ready", "failed"]
+    is_draft: bool
+    file_size: int | None
+    failure_detail: str | None
+    generated_by: str
+    requested_at: str
+    generated_at: str | None
+
+
+class ReportLinkOut(OutModel):
+    url: str
+    filename: str
+    expires_at: str
