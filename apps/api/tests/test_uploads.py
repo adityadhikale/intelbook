@@ -8,7 +8,7 @@ import json
 import uuid
 import zipfile
 from collections.abc import AsyncIterator, Iterator
-from datetime import date
+from datetime import UTC, date, datetime
 from io import BytesIO
 from typing import Any
 
@@ -23,7 +23,8 @@ from app.core.config import get_settings
 from app.db.bootstrap import connect, params_from_url
 from app.db.session import session_factory
 from app.models.job import Job
-from app.services.upload_processing import process_upload
+from app.models.upload import UploadIssue
+from app.services.upload_processing import _carry_over, process_upload
 from app.storage.file_store import LocalFileStore
 from app.template.spec import LoadedSpec, load_spec
 from app.template.writer import TemplateRequest, write_template
@@ -423,6 +424,32 @@ def test_the_upload_and_its_job_are_one_transaction_and_the_issue_list_is_capped
     assert kept[-1].code == "E-299" and "more problems" in kept[-1].message
     assert not any(i.code == "W-110" for i in kept)  # errors are kept before warnings
     assert capped(many[:10]) == many[:10]
+
+    # Only warnings: the summary can be acknowledged, and a stale file is never left out.
+    soft = [Issue("W-308", "warning", f"m{i}") for i in range(MAX_ISSUES + 5)]
+    soft.append(Issue("W-002", "warning", "stale"))
+    kept = capped(soft)
+    assert len(kept) == MAX_ISSUES
+    assert (kept[-1].code, kept[-1].level) == ("W-299", "warning")
+    assert kept[-1].message == "7 more warnings and notes are not listed: 7 W-308."
+    assert any(i.code == "W-002" for i in kept)
+    # One error among them is listed, and blocks as itself.
+    kept = capped([*soft, Issue("E-202", "error", "bad")])
+    assert any(i.code == "E-202" for i in kept) and kept[-1].level == "warning"
+    # A decision that is left out still blocks.
+    undecided = [Issue("D-321", "decision", f"m{i}") for i in range(MAX_ISSUES + 5)]
+    assert capped(undecided)[-1].level == "error"
+    # So does a guessed instrument, which nobody would have been asked to confirm; it and the
+    # warnings about amounts are kept before the minor ones, whatever their order in the file.
+    guessed = [Issue("W-320", "warning", f"m{i}") for i in range(MAX_ISSUES + 5)]
+    assert capped(guessed)[-1].code == "E-299"
+    mixed = [*soft, Issue("W-302", "warning", "tie-out"), Issue("W-320", "warning", "confirm")]
+    kept = capped(mixed)
+    assert {"W-302", "W-320", "W-002"} <= {i.code for i in kept}
+    assert kept[-1].message == "9 more warnings and notes are not listed: 9 W-308."
+    # Only notes left out: nothing to acknowledge.
+    notes = [Issue("I-401", "info", f"m{i}") for i in range(MAX_ISSUES + 5)]
+    assert (capped(notes)[-1].code, capped(notes)[-1].level) == ("I-299", "info")
 
 
 def _other_client_with_account(client: TestClient, tokens: Tokens) -> tuple[str, str]:
@@ -966,6 +993,16 @@ async def test_a_person_decides_an_instrument_and_the_checks_run_again(
     after = _issues(client, tokens, uid)
     kept = [i for i in after if i["code"] == warning["code"] and i["message"] == warning["message"]]
     assert kept and all(i["acknowledged"] for i in kept)
+    # "N more are not listed" may stand for other warnings on the next run: never kept.
+    async with factory() as db, db.begin():
+        db.add(
+            UploadIssue(
+                upload_id=uuid.UUID(uid), run_no=1, code="W-299", level="warning",
+                message="1 more", acknowledged_at=datetime.now(UTC),
+            )
+        )  # fmt: skip
+    carried = {key[0] for key in (await _carry_over(factory, uuid.UUID(uid), 2)).acks}
+    assert warning["code"] in carried and "W-299" not in carried
     assert not any(i["code"] in ("D-321", "W-320") and i["rowNumber"] == 3 for i in after)
     run2 = client.get(f"{BASE}/uploads/{uid}/review", headers=tokens["analyst"]).json()["data"]
     assert sum(s["added"] for s in run2["sheets"]) == 2  # only the current run is counted

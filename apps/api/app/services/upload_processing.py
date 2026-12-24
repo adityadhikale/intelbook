@@ -13,6 +13,7 @@ import asyncio
 import logging
 import re
 import uuid
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta, timezone
@@ -130,24 +131,56 @@ async def _carry_over(
             )
         )
         for i in issues.scalars():
+            if i.code == "W-299":  # may stand for other warnings this time: ask again
+                continue
             key = issue_key(i.code, i.sheet_name, i.row_number, i.column_name, i.message)
             carry.acks[key] = (i.acknowledged_by, i.acknowledged_at)
     return carry
 
 
+# Only for information, and often one per line or instrument: the first to be left out.
+_MINOR_WARNINGS = {"W-211", "W-308", "W-309", "W-314", "W-323"}
+
+
+def _rank(i: Issue) -> int:
+    """The order in which issues are kept: 0 and 1 may never be passed over by a commit."""
+    if i.level == "error":
+        return 0
+    if i.level == "decision" or i.code == "W-320":  # a guessed instrument, to be confirmed
+        return 1
+    if i.level == "warning":
+        if i.code.startswith("W-0"):
+            return 2
+        return 4 if i.code in _MINOR_WARNINGS else 3
+    return 5
+
+
 def capped(issues: list[Issue]) -> list[Issue]:
-    """At most MAX_ISSUES are stored; errors and structure problems come first, and one more
-    says how many were left out, so a junk file cannot fill the table."""
+    """At most MAX_ISSUES are stored, so a junk file cannot fill the table: errors first, then
+    decisions and suggested instruments, warnings about the whole file (W-0xx: a stale file needs
+    an Admin, so it must never be left out), warnings about amounts, minor warnings and notes.
+    One more says how many of which were left out. It is as serious as the worst of them: it
+    blocks the commit for errors, decisions and suggestions, and is acknowledged like any other
+    warning otherwise."""
     if len(issues) <= MAX_ISSUES:
         return issues
-    rank = {"error": 0, "decision": 1, "warning": 2, "info": 3}
-    kept = sorted(issues, key=lambda i: rank.get(i.level, 3))[: MAX_ISSUES - 1]
+    kept = sorted(issues, key=_rank)[: MAX_ISSUES - 1]
     kept_ids = {id(i) for i in kept}
     left = [i for i in issues if id(i) not in kept_ids]
     kept = [i for i in issues if id(i) in kept_ids]
-    kept.append(
-        Issue("E-299", "error", f"{len(left):,} more problems in this file are not listed.")
-    )
+    worst = min(_rank(i) for i in left)
+    count = f"{len(left):,} more"
+    codes = ", ".join(f"{n:,} {code}" for code, n in Counter(i.code for i in left).most_common())
+    if worst <= 1:
+        kept.append(
+            Issue("E-299", "error", f"{count} problems in this file are not listed: {codes}.")
+        )
+    elif worst <= 4:
+        kept.append(
+            Issue("W-299", "warning", f"{count} warnings and notes are not listed: {codes}.")
+        )
+    else:
+        kept.append(Issue("I-299", "info", f"{count} notes are not listed: {codes}."))
     return kept
 
 

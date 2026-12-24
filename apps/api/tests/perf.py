@@ -221,8 +221,7 @@ def filled(blank: bytes, stocks: list[Stock], rows: int, as_of: date, *, spelt: 
     ws = wb["Equity"]
     at = {str(c.value): c.column for c in ws[1] if c.value}
     per = -(-rows // ACCOUNTS_EACH)
-    # Mostly different holdings in each account, and one in twenty held in two of them: more
-    # than 1,000 warnings in one file would stop it from being committed (E-299).
+    # Mostly different holdings in each account, and one in twenty held in two of them.
     pool = rng.sample(stocks, per * ACCOUNTS_EACH)
     step = per - per // 20
     picks = [(a, s) for a in range(ACCOUNTS_EACH) for s in pool[a * step : a * step + per]][:rows]

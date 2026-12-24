@@ -184,7 +184,8 @@ async def list_issues(db: AsyncSession, upload_id: uuid.UUID) -> list[UploadIssu
         .scalars()
         .all()
     )
-    return sorted(issues, key=lambda i: order[i.level])  # stable: file order within a level
+    # Stable: file order within a level, but first of all how many are not listed (x-299).
+    return sorted(issues, key=lambda i: (order[i.level], not i.code.endswith("-299")))
 
 
 def upload_view(row: UploadRow) -> dict[str, Any]:
@@ -251,6 +252,7 @@ async def review(db: AsyncSession, upload_id: uuid.UUID) -> dict[str, Any]:
             select(UploadChange.sheet_name, UploadChange.change_type, func.count())
             .where(UploadChange.upload_id == upload_id, UploadChange.run_no == run)
             .group_by(UploadChange.sheet_name, UploadChange.change_type)
+            .order_by(UploadChange.sheet_name)  # the tabs keep their places
         )
     ).all()
     sheets: dict[str, dict[str, int]] = {}
