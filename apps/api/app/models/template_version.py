@@ -27,7 +27,11 @@ class TemplateVersion(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+        insert_sentinel=True,
+        server_default=text("gen_random_uuid()"),
     )
     version_code: Mapped[str] = mapped_column(Text, unique=True)
     sheet_definitions: Mapped[dict[str, Any]] = mapped_column(JSONB)

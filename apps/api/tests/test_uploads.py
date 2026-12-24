@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import uuid
@@ -15,11 +16,13 @@ import asyncpg
 import pytest
 from fastapi.testclient import TestClient
 from openpyxl import load_workbook
+from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.core.config import get_settings
 from app.db.bootstrap import connect, params_from_url
 from app.db.session import session_factory
+from app.models.job import Job
 from app.services.upload_processing import process_upload
 from app.storage.file_store import LocalFileStore
 from app.template.spec import LoadedSpec, load_spec
@@ -1260,6 +1263,69 @@ async def test_an_upload_is_committed_as_new_snapshot_versions(
             .all()
         )
         assert len(count) == 2
+
+
+async def test_two_commits_at_once_that_add_the_same_instruments(
+    client: TestClient, tokens: Tokens, factory: async_sessionmaker[AsyncSession], files: Any
+) -> None:
+    """The second one waits for the first and is told to check again, not a server error."""
+    tag = uuid.uuid4().hex[:6]
+    names = [f"Twin {word} {tag} Ltd" for word in ("Alpha", "Beta", "Gamma")]
+    isins = [_valid_isin(f"{int(tag, 16) % 10**7:07d}{n}") for n in range(3)]
+    ready = []
+    for order in ((0, 1, 2), (2, 1, 0)):
+        cid, _ = _other_client_with_account(client, tokens)
+        wb = load_workbook(BytesIO(_download(client, tokens, cid)))
+        ws = wb["Equity"]
+        at = {str(c.value): c.column for c in ws[1] if c.value}
+        for row, n in enumerate(order, 2):
+            for header, value in {
+                "Account Code": "OTHER-ACC", "As-of Date": date(2026, 11, 30),
+                "Instrument Name": names[n], "ISIN": isins[n], "Listed (Y/N)": "Y", "Quantity": 10,
+                "Invested (₹)": 1000, "Current Value (₹)": 1200,
+            }.items():  # fmt: skip
+                ws.cell(row, at[header]).value = value
+        out = BytesIO()
+        wb.save(out)
+        uid = _send(client, tokens, out.getvalue()).json()["data"]["id"]
+        await _process(factory, files, uid)
+        changes = client.get(
+            f"{BASE}/uploads/{uid}/changes", params={"sheet": "Equity"}, headers=tokens["analyst"]
+        ).json()["data"]
+        for change in changes:
+            r = client.post(
+                f"{BASE}/uploads/{uid}/matches/{change['id']}", json={"action": "create"},
+                headers=tokens["analyst"],
+            )  # fmt: skip
+            assert r.status_code == 200, r.text
+        client.post(f"{BASE}/uploads/{uid}/reprocess", headers=tokens["analyst"])
+        await _process(factory, files, uid)
+        await _clear_warnings(client, tokens, uid)
+        ready.append(uid)
+    done = await asyncio.gather(
+        *(
+            asyncio.to_thread(
+                client.post, f"{BASE}/uploads/{uid}/commit", headers=tokens["analyst"]
+            )
+            for uid in ready
+        )
+    )
+    assert sorted(r.status_code for r in done) == [200, 409], [r.text for r in done]
+    refused = next(r for r in done if r.status_code == 409)
+    assert "now exists" in refused.json()["message"]
+
+
+async def test_many_new_rows_are_one_statement(factory: async_sessionmaker[AsyncSession]) -> None:
+    async with factory() as db:
+        sent: list[str] = []
+        engine = db.get_bind()
+        listener = lambda _c, _u, statement, *_: sent.append(statement)  # noqa: E731
+        event.listen(engine, "before_cursor_execute", listener)
+        db.add_all([Job(id=uuid.uuid4(), job_type="test", payload={"n": n}) for n in range(50)])
+        await db.flush()
+        await db.rollback()
+        event.remove(engine, "before_cursor_execute", listener)
+    assert len([s for s in sent if s.startswith("INSERT INTO ib_jobs")]) == 1
 
 
 async def test_snapshot_timeline_diff_and_restore(

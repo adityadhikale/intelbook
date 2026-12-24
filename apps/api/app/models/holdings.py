@@ -45,7 +45,11 @@ def _in(column: str, values: tuple[str, ...]) -> str:
 
 def _id() -> Mapped[uuid.UUID]:
     return mapped_column(
-        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+        insert_sentinel=True,
+        server_default=text("gen_random_uuid()"),
     )
 
 

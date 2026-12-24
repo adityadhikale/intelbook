@@ -61,7 +61,11 @@ class Product(StandardColumns, Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+        insert_sentinel=True,
+        server_default=text("gen_random_uuid()"),
     )
     name: Mapped[str] = mapped_column(Text)
     business_line: Mapped[str] = mapped_column(Text)
@@ -95,7 +99,11 @@ class ClientInvestment(StandardColumns, Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+        insert_sentinel=True,
+        server_default=text("gen_random_uuid()"),
     )
     account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("ib_accounts.id"))
     product_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("ib_products.id"))
@@ -137,7 +145,11 @@ class FeeSchedule(StandardColumns, Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+        insert_sentinel=True,
+        server_default=text("gen_random_uuid()"),
     )
     scope: Mapped[str] = mapped_column(Text)
     # The product, the client investment or the client, by scope (no foreign key: it points

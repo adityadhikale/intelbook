@@ -19,7 +19,7 @@ import ipaddress
 import json
 import math
 import uuid
-from collections.abc import AsyncIterator, Iterable, Mapping
+from collections.abc import AsyncIterator, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -204,13 +204,7 @@ def _state(value: Mapping[str, Any] | None) -> Any:
     return None if value is None else redact(normalize_json(value))
 
 
-async def write_audit(session: AsyncSession, event: AuditEvent) -> WrittenAudit:
-    """Append one event to the chain inside the caller's transaction (not committed here).
-
-    The chain lock is held until that transaction ends, so every audited transaction is
-    serialised from this call to its commit. Make this the last statement before commit:
-    no slow work, external calls or further row locks after it.
-    """
+def _checked_row(event: AuditEvent) -> dict[str, Any]:
     if event.event_type not in EVENT_TYPES:
         raise AuditError(f"Unknown audit event type: {event.event_type}")
     if not event.entity_type:
@@ -233,19 +227,51 @@ async def write_audit(session: AsyncSession, event: AuditEvent) -> WrittenAudit:
         "session_id": event.session_id,
     }
     canonical_payload(row)  # reject bad input before taking the lock
+    return row
 
+
+async def _chain_head(session: AsyncSession) -> bytes | None:
+    """Take the chain lock and read the last hash. Two statements on purpose: one statement
+    would read the head as it was before the lock was granted."""
     isolation = (
-        await session.execute(text("SELECT current_setting('transaction_isolation')"))
+        await session.execute(
+            text("SELECT current_setting('transaction_isolation'), pg_advisory_xact_lock(:key)"),
+            {"key": CHAIN_LOCK_KEY},
+        )
     ).scalar_one()
     if isolation != "read committed":
         # Under a snapshot isolation level the head read below could be stale (a fork).
         raise AuditError(f"Audit writes need READ COMMITTED, not {isolation}")
-
-    await session.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": CHAIN_LOCK_KEY})
-    row["event_time"] = datetime.now(UTC)  # after the lock, so time order follows id order
-    prev_hash = (
+    return (
         await session.execute(select(AuditLog.row_hash).order_by(AuditLog.id.desc()).limit(1))
     ).scalar_one_or_none()
+
+
+async def write_audits(session: AsyncSession, events: Sequence[AuditEvent]) -> None:
+    """Append many events, in this order, with a few statements in all. As for write_audit():
+    the last thing before the commit."""
+    rows = [_checked_row(event) for event in events]
+    if not rows:
+        return
+    head = await _chain_head(session)
+    for row in rows:
+        row["event_time"] = datetime.now(UTC)
+        row["prev_hash"], row["row_hash"] = head, compute_row_hash(head, row)
+        head = row["row_hash"]
+    # Sent as one batch of single-row inserts, run in order, so the ids follow the chain.
+    await session.execute(insert(AuditLog.__table__), rows)  # type: ignore[arg-type]
+
+
+async def write_audit(session: AsyncSession, event: AuditEvent) -> WrittenAudit:
+    """Append one event to the chain inside the caller's transaction (not committed here).
+
+    The chain lock is held until that transaction ends, so every audited transaction is
+    serialised from this call to its commit. Make this the last statement before commit:
+    no slow work, external calls or further row locks after it.
+    """
+    row = _checked_row(event)
+    prev_hash = await _chain_head(session)
+    row["event_time"] = datetime.now(UTC)  # after the lock, so time order follows id order
     row_hash = compute_row_hash(prev_hash, row)
     new_id = (
         await session.execute(

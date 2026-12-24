@@ -14,7 +14,14 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from app.cli import _verify_audit
 from app.db.session import session_factory
 from app.models.audit import AuditLog
-from app.services.audit import AuditError, AuditEvent, ChainReport, verify_chain, write_audit
+from app.services.audit import (
+    AuditError,
+    AuditEvent,
+    ChainReport,
+    verify_chain,
+    write_audit,
+    write_audits,
+)
 from tests.db_support import APP_URL, OWNER_URL, rebuild_schema, requires_db
 
 pytestmark = requires_db
@@ -111,6 +118,35 @@ async def test_concurrent_writers_keep_one_unbroken_chain(app_engine: AsyncEngin
     report = await _verify(app_engine)
     assert report.ok, report.summary()
     assert report.rows_checked == before + 20
+
+
+async def test_many_events_at_once_continue_the_chain_in_order(app_engine: AsyncEngine) -> None:
+    def event(n: int) -> AuditEvent:
+        return AuditEvent(event_type="CREATE", entity_type=f"many-{n:03d}", after_state={"n": n})
+
+    async def many(start: int) -> None:
+        async with session_factory(app_engine)() as session:
+            await write_audits(session, [event(n) for n in range(start, start + 150)])
+            await write_audits(session, [])  # nothing to write
+            await session.commit()
+
+    await asyncio.gather(many(0), many(150))
+    async with session_factory(app_engine)() as session:
+        await write_audit(session, event(300))
+        await session.commit()
+        names = list(
+            (
+                await session.execute(
+                    select(AuditLog.entity_type)
+                    .where(AuditLog.entity_type.like("many-%"))
+                    .order_by(AuditLog.id)
+                )
+            ).scalars()
+        )
+    in_order = [f"many-{n:03d}" for n in range(300)]
+    assert names[:300] in (in_order, in_order[150:] + in_order[:150])
+    assert names[300:] == ["many-300"]
+    assert (await _verify(app_engine)).ok
 
 
 async def test_rolled_back_transaction_leaves_no_audit_row(app_engine: AsyncEngine) -> None:

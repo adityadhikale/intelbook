@@ -1,4 +1,9 @@
-"""Declarative base with a fixed naming convention, so Alembic names constraints predictably."""
+"""Declarative base with a fixed naming convention, so Alembic names constraints predictably.
+
+Primary keys are UUIDs made here (`default=uuid.uuid4`) as well as by the database, and marked
+`insert_sentinel`: only with both does SQLAlchemy insert many rows in one statement. Otherwise
+it sends them one by one, which is slow for an upload of thousands of lines.
+"""
 
 from sqlalchemy import MetaData
 from sqlalchemy.orm import DeclarativeBase

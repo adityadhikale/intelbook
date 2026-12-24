@@ -16,7 +16,7 @@ import uuid
 from collections import defaultdict
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -31,7 +31,7 @@ from app.models.holder import Holder
 from app.models.holdings import HoldingLine, Snapshot
 from app.models.instrument import Instrument, InstrumentAlias
 from app.models.upload import Upload, UploadBatch, UploadChange, UploadIssue
-from app.services.audit import AuditEvent, write_audit
+from app.services.audit import AuditEvent, write_audits
 from app.services.auth import AuthContext, RequestInfo
 from app.services.client_views import apply_upload_views
 from app.services.instrument_matching import ended_in
@@ -45,6 +45,8 @@ from app.template.spec import LoadedSpec, TemplateSpec
 
 KEEP = ("added", "updated", "unchanged")  # the lines a new snapshot is made of
 STALE = "W-002"
+# pg_advisory_xact_lock key for commits that add instruments or spellings ("ibnames" in ASCII).
+NAMES_LOCK = 0x69_62_6E_61_6D_65_73
 MAX_REASON = 500
 
 
@@ -307,9 +309,11 @@ async def commit(
     upload.status = "committed"
     upload.committed_at, upload.committed_by = now, auth.user.id
     upload.data_version += 1
-    await write_audit(
-        db, _event("UPLOAD_COMMITTED", "upload", upload.id, upload, ctx, auth, written)
+    await db.flush()
+    applier.trail.append(
+        _event("UPLOAD_COMMITTED", "upload", upload.id, upload, ctx, auth, written)
     )
+    await write_audits(db, applier.trail)
     await db.commit()
     return upload
 
@@ -327,6 +331,10 @@ async def _apply(
     applier: Applier,
     spec: TemplateSpec,
 ) -> dict[str, Any]:
+    if any((c.decision or {}).get("action") in ("create", "pick") for c in changes):
+        # One at a time, so that a second commit sees the instruments and spellings the first
+        # one added. Always before the audit lock, which apply_structure may take.
+        await db.execute(select(func.pg_advisory_xact_lock(NAMES_LOCK)))
     wanted = {c.matched_instrument_id for c in changes if c.matched_instrument_id}
     survivors: dict[uuid.UUID, Instrument] = {}
     if wanted:
@@ -336,6 +344,8 @@ async def _apply(
     created: dict[uuid.UUID, uuid.UUID] = {}  # change id -> new instrument id
     aliases: list[tuple[str, uuid.UUID]] = []
     made: dict[str, Instrument] = {}
+    trail = applier.trail
+    taken = await _taken_isins(db, changes, rows)
     for change in changes:
         if change.change_type not in KEEP:
             continue
@@ -351,29 +361,20 @@ async def _apply(
                 if not made[key].sector:
                     made[key].sector = fields.get("sector")
                 continue
-            if fields.get("isin"):
-                taken = (
-                    await db.execute(
-                        select(Instrument.id).where(
-                            Instrument.isin == fields["isin"], Instrument.is_deleted.is_(False)
-                        )
-                    )
-                ).first()
-                if taken is not None:
-                    raise CommitError(
-                        f"{change.sheet_name} row {change.row_number}: an instrument with ISIN "
-                        f"{fields['isin']} now exists. Re-run the checks."
-                    )
+            if fields.get("isin") in taken:
+                raise CommitError(
+                    f"{change.sheet_name} row {change.row_number}: an instrument with ISIN "
+                    f"{fields['isin']} now exists. Re-run the checks."
+                )
             instrument = Instrument(id=uuid.uuid4(), created_by=auth.user.id, **fields)
             db.add(instrument)
             made[key] = instrument
             created[change.id] = instrument.id
-            await write_audit(
-                db,
+            trail.append(
                 _event(
                     "CREATE", "instrument", instrument.id, upload, ctx, auth,
                     {"name": instrument.name, "status": "unverified", "source": "upload"},
-                ),
+                )
             )  # fmt: skip
             if (name := normalise_name(instrument.name)) != "":
                 aliases.append((name, instrument.id))
@@ -385,36 +386,38 @@ async def _apply(
             if target is not None and normalise_name(raw):
                 aliases.append((normalise_name(raw), target.id))
     await db.flush()
-    saved_aliases = await _save_aliases(db, ctx, auth, upload, aliases)
+    saved_aliases = await _save_aliases(db, ctx, auth, upload, aliases, trail)
 
     by_batch: dict[uuid.UUID, list[UploadChange]] = defaultdict(list)
     for change in changes:
         if change.batch_id is not None:
             by_batch[change.batch_id].append(change)
-    snapshots = 0
-    lines_written = 0
     columns = {s.name: {c.key for c in s.columns} for s in spec.sheets}
+    known = {b.account_id for b in batches if b.account_id is not None}
+    held = {
+        a.id: a for a in (await db.execute(select(Account).where(Account.id.in_(known)))).scalars()
+    }
+    work: list[_Work] = []
     for batch in batches:
-        mine = by_batch.get(batch.id, [])
         if batch.account_id is None:  # an account this upload adds
             account = new_accounts.get((batch.account_code or "").upper())
             if account is None:
                 raise CommitError(f"Account {batch.account_code} is not in IntelBook.")
         else:
-            account = await db.get(Account, batch.account_id)
+            account = held.get(batch.account_id)
         if account is None or account.is_deleted or account.client_id != upload.client_id:
             raise CommitError(f"Account {batch.account_code} is not available.")
-        wrote = await _snapshot(
-            db, ctx, auth, upload, client, account, batch, mine, rows, survivors, created, now,
-            columns,
-        )  # fmt: skip
-        snapshots += 1 if wrote else 0
-        lines_written += wrote
+        if batch.as_of_date is None:
+            raise CommitError(f"Account {batch.account_code} has no as-of date.")
+        work.append(_Work(account, batch.as_of_date, by_batch.get(batch.id, [])))
+    snapshots, lines_written = await _snapshots(
+        db, ctx, auth, upload, work, rows, survivors, created, now, columns, trail
+    )
     records = await apply_records(applier)
     views = await apply_upload_views(
         db, ctx, auth, client.id, upload.id, _wanted_views(changes, rows, survivors, created)
     )
-    sectors = await _fill_sectors(db, ctx, auth, upload, changes, rows, survivors, now)
+    sectors = await _fill_sectors(db, ctx, auth, upload, changes, rows, survivors, now, trail)
     return {
         "snapshots": snapshots,
         "lines": lines_written,
@@ -425,6 +428,25 @@ async def _apply(
         "sectors_added": sectors,
         "run": upload.run_no,
     }
+
+
+async def _taken_isins(
+    db: AsyncSession, changes: list[UploadChange], rows: dict[tuple[str, int], Row]
+) -> set[str]:
+    """Which ISINs of the instruments to create are in IntelBook by now."""
+    wanted: set[str] = set()
+    for change in changes:
+        row = rows.get((change.sheet_name, change.row_number or 0))
+        if row is not None and (change.decision or {}).get("action") == "create":
+            isin = new_instrument_fields(change.sheet_name, row.number, row.values).get("isin")
+            if isin:
+                wanted.add(str(isin))
+    if not wanted:
+        return set()
+    found = await db.execute(
+        select(Instrument.isin).where(Instrument.isin.in_(wanted), Instrument.is_deleted.is_(False))
+    )
+    return {isin for isin in found.scalars() if isin}
 
 
 def _wanted_views(
@@ -467,11 +489,12 @@ async def _fill_sectors(
     rows: dict[tuple[str, int], Row],
     survivors: dict[uuid.UUID, Instrument],
     now: datetime,
+    trail: list[AuditEvent],
 ) -> int:
     """The Sector column is stored on an instrument that has none (PLAN.md §9.3), never over
     one: the instrument is shared by every client. The first row that gives one is used.
 
-    It never waits for an instrument. The commit already holds the client and the audit lock,
+    It never waits for an instrument. The commit holds the client and maybe the audit lock,
     so waiting for someone who holds the instrument and needs one of those would block both. An
     instrument being changed at that very moment is left as it is; a later upload fills it."""
     wanted: dict[uuid.UUID, str] = {}
@@ -498,27 +521,30 @@ async def _fill_sectors(
             .with_for_update(skip_locked=True, key_share=True)
         )
     ).scalars()
+    by_sector: dict[str, list[uuid.UUID]] = defaultdict(list)
+    for instrument_id in free:
+        by_sector[wanted[instrument_id]].append(instrument_id)
     filled = 0
-    for instrument_id in list(free):
+    for sector, ids in by_sector.items():
         await db.execute(
             update(Instrument)
-            .where(Instrument.id == instrument_id)
+            .where(Instrument.id.in_(ids))
             .values(
-                sector=wanted[instrument_id],
+                sector=sector,
                 data_version=Instrument.data_version + 1,
                 updated_at=now,
                 updated_by=auth.user.id,
             )
             .execution_options(synchronize_session=False)
         )
-        await write_audit(
-            db,
+        trail.extend(
             _event(
                 "UPDATE", "instrument", instrument_id, upload, ctx, auth,
-                {"sector": wanted[instrument_id], "source": "upload"},
-            ),
+                {"sector": sector, "source": "upload"},
+            )
+            for instrument_id in ids
         )  # fmt: skip
-        filled += 1
+        filled += len(ids)
     return filled
 
 
@@ -528,26 +554,28 @@ async def _save_aliases(
     auth: AuthContext,
     upload: Upload,
     wanted: list[tuple[str, uuid.UUID]],
+    trail: list[AuditEvent],
 ) -> int:
     """An alias for each decision, so the same spelling matches next time. A spelling that
     already belongs to an instrument is left as it is."""
     added = 0
-    seen: set[str] = set()
-    for text, instrument_id in wanted:
-        if text in seen:
-            continue
-        seen.add(text)
-        exists = (
+    if not wanted:
+        return 0
+    seen = set(
+        (
             await db.execute(
-                select(InstrumentAlias.id).where(
-                    InstrumentAlias.alias_normalised == text,
+                select(InstrumentAlias.alias_normalised).where(
+                    InstrumentAlias.alias_normalised.in_({text for text, _ in wanted}),
                     InstrumentAlias.alias_type == "name",
                     InstrumentAlias.is_deleted.is_(False),
                 )
             )
-        ).first()
-        if exists is not None:
+        ).scalars()
+    )
+    for text, instrument_id in wanted:
+        if text in seen:
             continue
+        seen.add(text)
         alias = InstrumentAlias(
             id=uuid.uuid4(),
             instrument_id=instrument_id,
@@ -557,103 +585,148 @@ async def _save_aliases(
             created_by=auth.user.id,
         )
         db.add(alias)
-        await db.flush()
-        await write_audit(
-            db,
+        trail.append(
             _event(
                 "ALIAS_ADD", "instrument_alias", alias.id, upload, ctx, auth,
                 {"instrument_id": str(instrument_id), "alias": text},
-            ),
+            )
         )  # fmt: skip
         added += 1
+    await db.flush()
     return added
 
 
-CHUNK = 500
+CHUNK = 5_000  # ids per query: far below the driver's limit on bound parameters
+
+
+@dataclass(frozen=True)
+class _Work:
+    """One account on one date, with its staged lines."""
+
+    account: Account
+    as_of: date
+    changes: list[UploadChange]
 
 
 async def _extras(
-    db: AsyncSession, changes: list[UploadChange], snapshot_id: uuid.UUID
+    db: AsyncSession, work: list[_Work], current: dict[tuple[uuid.UUID, date], Snapshot]
 ) -> dict[uuid.UUID, tuple[str | None, dict[str, Any]]]:
     """The sheet and the `extra` values of the lines these changes replace: only in the snapshot
     of the same date, as a figure of an earlier date must not be shown as this one's."""
-    ids = [c.target_id for c in changes if c.change_type in KEEP and c.target_id is not None]
+    snapshot_of = {
+        c.target_id: current[(w.account.id, w.as_of)].id
+        for w in work
+        if (w.account.id, w.as_of) in current
+        for c in w.changes
+        if c.change_type in KEEP and c.target_id is not None
+    }
+    ids = list(snapshot_of)
     found: dict[uuid.UUID, tuple[str | None, dict[str, Any]]] = {}
     for start in range(0, len(ids), CHUNK):
         rows = await db.execute(
-            select(HoldingLine.id, HoldingLine.source_sheet, HoldingLine.extra).where(
-                HoldingLine.id.in_(ids[start : start + CHUNK]),
-                HoldingLine.snapshot_id == snapshot_id,
-                HoldingLine.extra.is_not(None),
-            )
+            select(
+                HoldingLine.id, HoldingLine.snapshot_id, HoldingLine.source_sheet, HoldingLine.extra
+            ).where(HoldingLine.id.in_(ids[start : start + CHUNK]), HoldingLine.extra.is_not(None))
         )
-        for line_id, sheet, extra in rows:
-            found[line_id] = (sheet, dict(extra or {}))
+        for line_id, snapshot_id, sheet, extra in rows:
+            if snapshot_of[line_id] == snapshot_id:
+                found[line_id] = (sheet, dict(extra or {}))
     return found
 
 
-async def _snapshot(
+async def _snapshots(
     db: AsyncSession,
     ctx: RequestInfo,
     auth: AuthContext,
     upload: Upload,
-    client: Client,
-    account: Account,
-    batch: UploadBatch,
-    changes: list[UploadChange],
+    batches: list[_Work],
     rows: dict[tuple[str, int], Row],
     survivors: dict[uuid.UUID, Instrument],
     created: dict[uuid.UUID, uuid.UUID],
     now: datetime,
     columns: Mapping[str, set[str]],
-) -> int:
-    """One account on one date: a new version when something changed, version 1 when the date
-    is new. Returns the number of lines written (0 when nothing needed writing)."""
-    as_of = batch.as_of_date
-    if as_of is None:
-        raise CommitError(f"Account {batch.account_code} has no as-of date.")
-    same_date = (
-        await db.execute(
-            select(Snapshot).where(
-                Snapshot.account_id == account.id,
-                Snapshot.as_of_date == as_of,
-                Snapshot.status == "current",
-            )
+    trail: list[AuditEvent],
+) -> tuple[int, int]:
+    """Each account on each date: a new version when something changed, version 1 when the date
+    is new. Returns the number of snapshots and of lines written. What is stored is read once
+    for all of them (the client's lock keeps it still), not account by account."""
+    these = (
+        Snapshot.account_id.in_({w.account.id for w in batches}),
+        Snapshot.as_of_date.in_({w.as_of for w in batches}),
+    )
+    current = {
+        (s.account_id, s.as_of_date): s
+        for s in (
+            await db.execute(select(Snapshot).where(*these, Snapshot.status == "current"))
+        ).scalars()
+    }
+    highest: dict[tuple[uuid.UUID, date], int] = {
+        (account_id, as_of): top
+        for account_id, as_of, top in await db.execute(
+            select(Snapshot.account_id, Snapshot.as_of_date, func.max(Snapshot.version_num))
+            .where(*these)
+            .group_by(Snapshot.account_id, Snapshot.as_of_date)
         )
-    ).scalar_one_or_none()
-    removed = any(c.change_type == "removed" for c in changes)
-    if same_date is not None and not removed and all(c.change_type == "unchanged" for c in changes):
-        return 0
-    highest = (
-        await db.execute(
-            select(func.max(Snapshot.version_num)).where(
-                Snapshot.account_id == account.id, Snapshot.as_of_date == as_of
-            )
-        )
-    ).scalar_one()
+    }
+    work = []
+    for w in batches:
+        old = current.get((w.account.id, w.as_of))
+        if old is not None and all(c.change_type == "unchanged" for c in w.changes):
+            continue  # nothing to write
+        work.append(w)
+        if old is not None:
+            old.status = "superseded"
+    before = await _extras(db, work, current)
+    await db.flush()  # one current snapshot per account and date
+    lines: list[HoldingLine] = []
+    for w in work:
+        lines += _snapshot(
+            db, ctx, auth, upload, w, current.get((w.account.id, w.as_of)),
+            highest.get((w.account.id, w.as_of), 0) + 1, before, rows, survivors, created, now,
+            columns, trail,
+        )  # fmt: skip
+    await db.flush()  # the snapshots first: their lines refer to them
+    db.add_all(lines)
+    await db.flush()
+    return len(work), len(lines)
+
+
+def _snapshot(
+    db: AsyncSession,
+    ctx: RequestInfo,
+    auth: AuthContext,
+    upload: Upload,
+    work: _Work,
+    old: Snapshot | None,
+    version: int,
+    before: dict[uuid.UUID, tuple[str | None, dict[str, Any]]],
+    rows: dict[tuple[str, int], Row],
+    survivors: dict[uuid.UUID, Instrument],
+    created: dict[uuid.UUID, uuid.UUID],
+    now: datetime,
+    columns: Mapping[str, set[str]],
+    trail: list[AuditEvent],
+) -> list[HoldingLine]:
+    """Add one snapshot to the session and return its lines, not added yet."""
+    account = work.account
     snapshot = Snapshot(
         id=uuid.uuid4(),
         account_id=account.id,
-        as_of_date=as_of,
-        version_num=(highest or 0) + 1,
+        as_of_date=work.as_of,
+        version_num=version,
         status="current",
         source="template",
         upload_id=upload.id,
-        supersedes_id=same_date.id if same_date is not None else None,
+        supersedes_id=old.id if old is not None else None,
         committed_by=auth.user.id,
         committed_at=now,
         created_by=auth.user.id,
     )
-    if same_date is not None:
-        same_date.status = "superseded"
-        await db.flush()  # one current snapshot per account and date
+    db.add(snapshot)
     invested: Decimal | None = None
     value = Decimal(0)
-    count = 0
-    db.add(snapshot)
-    await db.flush()
-    before = await _extras(db, changes, same_date.id) if same_date is not None else {}
-    for change in changes:
+    lines: list[HoldingLine] = []
+    for change in work.changes:
         if change.change_type not in KEEP:
             continue
         row = rows[(change.sheet_name, change.row_number or 0)]
@@ -673,7 +746,7 @@ async def _snapshot(
             known = columns.get(change.sheet_name, set())
             kept = {k: v for k, v in held.items() if k not in known}
             fields["extra"] = {**kept, **(fields["extra"] or {})} or None
-        db.add(
+        lines.append(
             HoldingLine(
                 id=uuid.uuid4(),
                 snapshot_id=snapshot.id,
@@ -687,25 +760,23 @@ async def _snapshot(
         if fields["invested_inr"] is not None:
             invested = (invested or Decimal(0)) + fields["invested_inr"]
         value += fields["market_value_inr"]
-        count += 1
-    snapshot.invested_inr, snapshot.market_value_inr, snapshot.line_count = invested, value, count
-    await db.flush()
-    await write_audit(
-        db,
+    snapshot.invested_inr, snapshot.market_value_inr = invested, value
+    snapshot.line_count = len(lines)
+    trail.append(
         _event(
             "CREATE", "snapshot", snapshot.id, upload, ctx, auth,
             {
                 "account": account.account_code,
-                "as_of_date": as_of.isoformat(),
-                "version": snapshot.version_num,
-                "supersedes": str(same_date.id) if same_date is not None else None,
-                "lines": count,
+                "as_of_date": work.as_of.isoformat(),
+                "version": version,
+                "supersedes": str(old.id) if old is not None else None,
+                "lines": len(lines),
                 "invested_inr": format(invested, "f") if invested is not None else None,
                 "market_value_inr": format(value, "f"),
             },
-        ),
+        )
     )  # fmt: skip
-    return count
+    return lines
 
 
 async def discard(
@@ -735,8 +806,8 @@ async def discard(
         datetime.now(UTC), auth.user.id, why,
     )  # fmt: skip
     upload.data_version += 1
-    await write_audit(
-        db, _event("UPLOAD_DISCARDED", "upload", upload.id, upload, ctx, auth, {}, reason=why)
+    await write_audits(
+        db, [_event("UPLOAD_DISCARDED", "upload", upload.id, upload, ctx, auth, {}, reason=why)]
     )
     await db.commit()
     return upload

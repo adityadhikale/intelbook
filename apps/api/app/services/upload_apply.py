@@ -81,6 +81,9 @@ class Applier:
     rows: dict[tuple[str, int], Row]
     changes: list[UploadChange]
     now: datetime
+    # Audit rows written together at the end of the commit (write_audits), so after the rows
+    # of the client, holders, accounts, advisory items and client views, written as they go.
+    trail: list[AuditEvent] = field(default_factory=list)
     counts: dict[str, int] = field(default_factory=dict)
     holders: dict[str, Holder] = field(default_factory=dict)
     accounts: dict[str, Account] = field(default_factory=dict)
@@ -495,8 +498,7 @@ async def _pms(a: Applier) -> None:
                 **{k: row.values.get(k) for k in PMS_FIELDS},
             )  # fmt: skip
             a.db.add(made)
-            await a.db.flush()
-            await write_audit(a.db, a.event("CREATE", "pms_summary", made.id, _pms_view(made)))
+            a.trail.append(a.event("CREATE", "pms_summary", made.id, _pms_view(made)))
             a.count("pms_added")
             continue
         if found is None:
@@ -507,8 +509,7 @@ async def _pms(a: Applier) -> None:
         for key, value in values.items():
             setattr(found, key, value)
         found.updated_at, found.updated_by, found.upload_id = a.now, a.auth.user.id, a.upload.id
-        await a.db.flush()
-        await write_audit(a.db, a.event("UPDATE", "pms_summary", found.id, _pms_view(found)))
+        a.trail.append(a.event("UPDATE", "pms_summary", found.id, _pms_view(found)))
         a.count("pms_updated")
 
 
@@ -549,8 +550,7 @@ async def _cash(a: Applier) -> None:
                 notes=row.values.get("notes"), created_by=a.auth.user.id,
             )  # fmt: skip
             a.db.add(made)
-            await a.db.flush()
-            await write_audit(a.db, a.event("CREATE", "cash_flow", made.id, _flow_view(made)))
+            a.trail.append(a.event("CREATE", "cash_flow", made.id, _flow_view(made)))
             a.count("cash_flows_added")
             continue
         found = await _nth_flow(a, change, account.id, day, kind, amount, currency)
@@ -559,8 +559,7 @@ async def _cash(a: Applier) -> None:
             setattr(found, key, value)
         found.amount_inr = _amount_inr(found.amount, found.currency, found.fx_rate)
         found.updated_at, found.updated_by = a.now, a.auth.user.id
-        await a.db.flush()
-        await write_audit(a.db, a.event("UPDATE", "cash_flow", found.id, _flow_view(found)))
+        a.trail.append(a.event("UPDATE", "cash_flow", found.id, _flow_view(found)))
         a.count("cash_flows_updated")
 
 
