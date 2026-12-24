@@ -17,11 +17,12 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { ACCOUNT_STATUS_LABEL, ACCOUNT_TYPE_LABEL } from "@/lib/accounts";
 import { label } from "@/lib/clients";
 import { formatDate, formatDateTime } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { toApiError } from "@/services/api";
 
-function Detail({ term, children }: { term: string; children: React.ReactNode }) {
+function Detail({ term, className, children }: { term: string; className?: string; children: React.ReactNode }) {
   return (
-    <div className="grid gap-0.5">
+    <div className={cn("grid gap-0.5", className)}>
       <dt className="text-xs text-muted-foreground">{term}</dt>
       <dd className="text-sm">{children}</dd>
     </div>
@@ -100,9 +101,7 @@ export function AccountOverview({ clientId, accountId }: { clientId: string; acc
           <Detail term="Closed on">{formatDate(a.closedOn)}</Detail>
           <Detail term="Created">{formatDateTime(a.createdAt)}</Detail>
           <Detail term="Last updated">{formatDateTime(a.updatedAt ?? a.createdAt)}</Detail>
-          <div className="col-span-2 md:col-span-4">
-            <Detail term="Notes">{a.notes ?? "—"}</Detail>
-          </div>
+          <Detail term="Notes" className="col-span-2 md:col-span-4">{a.notes ?? "—"}</Detail>
         </dl>
       </section>
 

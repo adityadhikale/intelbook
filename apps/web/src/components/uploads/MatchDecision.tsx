@@ -106,7 +106,7 @@ export function MatchDecision({
   const suggested = change.matchMethod === "fuzzy" && change.matchedInstrumentId;
   const options = candidatesOf(change).filter((c) => c.instrumentId !== change.matchedInstrumentId);
   return (
-    <div className="mt-1 grid gap-1 text-xs" aria-label={`Match row ${change.rowNumber ?? ""}`}>
+    <div role="group" className="mt-1 grid gap-1 text-xs" aria-label={`Match row ${change.rowNumber ?? ""}`}>
       {suggested ? (
         <Button
           variant="outline"

@@ -15,13 +15,14 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { label } from "@/lib/clients";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { HOLDER_TYPE_LABEL, TAX_STATUS_LABEL } from "@/lib/holders";
+import { cn } from "@/lib/utils";
 import { toApiError } from "@/services/api";
 
 const SHOW_PAN_MS = 30_000;
 
-function Detail({ term, children }: { term: string; children: React.ReactNode }) {
+function Detail({ term, className, children }: { term: string; className?: string; children: React.ReactNode }) {
   return (
-    <div className="grid gap-0.5">
+    <div className={cn("grid gap-0.5", className)}>
       <dt className="text-xs text-muted-foreground">{term}</dt>
       <dd className="text-sm">{children}</dd>
     </div>
@@ -123,9 +124,7 @@ export function HolderOverview({ clientId, holderId }: { clientId: string; holde
           <Detail term="KYC status">{h.kycStatus ?? "—"}</Detail>
           <Detail term="Created">{formatDateTime(h.createdAt)}</Detail>
           <Detail term="Last updated">{formatDateTime(h.updatedAt ?? h.createdAt)}</Detail>
-          <div className="col-span-2 md:col-span-4">
-            <Detail term="Notes">{h.notes ?? "—"}</Detail>
-          </div>
+          <Detail term="Notes" className="col-span-2 md:col-span-4">{h.notes ?? "—"}</Detail>
         </dl>
       </section>
 

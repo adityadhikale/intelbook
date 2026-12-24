@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { formatNumber } from "@/lib/format";
 import { toApiError } from "@/services/api";
 
 type Dialog = "commit" | "discard" | null;
@@ -59,6 +60,22 @@ export function CommitBar({ upload }: { upload: UploadOut }) {
     await refresh();
   }
 
+  const batches = review.data?.data?.batches ?? [];
+  // A file may hold several dates of one account: only the latest is its value.
+  const latest = new Map<string, (typeof batches)[number]>();
+  for (const b of batches) {
+    const account = b.accountCode ?? b.id;
+    const seen = latest.get(account);
+    if (!seen || (b.asOfDate ?? "") > (seen.asOfDate ?? "")) latest.set(account, b);
+  }
+  const accounts = latest.size;
+  const sum = (key: "valueBefore" | "valueAfter") =>
+    [...latest.values()].reduce((total, b) => total + Number(b[key] ?? 0), 0);
+  const when = accounts < batches.length ? " (latest date of each account)" : "";
+  const effect =
+    accounts > 0
+      ? ` ${accounts} ${accounts === 1 ? "account" : "accounts"}; total value ${formatNumber(sum("valueBefore"))} → ${formatNumber(sum("valueAfter"))}${when}.`
+      : "";
   const who = upload.clientName ? `${upload.clientName} (${upload.clientCode})` : "this client";
   return (
     <section aria-label="Commit" className="grid gap-3 rounded-lg border p-4">
@@ -85,7 +102,7 @@ export function CommitBar({ upload }: { upload: UploadOut }) {
             <AlertDialogTitle>{dialog === "commit" ? `Commit to ${who}?` : "Discard this upload?"}</AlertDialogTitle>
             <AlertDialogDescription>
               {dialog === "commit"
-                ? `${upload.addedCount} added, ${upload.updatedCount} updated and ${upload.removedCount} removed lines will be saved for ${who} as new versions. Earlier versions are kept.`
+                ? `${upload.addedCount} added, ${upload.updatedCount} updated and ${upload.removedCount} removed lines will be saved for ${who} as new versions.${effect} Earlier versions are kept.`
                 : "Nothing in this file will be saved. The upload is kept for the record."}
             </AlertDialogDescription>
           </AlertDialogHeader>

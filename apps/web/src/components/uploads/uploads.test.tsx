@@ -394,6 +394,29 @@ describe("Review actions", () => {
     await waitFor(() => expect(screen.queryByText(/Your decisions are saved/)).toBeNull());
   });
 
+  it("asks for the issues again once the checks have run again", async () => {
+    signedInAs("analyst");
+    const warning = {
+      id: "w1", code: "W-301", level: "warning", sheetName: "Equity", rowNumber: 2, columnName: null,
+      message: "Quantity × price does not match.", acknowledged: false, changeId: null,
+    };
+    server.on("GET /uploads/u1", [200, ok({ ...upload, run: 1 })]);
+    server.on("GET /uploads/u1/issues", [200, ok([warning])]);
+    server.on("GET /uploads/u1/changes", [200, ok([])]);
+    server.on("GET /uploads/u1/review", [200, ok(review)]);
+    server.on("POST /uploads/u1/reprocess", [200, ok({ ...upload, status: "uploaded", run: 2 })]);
+    renderWithClient(<UploadProgress id="u1" />, 30_000); // answers are kept 30 s, as in the app
+    expect(await screen.findByText(/Quantity × price/)).toBeInTheDocument();
+    // While the new run is being read it has no issues yet.
+    server.on("GET /uploads/u1/issues", [200, ok([])]);
+    server.on("GET /uploads/u1", [200, ok({ ...upload, status: "processing", run: 2 })]);
+    fireEvent.click(screen.getByRole("button", { name: "Re-run checks" }));
+    await waitFor(() => expect(screen.queryByText(/Quantity × price/)).toBeNull());
+    server.on("GET /uploads/u1/issues", [200, ok([warning])]);
+    server.on("GET /uploads/u1", [200, ok({ ...upload, run: 2 })]);
+    expect(await screen.findByText(/Quantity × price/, undefined, { timeout: 6_000 })).toBeInTheDocument();
+  }, 12_000);
+
   it("asks to create an unknown client, needs the business lines, and sends them", async () => {
     signedInAs("analyst");
     const ask = {
@@ -519,8 +542,28 @@ describe("Review actions", () => {
     await waitFor(() => expect(commitButton).toBeEnabled());
     fireEvent.click(commitButton);
     expect(await screen.findByText("Commit to Dummy Family (CCL-000001)?")).toBeInTheDocument();
+    expect(screen.getByText(/2 accounts; total value 2,400 → 2,320\. Earlier/)).toBeInTheDocument();
     fireEvent.click(screen.getAllByRole("button", { name: "Commit" }).at(-1) as HTMLElement);
     expect(await screen.findByText(/Data changed since this review/)).toBeInTheDocument();
+  });
+
+  it("counts an account with several dates once, at its latest date", async () => {
+    signedInAs("analyst");
+    const batches = [
+      { ...review.batches[0], id: "n", asOfDate: "2026-11-30", valueBefore: "90000.0000", valueAfter: "110000.0000" },
+      { ...review.batches[0], id: "o", asOfDate: "2026-10-31", valueBefore: "90000.0000", valueAfter: "100000.0000" },
+    ];
+    server.on("GET /uploads/u1", [200, ok({ ...upload, errorCount: 0 })]);
+    server.on("GET /uploads/u1/issues", [200, ok([])]);
+    server.on("GET /uploads/u1/changes", [200, ok([])]);
+    server.on("GET /uploads/u1/review", [200, ok({ ...review, batches, blockers: [] })]);
+    renderWithClient(<UploadProgress id="u1" />);
+    const commitButton = await screen.findByRole("button", { name: "Commit" });
+    await waitFor(() => expect(commitButton).toBeEnabled());
+    fireEvent.click(commitButton);
+    expect(
+      await screen.findByText(/1 account; total value 90,000 → 1,10,000 \(latest date of each account\)\./),
+    ).toBeInTheDocument();
   });
 
   it("says when an upload was discarded automatically", async () => {

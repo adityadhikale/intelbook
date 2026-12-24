@@ -154,7 +154,7 @@ export function SnapshotTimeline({ accountId }: { accountId: string }) {
             <thead>
               <tr className="text-left text-xs text-muted-foreground">
                 <th className="py-1">Compare</th><th>Date</th><th>Version</th><th>Status</th><th>Source</th>
-                <th>Lines</th><th>Value (INR)</th><th>Saved</th><th />
+                <th>Lines</th><th>Value (INR)</th><th>Saved</th><th><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody>

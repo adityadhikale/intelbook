@@ -19,11 +19,12 @@ import { ReportDialog } from "@/components/reports/ReportDialog";
 import { Button } from "@/components/ui/button";
 import { TemplateMenu } from "@/components/uploads/TemplateMenu";
 import { usePermissions } from "@/hooks/usePermissions";
+import { cn } from "@/lib/utils";
 import { toApiError } from "@/services/api";
 
-function Detail({ term, children }: { term: string; children: React.ReactNode }) {
+function Detail({ term, className, children }: { term: string; className?: string; children: React.ReactNode }) {
   return (
-    <div className="grid gap-0.5">
+    <div className={cn("grid gap-0.5", className)}>
       <dt className="text-xs text-muted-foreground">{term}</dt>
       <dd className="text-sm">{children}</dd>
     </div>
@@ -101,9 +102,7 @@ export function ClientOverview({ id }: { id: string }) {
           <Detail term="Onboarding date">{formatDate(c.onboardingDate)}</Detail>
           <Detail term="Created">{formatDateTime(c.createdAt)}</Detail>
           <Detail term="Last updated">{formatDateTime(c.updatedAt ?? c.createdAt)}</Detail>
-          <div className="col-span-2">
-            <Detail term="Notes">{c.notes ?? "—"}</Detail>
-          </div>
+          <Detail term="Notes" className="col-span-2">{c.notes ?? "—"}</Detail>
         </dl>
       </section>
 

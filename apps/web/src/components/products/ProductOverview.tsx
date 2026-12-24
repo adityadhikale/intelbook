@@ -22,11 +22,12 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { label } from "@/lib/clients";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { BUSINESS_LINE_LABEL, PRODUCT_STATUS_LABEL, PRODUCT_TYPE_LABEL } from "@/lib/products";
+import { cn } from "@/lib/utils";
 import { toApiError } from "@/services/api";
 
-function Detail({ term, children }: { term: string; children: React.ReactNode }) {
+function Detail({ term, className, children }: { term: string; className?: string; children: React.ReactNode }) {
   return (
-    <div className="grid gap-0.5">
+    <div className={cn("grid gap-0.5", className)}>
       <dt className="text-xs text-muted-foreground">{term}</dt>
       <dd className="text-sm">{children}</dd>
     </div>
@@ -90,9 +91,7 @@ export function ProductOverview({ productId }: { productId: string }) {
           <Detail term="Client investments">{p.investmentCount}</Detail>
           <Detail term="Created">{formatDateTime(p.createdAt)}</Detail>
           <Detail term="Last updated">{formatDateTime(p.updatedAt ?? p.createdAt)}</Detail>
-          <div className="col-span-2 md:col-span-4">
-            <Detail term="Mandate">{p.mandate ?? "—"}</Detail>
-          </div>
+          <Detail term="Mandate" className="col-span-2 md:col-span-4">{p.mandate ?? "—"}</Detail>
         </dl>
       </section>
 

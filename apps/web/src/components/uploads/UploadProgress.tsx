@@ -22,6 +22,7 @@ export const POLL_MS = 3000;
 export const GIVE_UP_AFTER_MS = 5 * 60_000;
 const MAX_FAILURES = 3;
 const WORKING = new Set(["uploaded", "processing"]);
+const STEP: Record<string, 4 | 5> = { review_required: 4, discarded: 4, committed: 5 };
 
 export function UploadProgress({ id }: { id: string }) {
   const [failures, setFailures] = useState(0);
@@ -57,6 +58,23 @@ export function UploadProgress({ id }: { id: string }) {
     const t = setTimeout(() => setTimedOut(true), Math.max(0, left));
     return () => clearTimeout(t);
   }, [working, attempt]);
+
+  // Issues, review and changes asked for while the checks ran again were empty or of the old
+  // run. Once a run is finished, ask for them again.
+  const finished = upload && !working ? `${id}:${upload.run}` : null;
+  const lastFinished = useRef<string | null>(null);
+  const wasWorking = useRef(false);
+  useEffect(() => {
+    if (working) wasWorking.current = true;
+    if (finished === null) return;
+    if (wasWorking.current || (lastFinished.current !== null && lastFinished.current !== finished)) {
+      void queryClient.invalidateQueries({
+        predicate: (q) => String(q.queryKey[0]).startsWith(`/api/v1/intelbook/uploads/${id}/`),
+      });
+    }
+    wasWorking.current = false;
+    lastFinished.current = finished;
+  }, [finished, id, queryClient, working]);
 
   const issues = useUploadsListIssues(id, { query: { enabled: Boolean(upload) && !working, meta: { silent: true } } });
   const all = issues.data?.data ?? [];
@@ -115,7 +133,7 @@ export function UploadProgress({ id }: { id: string }) {
   return (
     <div className="mx-auto grid w-full max-w-[900px] gap-6">
       <h1 className="text-2xl font-semibold">Upload</h1>
-      <Steps current={3} />
+      <Steps current={STEP[upload.status] ?? 3} />
 
       <section aria-label="Upload" className="grid gap-3 rounded-lg border p-4">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
