@@ -16,6 +16,7 @@ import { NewClientDialog } from "@/components/clients/NewClientDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useDebounced } from "@/hooks/useDebounced";
 import { usePermissions } from "@/hooks/usePermissions";
 import { BUSINESS_LINE_LABEL, CLIENT_STATUS_LABEL } from "@/lib/clients";
 import { formatDate } from "@/lib/format";
@@ -23,15 +24,6 @@ import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 25;
 const ALL = "all";
-
-function useDebounced(value: string, ms = 300) {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), ms);
-    return () => clearTimeout(timer);
-  }, [value, ms]);
-  return debounced;
-}
 
 function Filter({
   id,

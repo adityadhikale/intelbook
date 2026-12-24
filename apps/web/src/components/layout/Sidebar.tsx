@@ -1,6 +1,6 @@
 "use client";
 
-import { ArchiveRestore, Briefcase, FileSpreadsheet, Home, ListTree, LogOut, Menu, Package, PanelLeftClose, PanelLeftOpen, ScrollText, Settings, Upload, UserRound, Users } from "lucide-react";
+import { ArchiveRestore, Briefcase, FileSpreadsheet, FileText, Home, ListTree, LogOut, Menu, Package, PanelLeftClose, PanelLeftOpen, ScrollText, Settings, Upload, UserRound, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ComponentType } from "react";
@@ -32,6 +32,7 @@ const MAIN: NavItem[] = [
   { href: "/products", label: "Products", icon: Package, permission: "view_client_data" },
   { href: "/instruments", label: "Instruments", icon: ListTree, permission: "view_client_data" },
   { href: "/uploads", label: "Upload", icon: Upload, permission: "edit_in_portal" },
+  { href: "/reports", label: "Reports", icon: FileText, permission: "generate_reports" },
 ];
 const ADMIN: NavItem[] = [
   { href: "/admin/users", label: "Users", icon: Users, permission: "manage_users" },

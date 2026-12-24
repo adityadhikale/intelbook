@@ -2,8 +2,9 @@
 
 // Client Overview (PLAN.md §15 screen 5), first version: the client's details and business
 // lines and holders, with the portfolio figures from the valuation endpoint.
-import { ArrowLeft, ClipboardList, Layers } from "lucide-react";
+import { ArrowLeft, ClipboardList, FileText, Layers } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 
 import { useClientsGetClient } from "@/api/generated/intelbook";
 import { BusinessLineBadges, ClientStatusBadge } from "@/components/clients/ClientBadges";
@@ -11,7 +12,10 @@ import { AccountsSection } from "@/components/accounts/AccountsSection";
 import { HoldersSection } from "@/components/holders/HoldersSection";
 import { CLIENT_TYPE_LABEL, label, RISK_PROFILE_LABEL } from "@/lib/clients";
 import { formatDate, formatDateTime } from "@/lib/format";
+import { useAsOfDate } from "@/components/portfolio/AsOfDate";
 import { PortfolioPanel } from "@/components/portfolio/PortfolioPanel";
+import { ClientReports } from "@/components/reports/ClientReports";
+import { ReportDialog } from "@/components/reports/ReportDialog";
 import { Button } from "@/components/ui/button";
 import { TemplateMenu } from "@/components/uploads/TemplateMenu";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -29,6 +33,8 @@ function Detail({ term, children }: { term: string; children: React.ReactNode })
 export function ClientOverview({ id }: { id: string }) {
   const query = useClientsGetClient(id, { query: { meta: { silent: true } } });
   const { can } = usePermissions();
+  const [asOf] = useAsOfDate();
+  const [reporting, setReporting] = useState(false);
 
   if (query.isLoading) {
     return <p className="text-sm text-muted-foreground" role="status">Loading client…</p>;
@@ -60,7 +66,7 @@ export function ClientOverview({ id }: { id: string }) {
             <span className="tabular-nums text-muted-foreground">{c.clientCode}</span>
             <ClientStatusBadge status={c.status} />
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button asChild size="sm" variant="outline">
               <Link href={`/clients/${c.id}/consolidated`}>
                 <Layers className="size-4" />
@@ -73,6 +79,12 @@ export function ClientOverview({ id }: { id: string }) {
                 Advisory
               </Link>
             </Button>
+            {can("generate_reports") ? (
+              <Button size="sm" variant="outline" onClick={() => setReporting(true)}>
+                <FileText className="size-4" />
+                Generate report
+              </Button>
+            ) : null}
             {can("edit_in_portal") ? <TemplateMenu clientId={c.id} /> : null}
           </div>
         </div>
@@ -97,6 +109,14 @@ export function ClientOverview({ id }: { id: string }) {
 
       <HoldersSection clientId={c.id} />
       <AccountsSection clientId={c.id} />
+      {can("generate_reports") ? <ClientReports clientId={c.id} /> : null}
+      {reporting ? (
+        <ReportDialog
+          client={{ id: c.id, name: c.name, clientCode: c.clientCode }}
+          asOf={asOf}
+          onClose={() => setReporting(false)}
+        />
+      ) : null}
     </div>
   );
 }
