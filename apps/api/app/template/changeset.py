@@ -1,5 +1,5 @@
 """The staged change set for the holdings sheets (PLAN.md §10.5) and the reasonableness checks
-that need the previous snapshot (§11.3: W-301 to W-309, I-401).
+that need the previous snapshot (§11.3: W-301 to W-309, W-314, I-401).
 
 Pure: the caller passes the rows of the file, how each line matched, and the snapshot each
 account is compared with; it gets back the changes to stage, one batch per account and as-of
@@ -340,6 +340,7 @@ def build_change_set(
         )
     _overlap_checks(out, groups, accounts)
     _pms_checks(out, result, groups, tolerances)
+    _not_advised(out, groups, accounts)
     _derived_note(out, groups)
     return out
 
@@ -652,6 +653,27 @@ def _pms_checks(
                     sheet="PMS Summary",
                     row=row.number,
                 )
+            )
+
+
+def _not_advised(
+    out: ChangeSet,
+    groups: Mapping[tuple[str, date], list[_Line]],
+    accounts: Mapping[str, AccountInfo],
+) -> None:
+    """W-314: lines marked not advised in an advised account, which the advised totals leave
+    out. One per account; a file with several dates counts the latest one."""
+    latest: dict[str, date] = {}
+    for code, as_of in groups:
+        latest[code] = max(as_of, latest.get(code, as_of))
+    for code, as_of in sorted(latest.items()):
+        if not (accounts.get(code) or AccountInfo()).is_advised:
+            continue
+        n = sum(1 for ln in groups[(code, as_of)] if ln.values.get("is_advised") is False)
+        if n:
+            lines = "line" if n == 1 else "lines"
+            out.issues.append(
+                Issue("W-314", "warning", f"{n:,} non-advised {lines} in advised account {code}.")
             )
 
 

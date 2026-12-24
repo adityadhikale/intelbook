@@ -433,6 +433,20 @@ def test_w304_is_linked_to_the_removed_change(blank: bytes) -> None:
     assert removed.natural_key == str(BETA.id)
 
 
+def test_w314_counts_non_advised_lines_of_an_advised_account(blank: bytes) -> None:
+    def change(wb: Workbook) -> None:
+        base(wb)
+        equity(wb, 2, "Alpha Ltd", is_advised="N")
+        equity(wb, 3, "Beta Ltd")  # blank: as the account
+
+    matches = [hit("Equity", 2, ALPHA), hit("Equity", 3, BETA)]
+    result = read(blank, change)
+    (w,) = [i for i in build(result, matches).issues if i.code == "W-314"]
+    assert (w.level, w.message) == ("warning", "1 non-advised line in advised account A1.")
+    not_advised = {"A1": AccountInfo(None, "H1", False)}
+    assert "W-314" not in codes(build_change_set(result, matches, not_advised, {}))
+
+
 def test_a_closed_position_is_not_an_overlap(blank: bytes) -> None:
     def change(wb: Workbook) -> None:
         holder(wb, 2)
