@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import secrets
 import shutil
 import sys
@@ -143,6 +144,10 @@ def main(argv: list[str] | None = None) -> int:
     rebuild_schema()
     run = secrets.token_hex(3)
     seeded = asyncio.run(_seed(settings, run))
+    if os.environ.get("IB_E2E_PERF"):  # for e2e/perf.spec.ts: a book of the Phase 1 size
+        from tests import perf
+
+        asyncio.run(perf.fill_test_database())
     (state / "seed.json").write_text(json.dumps({"run": run, "users": seeded}), encoding="utf-8")
 
     app = create_app(settings)
