@@ -67,7 +67,7 @@ async def _client(db: AsyncSession, client_id: uuid.UUID) -> Client:
     return client
 
 
-async def _accounts(
+async def client_accounts(
     db: AsyncSession, client_id: uuid.UUID, as_of: date | None
 ) -> tuple[Client, date, list[AccountFacts]]:
     """The client's accounts that are open on the date, each with its snapshot for it."""
@@ -114,7 +114,7 @@ async def _accounts(
 
 
 async def load(db: AsyncSession, client_id: uuid.UUID, as_of: date | None) -> Book:
-    client, day, facts = await _accounts(db, client_id, as_of)
+    client, day, facts = await client_accounts(db, client_id, as_of)
     # Only the columns used: building whole records of both tables is slow for thousands.
     found = await db.execute(
         select(
@@ -235,7 +235,7 @@ def _breakdown(lines: list[val.Group], key: Any, label: Any) -> list[dict[str, A
 
 
 async def valuation(db: AsyncSession, client_id: uuid.UUID, as_of: date | None) -> dict[str, Any]:
-    client, day, facts = await _accounts(db, client_id, as_of)
+    client, day, facts = await client_accounts(db, client_id, as_of)
     groups = await _groups(db, facts)
     stale_days = await app_settings.whole_number(db, "stale_account_days")
     by_account = val.group_by(groups, lambda x: x.account_id)

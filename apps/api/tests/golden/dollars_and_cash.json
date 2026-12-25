@@ -1,0 +1,119 @@
+{
+ "about": "Dollars and a bank account, no sleeve on one of them.",
+ "cells": {
+  "Client": [
+   {
+    "set": {
+     "Client Name": "Dummy Tamarind",
+     "Client Type": "family",
+     "Status": "active"
+    }
+   }
+  ],
+  "Holders": [
+   {
+    "row": 2,
+    "set": {
+     "Holder Code": "H-1",
+     "Holder Name": "Test HUF Three",
+     "Holder Type": "huf"
+    }
+   }
+  ],
+  "Accounts": [
+   {
+    "row": 2,
+    "set": {
+     "Account Code": "US-7",
+     "Holder Code": "H-1",
+     "Account Type": "us_broker",
+     "Provider": "Dummy Provider",
+     "Currency": "USD",
+     "Advised (Y/N)": "Y",
+     "Status": "active",
+     "Sleeve": "Global"
+    }
+   },
+   {
+    "row": 3,
+    "set": {
+     "Account Code": "BK-7",
+     "Holder Code": "H-1",
+     "Account Type": "bank",
+     "Provider": "Dummy Provider",
+     "Currency": "INR",
+     "Advised (Y/N)": "Y",
+     "Status": "active"
+    }
+   }
+  ],
+  "Global & Offshore": [
+   {
+    "row": 2,
+    "set": {
+     "Account Code": "US-7",
+     "As-of Date": "2026-11-30",
+     "Instrument Name": "Foxglove Semiconductor Inc",
+     "ISIN / Ticker": "FXGV",
+     "Type": "us_equity",
+     "Quantity / Shares": 10,
+     "Invested (native)": 1000,
+     "Current Value (native)": 1500,
+     "Currency": "USD",
+     "FX Rate to INR": 88.5
+    }
+   }
+  ],
+  "Cash & Others": [
+   {
+    "row": 2,
+    "set": {
+     "Account Code": "BK-7",
+     "As-of Date": "2026-11-30",
+     "Description": "Current account",
+     "Type": "cash",
+     "Current Value (₹)": 42000
+    }
+   }
+  ]
+ },
+ "expected": {
+  "accounts": {
+   "US-7": {
+    "advised": true,
+    "invested": "88500.0",
+    "value": "132750.0",
+    "pnl": "44250.0"
+   },
+   "BK-7": {
+    "advised": true,
+    "invested": "0",
+    "value": "42000",
+    "pnl": "0"
+   }
+  },
+  "sleeves": {
+   "Global": {
+    "invested": "88500.0",
+    "value": "132750.0",
+    "pnl": "44250.0"
+   },
+   "No sleeve": {
+    "invested": "0",
+    "value": "42000",
+    "pnl": "0"
+   }
+  },
+  "advised": {
+   "invested": "88500.0",
+   "value": "174750.0",
+   "pnl": "44250.0"
+  },
+  "memo": {
+   "invested": "0",
+   "value": "0",
+   "pnl": "0"
+  },
+  "lines": 2
+ }
+}

@@ -1,0 +1,158 @@
+{
+ "about": "A PMS account and mutual funds in two folios, one fund held twice.",
+ "cells": {
+  "Client": [
+   {
+    "set": {
+     "Client Name": "Dummy Marigold",
+     "Client Type": "family",
+     "Status": "active"
+    }
+   }
+  ],
+  "Holders": [
+   {
+    "row": 2,
+    "set": {
+     "Holder Code": "H-1",
+     "Holder Name": "Test Person Five",
+     "Holder Type": "individual"
+    }
+   }
+  ],
+  "Accounts": [
+   {
+    "row": 2,
+    "set": {
+     "Account Code": "PMS-9",
+     "Holder Code": "H-1",
+     "Account Type": "pms",
+     "Provider": "Dummy Provider",
+     "Currency": "INR",
+     "Advised (Y/N)": "Y",
+     "Status": "active",
+     "Sleeve": "PMS",
+     "Product": "Dummy PMS"
+    }
+   },
+   {
+    "row": 3,
+    "set": {
+     "Account Code": "MF-9",
+     "Holder Code": "H-1",
+     "Account Type": "mf_platform",
+     "Provider": "Dummy Provider",
+     "Currency": "INR",
+     "Advised (Y/N)": "Y",
+     "Status": "active",
+     "Sleeve": "Mutual Funds"
+    }
+   }
+  ],
+  "Equity": [
+   {
+    "row": 2,
+    "set": {
+     "Account Code": "PMS-9",
+     "As-of Date": "2026-11-30",
+     "Instrument Name": "Larkspur Foods",
+     "ISIN": "INEZZ0000197",
+     "Listed (Y/N)": "Y",
+     "Quantity": 100,
+     "Invested (₹)": 200000,
+     "Current Value (₹)": 240000
+    }
+   }
+  ],
+  "Cash & Others": [
+   {
+    "row": 2,
+    "set": {
+     "Account Code": "PMS-9",
+     "As-of Date": "2026-11-30",
+     "Description": "Bank balance",
+     "Type": "cash",
+     "Current Value (₹)": 10000
+    }
+   }
+  ],
+  "Mutual Funds": [
+   {
+    "row": 2,
+    "set": {
+     "Account Code": "MF-9",
+     "As-of Date": "2026-11-30",
+     "Scheme Name": "Dovetail Index Fund",
+     "ISIN": "INFZZ0000202",
+     "Folio": "F-1",
+     "Units": 100,
+     "Invested (₹)": 10000,
+     "Current Value (₹)": 12500
+    }
+   },
+   {
+    "row": 3,
+    "set": {
+     "Account Code": "MF-9",
+     "As-of Date": "2026-11-30",
+     "Scheme Name": "Dovetail Index Fund",
+     "ISIN": "INFZZ0000202",
+     "Folio": "F-2",
+     "Units": 50,
+     "Invested (₹)": 5500,
+     "Current Value (₹)": 6250
+    }
+   }
+  ],
+  "PMS Summary": [
+   {
+    "row": 2,
+    "set": {
+     "Account Code": "PMS-9",
+     "As-of Date": "2026-11-30",
+     "Product": "Dummy PMS",
+     "Total Portfolio Value (₹)": 250000
+    }
+   }
+  ]
+ },
+ "expected": {
+  "accounts": {
+   "PMS-9": {
+    "advised": true,
+    "invested": "200000",
+    "value": "250000",
+    "pnl": "40000"
+   },
+   "MF-9": {
+    "advised": true,
+    "invested": "15500",
+    "value": "18750",
+    "pnl": "3250"
+   }
+  },
+  "sleeves": {
+   "PMS": {
+    "invested": "200000",
+    "value": "250000",
+    "pnl": "40000"
+   },
+   "Mutual Funds": {
+    "invested": "15500",
+    "value": "18750",
+    "pnl": "3250"
+   }
+  },
+  "advised": {
+   "invested": "215500",
+   "value": "268750",
+   "pnl": "43250"
+  },
+  "memo": {
+   "invested": "0",
+   "value": "0",
+   "pnl": "0"
+  },
+  "lines": 4
+ }
+}

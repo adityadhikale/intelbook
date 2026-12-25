@@ -15,7 +15,7 @@ import sys
 from datetime import date
 from typing import Any
 
-from openpyxl import load_workbook
+from openpyxl import Workbook, load_workbook
 
 
 def _cell(value: Any) -> Any:
@@ -23,9 +23,7 @@ def _cell(value: Any) -> Any:
     return date.fromisoformat(value) if is_date else value
 
 
-def main(source: str, target: str) -> None:
-    wb = load_workbook(source)
-    cells = json.loads(sys.stdin.buffer.read())  # UTF-8, whatever the code page of the system
+def fill(wb: Workbook, cells: dict[str, Any]) -> None:
     for sheet, changes in cells.items():
         ws = wb[sheet]
         at = {str(c.value): c.column for c in ws[1] if c.value}
@@ -42,6 +40,11 @@ def main(source: str, target: str) -> None:
                 (row,) = [r for r in rows if ws.cell(r, at[header]).value == wanted]
             for header, value in change["set"].items():
                 ws.cell(row, at[header]).value = _cell(value)
+
+
+def main(source: str, target: str) -> None:
+    wb = load_workbook(source)
+    fill(wb, json.loads(sys.stdin.buffer.read()))  # UTF-8, whatever the code page of the system
     wb.save(target)
 
 

@@ -1,0 +1,108 @@
+{
+ "about": "One person, one demat account, one position sold (quantity 0).",
+ "cells": {
+  "Client": [
+   {
+    "set": {
+     "Client Name": "Dummy Heron",
+     "Client Type": "family",
+     "Status": "active"
+    }
+   }
+  ],
+  "Holders": [
+   {
+    "row": 2,
+    "set": {
+     "Holder Code": "H-1",
+     "Holder Name": "Test Person Four",
+     "Holder Type": "individual"
+    }
+   }
+  ],
+  "Accounts": [
+   {
+    "row": 2,
+    "set": {
+     "Account Code": "ACC-1",
+     "Holder Code": "H-1",
+     "Account Type": "demat",
+     "Provider": "Dummy Provider",
+     "Currency": "INR",
+     "Advised (Y/N)": "Y",
+     "Status": "active",
+     "Sleeve": "Core Equity"
+    }
+   }
+  ],
+  "Equity": [
+   {
+    "row": 2,
+    "set": {
+     "Account Code": "ACC-1",
+     "As-of Date": "2026-11-30",
+     "Instrument Name": "Wrenfield Cement",
+     "ISIN": "INEZZ0000163",
+     "Listed (Y/N)": "Y",
+     "Quantity": 25,
+     "Invested (₹)": 50000,
+     "Current Value (₹)": 61000
+    }
+   },
+   {
+    "row": 3,
+    "set": {
+     "Account Code": "ACC-1",
+     "As-of Date": "2026-11-30",
+     "Instrument Name": "Ivorygate Power",
+     "ISIN": "INEZZ0000171",
+     "Listed (Y/N)": "Y",
+     "Quantity": 10,
+     "Invested (₹)": 12000,
+     "Current Value (₹)": 9000
+    }
+   },
+   {
+    "row": 4,
+    "set": {
+     "Account Code": "ACC-1",
+     "As-of Date": "2026-11-30",
+     "Instrument Name": "Sold Off Textiles",
+     "ISIN": "INEZZ0000189",
+     "Listed (Y/N)": "Y",
+     "Quantity": 0,
+     "Invested (₹)": 7000,
+     "Current Value (₹)": 8000
+    }
+   }
+  ]
+ },
+ "expected": {
+  "accounts": {
+   "ACC-1": {
+    "advised": true,
+    "invested": "62000",
+    "value": "70000",
+    "pnl": "8000"
+   }
+  },
+  "sleeves": {
+   "Core Equity": {
+    "invested": "62000",
+    "value": "70000",
+    "pnl": "8000"
+   }
+  },
+  "advised": {
+   "invested": "62000",
+   "value": "70000",
+   "pnl": "8000"
+  },
+  "memo": {
+   "invested": "0",
+   "value": "0",
+   "pnl": "0"
+  },
+  "lines": 2
+ }
+}

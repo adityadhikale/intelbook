@@ -1,0 +1,754 @@
+{
+ "about": "The shape of the reference client (PLAN.md 2.1): 5 holders, 13 accounts of which 3 memo, 9 asset types.",
+ "cells": {
+  "Client": [
+   {
+    "set": {
+     "Client Name": "Dummy Banyan Family",
+     "Client Type": "family",
+     "Status": "active"
+    }
+   }
+  ],
+  "Holders": [
+   {
+    "row": 2,
+    "set": {
+     "Holder Code": "H-1",
+     "Holder Name": "Test Person One",
+     "Holder Type": "individual"
+    }
+   },
+   {
+    "row": 3,
+    "set": {
+     "Holder Code": "H-2",
+     "Holder Name": "Test Person Two",
+     "Holder Type": "individual"
+    }
+   },
+   {
+    "row": 4,
+    "set": {
+     "Holder Code": "H-3",
+     "Holder Name": "Test Person Three",
+     "Holder Type": "individual"
+    }
+   },
+   {
+    "row": 5,
+    "set": {
+     "Holder Code": "H-4",
+     "Holder Name": "Test HUF One",
+     "Holder Type": "huf"
+    }
+   },
+   {
+    "row": 6,
+    "set": {
+     "Holder Code": "H-5",
+     "Holder Name": "Test HUF Two",
+     "Holder Type": "huf"
+    }
+   }
+  ],
+  "Accounts": [
+   {
+    "row": 2,
+    "set": {
+     "Account Code": "DM-1",
+     "Holder Code": "H-1",
+     "Account Type": "demat",
+     "Provider": "Dummy Provider",
+     "Currency": "INR",
+     "Advised (Y/N)": "Y",
+     "Status": "active",
+     "Sleeve": "Core Equity"
+    }
+   },
+   {
+    "row": 3,
+    "set": {
+     "Account Code": "DM-2",
+     "Holder Code": "H-2",
+     "Account Type": "demat",
+     "Provider": "Dummy Provider",
+     "Currency": "INR",
+     "Advised (Y/N)": "Y",
+     "Status": "active",
+     "Sleeve": "Core Equity"
+    }
+   },
+   {
+    "row": 4,
+    "set": {
+     "Account Code": "PMS-1",
+     "Holder Code": "H-1",
+     "Account Type": "pms",
+     "Provider": "Dummy Provider",
+     "Currency": "INR",
+     "Advised (Y/N)": "Y",
+     "Status": "active",
+     "Sleeve": "PMS",
+     "Product": "Dummy PMS"
+    }
+   },
+   {
+    "row": 5,
+    "set": {
+     "Account Code": "PMS-2",
+     "Holder Code": "H-4",
+     "Account Type": "pms",
+     "Provider": "Dummy Provider",
+     "Currency": "INR",
+     "Advised (Y/N)": "Y",
+     "Status": "active",
+     "Sleeve": "PMS",
+     "Product": "Dummy PMS"
+    }
+   },
+   {
+    "row": 6,
+    "set": {
+     "Account Code": "MF-1",
+     "Holder Code": "H-1",
+     "Account Type": "mf_platform",
+     "Provider": "Dummy Provider",
+     "Currency": "INR",
+     "Advised (Y/N)": "Y",
+     "Status": "active",
+     "Sleeve": "Mutual Funds"
+    }
+   },
+   {
+    "row": 7,
+    "set": {
+     "Account Code": "MF-2",
+     "Holder Code": "H-3",
+     "Account Type": "mf_folio",
+     "Provider": "Dummy Provider",
+     "Currency": "INR",
+     "Advised (Y/N)": "Y",
+     "Status": "active",
+     "Sleeve": "Mutual Funds"
+    }
+   },
+   {
+    "row": 8,
+    "set": {
+     "Account Code": "ETF-1",
+     "Holder Code": "H-2",
+     "Account Type": "etf_demat",
+     "Provider": "Dummy Provider",
+     "Currency": "INR",
+     "Advised (Y/N)": "Y",
+     "Status": "active",
+     "Sleeve": "ETFs & Commodities"
+    }
+   },
+   {
+    "row": 9,
+    "set": {
+     "Account Code": "US-1",
+     "Holder Code": "H-1",
+     "Account Type": "us_broker",
+     "Provider": "Dummy Provider",
+     "Currency": "USD",
+     "Advised (Y/N)": "Y",
+     "Status": "active",
+     "Sleeve": "Global"
+    }
+   },
+   {
+    "row": 10,
+    "set": {
+     "Account Code": "OFF-1",
+     "Holder Code": "H-2",
+     "Account Type": "offshore_fund",
+     "Provider": "Dummy Provider",
+     "Currency": "USD",
+     "Advised (Y/N)": "Y",
+     "Status": "active",
+     "Sleeve": "Global"
+    }
+   },
+   {
+    "row": 11,
+    "set": {
+     "Account Code": "BK-1",
+     "Holder Code": "H-5",
+     "Account Type": "bank",
+     "Provider": "Dummy Provider",
+     "Currency": "INR",
+     "Advised (Y/N)": "Y",
+     "Status": "active",
+     "Sleeve": "Debt & Cash"
+    }
+   },
+   {
+    "row": 12,
+    "set": {
+     "Account Code": "MEMO-1",
+     "Holder Code": "H-3",
+     "Account Type": "demat",
+     "Provider": "Dummy Provider",
+     "Currency": "INR",
+     "Advised (Y/N)": "N",
+     "Status": "active",
+     "Sleeve": "Core Equity"
+    }
+   },
+   {
+    "row": 13,
+    "set": {
+     "Account Code": "MEMO-2",
+     "Holder Code": "H-4",
+     "Account Type": "mf_folio",
+     "Provider": "Dummy Provider",
+     "Currency": "INR",
+     "Advised (Y/N)": "N",
+     "Status": "active",
+     "Sleeve": "Mutual Funds"
+    }
+   },
+   {
+    "row": 14,
+    "set": {
+     "Account Code": "MEMO-3",
+     "Holder Code": "H-5",
+     "Account Type": "other",
+     "Provider": "Dummy Provider",
+     "Currency": "INR",
+     "Advised (Y/N)": "N",
+     "Status": "active"
+    }
+   }
+  ],
+  "Equity": [
+   {
+    "row": 2,
+    "set": {
+     "Account Code": "DM-1",
+     "As-of Date": "2026-11-30",
+     "Instrument Name": "Quillfern Motors",
+     "ISIN": "INEZZ0000015",
+     "Listed (Y/N)": "Y",
+     "Quantity": 100,
+     "Invested (₹)": 250000,
+     "Current Value (₹)": 310000
+    }
+   },
+   {
+    "row": 3,
+    "set": {
+     "Account Code": "DM-1",
+     "As-of Date": "2026-11-30",
+     "Instrument Name": "Vexmoor Chemicals",
+     "ISIN": "INEZZ0000023",
+     "Listed (Y/N)": "Y",
+     "Quantity": 40,
+     "Invested (₹)": 80000,
+     "Current Value (₹)": 61250.5
+    }
+   },
+   {
+    "row": 4,
+    "set": {
+     "Account Code": "DM-1",
+     "As-of Date": "2026-11-30",
+     "Instrument Name": "Info Outside Advice",
+     "ISIN": "INEZZ0000031",
+     "Listed (Y/N)": "Y",
+     "Quantity": 10,
+     "Invested (₹)": 30000,
+     "Current Value (₹)": 52000,
+     "Advised (Y/N)": "N"
+    }
+   },
+   {
+    "row": 5,
+    "set": {
+     "Account Code": "DM-1",
+     "As-of Date": "2026-11-30",
+     "Instrument Name": "Zephyr Unlisted Works",
+     "Listed (Y/N)": "N",
+     "Quantity": 500,
+     "Invested (₹)": 125000,
+     "Current Value (₹)": 0
+    }
+   },
+   {
+    "row": 6,
+    "set": {
+     "Account Code": "DM-2",
+     "As-of Date": "2026-11-28",
+     "Instrument Name": "Quillfern Motors",
+     "ISIN": "INEZZ0000015",
+     "Listed (Y/N)": "Y",
+     "Quantity": 60,
+     "Invested (₹)": 162000,
+     "Current Value (₹)": 186000
+    }
+   },
+   {
+    "row": 7,
+    "set": {
+     "Account Code": "PMS-1",
+     "As-of Date": "2026-11-30",
+     "Instrument Name": "Tallowmere Bank",
+     "ISIN": "INEZZ0000064",
+     "Listed (Y/N)": "Y",
+     "Quantity": 220,
+     "Invested (₹)": 440000,
+     "Current Value (₹)": 502000
+    }
+   },
+   {
+    "row": 8,
+    "set": {
+     "Account Code": "PMS-1",
+     "As-of Date": "2026-11-30",
+     "Instrument Name": "Oxbridge Pharma",
+     "ISIN": "INEZZ0000072",
+     "Listed (Y/N)": "Y",
+     "Quantity": 75,
+     "Invested (₹)": 150000,
+     "Current Value (₹)": 133750
+    }
+   },
+   {
+    "row": 9,
+    "set": {
+     "Account Code": "PMS-2",
+     "As-of Date": "2026-11-27",
+     "Instrument Name": "Hollowbrook Steel",
+     "ISIN": "INEZZ0000080",
+     "Listed (Y/N)": "Y",
+     "Quantity": 500,
+     "Invested (₹)": 300000,
+     "Current Value (₹)": 345000
+    }
+   },
+   {
+    "row": 10,
+    "set": {
+     "Account Code": "MEMO-1",
+     "As-of Date": "2026-11-30",
+     "Instrument Name": "Thistledown Retail",
+     "ISIN": "INEZZ0000148",
+     "Listed (Y/N)": "Y",
+     "Quantity": 30,
+     "Invested (₹)": 45000,
+     "Current Value (₹)": 39900
+    }
+   }
+  ],
+  "ETFs": [
+   {
+    "row": 2,
+    "set": {
+     "Account Code": "DM-1",
+     "As-of Date": "2026-11-30",
+     "Instrument Name": "Kestrel Equity ETF",
+     "ISIN": "INFZZ0000046",
+     "ETF Type": "equity",
+     "Quantity": 200,
+     "Invested (₹)": 40000,
+     "Current Value (₹)": 46000
+    }
+   },
+   {
+    "row": 3,
+    "set": {
+     "Account Code": "ETF-1",
+     "As-of Date": "2026-11-30",
+     "Instrument Name": "Kestrel Equity ETF",
+     "ISIN": "INFZZ0000046",
+     "ETF Type": "equity",
+     "Quantity": 120,
+     "Invested (₹)": 26400,
+     "Current Value (₹)": 27600
+    }
+   },
+   {
+    "row": 4,
+    "set": {
+     "Account Code": "ETF-1",
+     "As-of Date": "2026-11-30",
+     "Instrument Name": "Goldcrest Bullion ETF",
+     "ISIN": "INFZZ0000129",
+     "ETF Type": "gold",
+     "Quantity": 400,
+     "Invested (₹)": 24000,
+     "Current Value (₹)": 31200
+    }
+   },
+   {
+    "row": 5,
+    "set": {
+     "Account Code": "ETF-1",
+     "As-of Date": "2026-11-30",
+     "Instrument Name": "Silverthorn Bullion ETF",
+     "ISIN": "INFZZ0000137",
+     "ETF Type": "silver",
+     "Quantity": 300,
+     "Invested (₹)": 21000,
+     "Current Value (₹)": 25500
+    }
+   }
+  ],
+  "REITs & InvITs": [
+   {
+    "row": 2,
+    "set": {
+     "Account Code": "DM-2",
+     "As-of Date": "2026-11-28",
+     "Instrument Name": "Marlowe Office Trust",
+     "ISIN": "INEZZ0000056",
+     "Type": "reit",
+     "Quantity": 300,
+     "Invested (₹)": 96000,
+     "Current Value (₹)": 103500
+    }
+   },
+   {
+    "row": 3,
+    "set": {
+     "Account Code": "DM-2",
+     "As-of Date": "2026-11-28",
+     "Instrument Name": "Riverrun Infra",
+     "Type": "invit",
+     "Quantity": 150,
+     "Invested (₹)": 18000,
+     "Current Value (₹)": 17250
+    }
+   }
+  ],
+  "Cash & Others": [
+   {
+    "row": 2,
+    "set": {
+     "Account Code": "PMS-1",
+     "As-of Date": "2026-11-30",
+     "Description": "Portfolio bank balance",
+     "Type": "cash",
+     "Current Value (₹)": 24500
+    }
+   },
+   {
+    "row": 3,
+    "set": {
+     "Account Code": "PMS-1",
+     "As-of Date": "2026-11-30",
+     "Description": "Charges payable",
+     "Type": "payable",
+     "Current Value (₹)": -3250
+    }
+   },
+   {
+    "row": 4,
+    "set": {
+     "Account Code": "PMS-2",
+     "As-of Date": "2026-11-27",
+     "Description": "Cash with manager",
+     "Type": "cash",
+     "Current Value (₹)": 9000
+    }
+   },
+   {
+    "row": 5,
+    "set": {
+     "Account Code": "BK-1",
+     "As-of Date": "2026-11-30",
+     "Description": "Savings balance",
+     "Type": "cash",
+     "Current Value (₹)": 75000
+    }
+   },
+   {
+    "row": 6,
+    "set": {
+     "Account Code": "BK-1",
+     "As-of Date": "2026-11-30",
+     "Description": "One-year deposit",
+     "Type": "fd",
+     "Invested (₹)": 100000,
+     "Current Value (₹)": 107000
+    }
+   },
+   {
+    "row": 7,
+    "set": {
+     "Account Code": "MEMO-3",
+     "As-of Date": "2026-11-30",
+     "Description": "Loan to a relative",
+     "Type": "other",
+     "Invested (₹)": 250000,
+     "Current Value (₹)": 250000
+    }
+   }
+  ],
+  "Mutual Funds": [
+   {
+    "row": 2,
+    "set": {
+     "Account Code": "MF-1",
+     "As-of Date": "2026-11-30",
+     "Scheme Name": "Lanternfish Flexi Cap Fund",
+     "ISIN": "INFZZ0000095",
+     "Folio": "F-1",
+     "Units": 1523.4567,
+     "Invested (₹)": 150000,
+     "Current Value (₹)": 188432.77
+    }
+   },
+   {
+    "row": 3,
+    "set": {
+     "Account Code": "MF-1",
+     "As-of Date": "2026-11-30",
+     "Scheme Name": "Copperleaf Liquid Fund",
+     "ISIN": "INFZZ0000103",
+     "Folio": "F-1",
+     "Units": 88.12345678,
+     "Invested (₹)": 200000,
+     "Current Value (₹)": 206110.25,
+     "Advised (Y/N)": "N"
+    }
+   },
+   {
+    "row": 4,
+    "set": {
+     "Account Code": "MF-2",
+     "As-of Date": "2026-11-20",
+     "Scheme Name": "Saffronhill Small Cap Fund",
+     "ISIN": "INFZZ0000111",
+     "Folio": "F-1",
+     "Units": 910.5,
+     "Invested (₹)": 90000,
+     "Current Value (₹)": 84500
+    }
+   },
+   {
+    "row": 5,
+    "set": {
+     "Account Code": "MEMO-2",
+     "As-of Date": "2026-11-30",
+     "Scheme Name": "Bramblewick Hybrid Fund",
+     "ISIN": "INFZZ0000152",
+     "Folio": "F-1",
+     "Units": 400,
+     "Invested (₹)": 40000,
+     "Current Value (₹)": 47750
+    }
+   }
+  ],
+  "Global & Offshore": [
+   {
+    "row": 2,
+    "set": {
+     "Account Code": "US-1",
+     "As-of Date": "2026-11-25",
+     "Instrument Name": "Norwick Software Inc",
+     "ISIN / Ticker": "NWKX",
+     "Type": "us_equity",
+     "Quantity / Shares": 12.5,
+     "Invested (native)": 2500,
+     "Current Value (native)": 3120.4,
+     "Currency": "USD",
+     "FX Rate to INR": 88.5
+    }
+   },
+   {
+    "row": 3,
+    "set": {
+     "Account Code": "US-1",
+     "As-of Date": "2026-11-25",
+     "Instrument Name": "Pemberton Devices Inc",
+     "ISIN / Ticker": "PMBX",
+     "Type": "us_equity",
+     "Quantity / Shares": 4,
+     "Invested (native)": 900,
+     "Current Value (native)": 812,
+     "Currency": "USD",
+     "FX Rate to INR": 88.5
+    }
+   },
+   {
+    "row": 4,
+    "set": {
+     "Account Code": "OFF-1",
+     "As-of Date": "2026-10-31",
+     "Instrument Name": "Eastgate Offshore Fund",
+     "ISIN / Ticker": "EGOFF",
+     "Type": "offshore_fund",
+     "Quantity / Shares": 1250.75,
+     "Invested (native)": 20000,
+     "Current Value (native)": 22400,
+     "Currency": "USD",
+     "FX Rate to INR": 87.25
+    }
+   }
+  ],
+  "PMS Summary": [
+   {
+    "row": 2,
+    "set": {
+     "Account Code": "PMS-1",
+     "As-of Date": "2026-11-30",
+     "Product": "Dummy PMS",
+     "Total Portfolio Value (₹)": 657000
+    }
+   },
+   {
+    "row": 3,
+    "set": {
+     "Account Code": "PMS-2",
+     "As-of Date": "2026-11-27",
+     "Product": "Dummy PMS",
+     "Total Portfolio Value (₹)": 361500
+    }
+   }
+  ],
+  "Notes & Reconciliation": [
+   {
+    "row": 2,
+    "set": {
+     "Topic": "PMS tie-out",
+     "Account Code": "PMS-2",
+     "Note": "The statement counts an accrued dividend of 7,500."
+    }
+   }
+  ]
+ },
+ "expected": {
+  "accounts": {
+   "DM-1": {
+    "advised": true,
+    "invested": "525000",
+    "value": "469250.5",
+    "pnl": "-55749.5"
+   },
+   "DM-2": {
+    "advised": true,
+    "invested": "276000",
+    "value": "306750",
+    "pnl": "30750"
+   },
+   "PMS-1": {
+    "advised": true,
+    "invested": "590000",
+    "value": "657000",
+    "pnl": "45750"
+   },
+   "PMS-2": {
+    "advised": true,
+    "invested": "300000",
+    "value": "354000",
+    "pnl": "45000"
+   },
+   "MF-1": {
+    "advised": true,
+    "invested": "350000",
+    "value": "394543.02",
+    "pnl": "44543.02"
+   },
+   "MF-2": {
+    "advised": true,
+    "invested": "90000",
+    "value": "84500",
+    "pnl": "-5500"
+   },
+   "ETF-1": {
+    "advised": true,
+    "invested": "71400",
+    "value": "84300",
+    "pnl": "12900"
+   },
+   "US-1": {
+    "advised": true,
+    "invested": "300900.0",
+    "value": "348017.40",
+    "pnl": "47117.40"
+   },
+   "OFF-1": {
+    "advised": true,
+    "invested": "1745000.00",
+    "value": "1954400.00",
+    "pnl": "209400.00"
+   },
+   "BK-1": {
+    "advised": true,
+    "invested": "100000",
+    "value": "182000",
+    "pnl": "7000"
+   },
+   "MEMO-1": {
+    "advised": false,
+    "invested": "45000",
+    "value": "39900",
+    "pnl": "-5100"
+   },
+   "MEMO-2": {
+    "advised": false,
+    "invested": "40000",
+    "value": "47750",
+    "pnl": "7750"
+   },
+   "MEMO-3": {
+    "advised": false,
+    "invested": "250000",
+    "value": "250000",
+    "pnl": "0"
+   }
+  },
+  "sleeves": {
+   "Core Equity": {
+    "invested": "846000",
+    "value": "815900.5",
+    "pnl": "-30099.5"
+   },
+   "PMS": {
+    "invested": "890000",
+    "value": "1011000",
+    "pnl": "90750"
+   },
+   "Mutual Funds": {
+    "invested": "480000",
+    "value": "526793.02",
+    "pnl": "46793.02"
+   },
+   "ETFs & Commodities": {
+    "invested": "71400",
+    "value": "84300",
+    "pnl": "12900"
+   },
+   "Global": {
+    "invested": "2045900.00",
+    "value": "2302417.40",
+    "pnl": "256517.40"
+   },
+   "Debt & Cash": {
+    "invested": "100000",
+    "value": "182000",
+    "pnl": "7000"
+   },
+   "No sleeve": {
+    "invested": "250000",
+    "value": "250000",
+    "pnl": "0"
+   }
+  },
+  "advised": {
+   "invested": "4118300.00",
+   "value": "4576650.67",
+   "pnl": "353100.67"
+  },
+  "memo": {
+   "invested": "565000",
+   "value": "595760.25",
+   "pnl": "30760.25"
+  },
+  "lines": 28
+ }
+}
