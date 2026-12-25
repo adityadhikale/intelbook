@@ -21,7 +21,9 @@ from app.template.spec import LoadedSpec, load_spec
 from app.template.validate import (
     KnownCodes,
     Limits,
+    StoredAccount,
     isin_check_digit_ok,
+    product_key,
     referenced_codes,
     validate,
 )
@@ -508,3 +510,85 @@ def test_a_code_held_by_this_client_and_another_is_this_clients(blank: bytes) ->
 
     known = KnownCodes(accounts=frozenset({"SAME"}), accounts_elsewhere=frozenset({"SAME"}))
     assert run(blank, change, known) == []
+
+
+# --- what the commit would refuse to save (E-216 to E-219, E-241) -----------------------------
+
+
+STORED = {
+    "OPEN": StoredAccount("pms", True, "active", date(2020, 1, 1)),
+    "SHUT": StoredAccount("demat", False, "closed", date(2020, 1, 1), date(2026, 6, 30)),
+}
+
+
+def _saved(blank: bytes, code: str = "A1", **values: Any) -> list[tuple[str, str]]:
+    def change(wb: Workbook) -> None:
+        holder(wb, 2)
+        account(wb, 2, code, **values)
+
+    known = KnownCodes(accounts=frozenset(STORED), stored=STORED)
+    return [(i.code, i.message.removeprefix("Accounts row 2: ")) for i in run(blank, change, known)]
+
+
+ACTIVE_WITH_DATE = (
+    "an Active account cannot have a Closed On date. Set Status to Closed, or clear the date."
+)
+
+
+@pytest.mark.parametrize(
+    ("code", "values", "expected"),
+    [
+        ("A1", {"account_type": "pms"}, [("E-216", "Product is required for a PMS account.")]),
+        ("A1", {"account_type": "pms", "product": "Dummy Fund"}, []),
+        ("OPEN", {"account_type": "pms"}, []),  # IntelBook has its product
+        ("SHUT", {"account_type": "pms", "status": "closed", "closed_on": date(2026, 6, 30)},
+         [("E-216", "Product is required for a PMS account.")]),
+        ("A1", {"closed_on": date(2026, 6, 30)}, [("E-217", ACTIVE_WITH_DATE)]),
+        ("SHUT", {}, [("E-217", "this account is closed in IntelBook. Reopen it in the portal "
+                       "first.")]),
+        ("A1", {"status": "closed", "closed_on": date(2026, 12, 19)},
+         [("E-218", "Closed On 19-Dec-2026 is in the future.")]),
+        ("A1", {"status": "closed", "closed_on": TODAY}, []),
+        ("A1", {"opened_on": date(2026, 12, 19)},
+         [("E-218", "Opened On 19-Dec-2026 is in the future.")]),
+        ("A1", {"status": "closed", "opened_on": date(2026, 5, 2), "closed_on": date(2026, 5, 1)},
+         [("E-218", "Closed On is before Opened On.")]),
+        ("OPEN", {"account_type": "pms", "status": "closed", "closed_on": date(2019, 1, 1)},
+         [("E-218", "Closed On is before Opened On.")]),  # opened in IntelBook in 2020
+    ],
+)  # fmt: skip
+def test_an_account_the_commit_would_refuse(
+    blank: bytes, code: str, values: dict[str, Any], expected: list[tuple[str, str]]
+) -> None:
+    assert _saved(blank, code, **values) == expected
+
+
+def test_a_product_must_be_in_the_list(blank: bytes) -> None:
+    def change(wb: Workbook) -> None:
+        holder(wb, 2)
+        account(wb, 2, product="  dummy FUND ")
+        account(wb, 3, "A2", product="Dumy Fund")
+
+    # Saved in the portal with two spaces: a cell never reads that way.
+    known = KnownCodes(products=frozenset({product_key("Dummy  Fund")}))
+    (issue,) = run(blank, change, known)
+    assert (issue.code, issue.sheet, issue.row) == ("E-219", "Accounts", 3)
+    assert issue.message == (
+        "Accounts row 3: product 'Dumy Fund' is not in IntelBook. Choose one from the list, or "
+        "ask an Admin to add it."
+    )
+    assert run(blank, change) == []  # the list is not known: not checked
+
+
+def test_two_pms_summaries_for_one_date(blank: bytes) -> None:
+    def change(wb: Workbook) -> None:
+        base(wb)
+        for row, day in ((2, 1), (3, 2), (4, 1)):
+            put(wb, "PMS Summary", row, account_code="A1", as_of_date=date(2026, 12, day),
+                product="Dummy Fund", total_value=100)  # fmt: skip
+
+    (issue,) = run(blank, change)
+    assert (issue.code, issue.level, issue.row) == ("E-241", "error", 4)
+    assert issue.message == (
+        "PMS Summary rows 2, 4: two summaries for A1 on 01-Dec-2026. Keep one."
+    )

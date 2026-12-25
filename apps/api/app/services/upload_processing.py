@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.models.account import Account
 from app.models.client import Client
 from app.models.holder import Holder
+from app.models.product import Product
 from app.models.setting import Setting
 from app.models.upload import Upload, UploadChange, UploadIssue
 from app.models.user import User
@@ -34,7 +35,15 @@ from app.storage.file_store import FileStore
 from app.template.changeset import ChangeSet
 from app.template.reader import Issue, ReadResult, read_workbook
 from app.template.spec import LoadedSpec
-from app.template.validate import KnownCodes, Limits, referenced_codes, validate
+from app.template.validate import (
+    AS_SAVED,
+    KnownCodes,
+    Limits,
+    StoredAccount,
+    product_key,
+    referenced_codes,
+    validate,
+)
 
 logger = logging.getLogger("intelbook.uploads")
 SpecLoader = Callable[[str], LoadedSpec]
@@ -250,18 +259,21 @@ def _chunks(codes: set[str]) -> list[list[str]]:
 async def _known_codes(db: AsyncSession, client: Client | None, result: ReadResult) -> KnownCodes:
     """Which of the codes the file mentions exist for this client, and which only elsewhere."""
     accounts, holders = referenced_codes(result)
-    mine_a: set[str] = set()
+    mine_a: dict[str, StoredAccount] = {}
     other_a: set[str] = set()
     mine_h: set[str] = set()
     other_h: set[str] = set()
     for chunk in _chunks(accounts):
-        rows = await db.execute(
-            select(Account.account_code, Account.client_id).where(
-                Account.account_code.in_(chunk), Account.is_deleted.is_(False)
-            )
+        found = await db.execute(
+            select(Account).where(Account.account_code.in_(chunk), Account.is_deleted.is_(False))
         )
-        for code, owner in rows:
-            (mine_a if client is not None and owner == client.id else other_a).add(code)
+        for a in found.scalars():
+            if client is None or a.client_id != client.id:
+                other_a.add(a.account_code)
+                continue
+            mine_a[a.account_code] = StoredAccount(
+                a.account_type, a.product_id is not None, a.status, a.opened_on, a.closed_on
+            )
     for chunk in _chunks(holders):
         rows = await db.execute(
             select(Holder.holder_code, Holder.client_id).where(
@@ -270,11 +282,14 @@ async def _known_codes(db: AsyncSession, client: Client | None, result: ReadResu
         )
         for code, owner in rows:
             (mine_h if client is not None and owner == client.id else other_h).add(code)
+    products = await db.execute(select(Product.name).where(Product.is_deleted.is_(False)))
     return KnownCodes(
         accounts=frozenset(mine_a),
         holders=frozenset(mine_h),
         accounts_elsewhere=frozenset(other_a),
         holders_elsewhere=frozenset(other_h),
+        stored=mine_a,
+        products=frozenset(product_key(name) for name in products.scalars()),
     )
 
 
@@ -399,6 +414,9 @@ async def _analyse(
             if i.level != "decision" or (i.sheet, i.row) not in change_set.closed
         )
         issues.extend(change_set.issues)
+        # The commit does not touch a row that is as IntelBook has it, so it cannot refuse it.
+        as_it_is = {(r.sheet, r.row) for r in change_set.others if r.change_type == "unchanged"}
+        issues = [i for i in issues if i.code not in AS_SAVED or (i.sheet, i.row) not in as_it_is]
     return Analysis(issues, change_set, version)
 
 

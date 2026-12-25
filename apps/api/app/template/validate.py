@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
@@ -18,12 +19,24 @@ from typing import Any
 
 from app.core.security.pan import pan_matches_type
 from app.template.holdingline import slot_of
+from app.template.normalise import clean_text
 from app.template.reader import Issue, ReadResult, Row, shown
 from app.template.spec import Sheet
 
 ISIN_SHAPE = re.compile(r"^[A-Z]{2}[A-Z0-9]{9}[0-9]$")
 PLAN_TOTAL_TOLERANCE = Decimal("0.5")
 HUNDRED = Decimal(100)
+
+
+@dataclass(frozen=True)
+class StoredAccount:
+    """An account as IntelBook has it. A blank cell in the file keeps these values."""
+
+    account_type: str
+    has_product: bool
+    status: str
+    opened_on: date | None = None
+    closed_on: date | None = None
 
 
 @dataclass(frozen=True)
@@ -35,6 +48,8 @@ class KnownCodes:
     holders: frozenset[str] = frozenset()
     accounts_elsewhere: frozenset[str] = frozenset()
     holders_elsewhere: frozenset[str] = frozenset()
+    stored: Mapping[str, StoredAccount] = field(default_factory=dict)  # this client's, by code
+    products: frozenset[str] | None = None  # `product_key` of each; None: not known, not checked
 
 
 @dataclass(frozen=True)
@@ -78,6 +93,12 @@ def _code(value: Any) -> str | None:
         value = format(value.normalize(), "f")
     text = str(value).strip().upper()
     return text or None
+
+
+def product_key(name: Any) -> str:
+    """How the review and the commit find a product by its name: cleaned as a cell is read, so a
+    name saved with two spaces is still found."""
+    return (clean_text(name) or "").casefold()
 
 
 def _when(value: date) -> str:
@@ -126,6 +147,8 @@ def validate(
     _dates(run, sheets)
     _holders(run, sheets)
     _accounts(run, sheets)
+    _products(run, sheets)
+    _pms_summaries(run, sheets)
     _isins(run, sheets)
     _duplicate_lines(run, sheets)
     _fx(run, sheets)
@@ -325,6 +348,87 @@ def _accounts(run: _Run, sheets: list[Sheet]) -> None:
                     f"{sheet.name} row {row.number}: Closed On is required when Status = Closed.",
                     sheet.name,
                     row.number,
+                )
+            _account_as_saved(run, sheet, row)
+
+
+# Reported only for rows the commit would write (PLAN.md §11.2).
+AS_SAVED = frozenset({"E-216", "E-217", "E-218", "E-219"})
+
+
+def _account_as_saved(run: _Run, sheet: Sheet, row: Row) -> None:
+    """What `services/accounts.py` refuses to save: the row laid over the account IntelBook has."""
+    keys = ("account_type", "product", "status", "opened_on", "closed_on")
+    if any(_failed(run, sheet, row, key) for key in keys):
+        return
+    v, where = row.values, f"{sheet.name} row {row.number}"
+    old = run.known.stored.get(_code(v.get("account_code")) or "")
+
+    def add(code: str, text: str) -> None:
+        run.add(code, "error", f"{where}: {text}", sheet.name, row.number)
+
+    kind = v.get("account_type") or (old.account_type if old else None)
+    if kind == "pms" and not v.get("product") and not (old and old.has_product):
+        add("E-216", "Product is required for a PMS account.")
+    status = v.get("status") or (old.status if old else "active")
+    opened = v.get("opened_on") or (old.opened_on if old else None)
+    closed = v.get("closed_on") or (old.closed_on if old else None)
+    if status == "active" and closed is not None:
+        if old is not None and old.status == "closed":
+            add("E-217", "this account is closed in IntelBook. Reopen it in the portal first.")
+        else:
+            add(
+                "E-217",
+                "an Active account cannot have a Closed On date. Set Status to Closed, or "
+                "clear the date.",
+            )
+    for label, day in (("Opened On", opened), ("Closed On", closed)):
+        if isinstance(day, date) and day > run.today:
+            add("E-218", f"{label} {_when(day)} is in the future.")
+    if isinstance(opened, date) and isinstance(closed, date) and closed < opened:
+        add("E-218", "Closed On is before Opened On.")
+
+
+def _products(run: _Run, sheets: list[Sheet]) -> None:
+    if run.known.products is None:
+        return
+    for sheet in sheets:
+        if all(c.key != "product" for c in sheet.columns):
+            continue
+        for row in _rows(run, sheet):
+            name = row.values.get("product")
+            if name and product_key(name) not in run.known.products:
+                run.add(
+                    "E-219",
+                    "error",
+                    f"{sheet.name} row {row.number}: product '{shown(str(name))}' is not in "
+                    "IntelBook. Choose one from the list, or ask an Admin to add it.",
+                    sheet.name,
+                    row.number,
+                )
+
+
+def _pms_summaries(run: _Run, sheets: list[Sheet]) -> None:
+    for sheet in sheets:
+        if not (sheet.apply == "upsert_by_key" and sheet.key == ["account_code", "as_of_date"]):
+            continue
+        seen: dict[tuple[str, date], list[int]] = defaultdict(list)
+        for row in _rows(run, sheet):
+            code, day = _code(row.values.get("account_code")), row.values.get("as_of_date")
+            if code and isinstance(day, date):
+                seen[(code, day)].append(row.number)
+        for (code, day), numbers in seen.items():
+            if len(numbers) > 1:
+                where = ", ".join(str(n) for n in numbers[:8])
+                more = f" and {len(numbers) - 8} more" if len(numbers) > 8 else ""
+                count = "two" if len(numbers) == 2 else f"{len(numbers):,}"
+                run.add(
+                    "E-241",
+                    "error",
+                    f"{sheet.name} rows {where}{more}: {count} summaries for {shown(code)} on "
+                    f"{_when(day)}. Keep one.",
+                    sheet.name,
+                    numbers[1],
                 )
 
 

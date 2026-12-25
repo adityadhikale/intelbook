@@ -49,8 +49,10 @@ from app.services.audit import AuditEvent, write_audit
 from app.services.auth import AuthContext, RequestInfo
 from app.services.clients import IST
 from app.template.holdingline import CommitError
+from app.template.normalise import clean_text
 from app.template.reader import Row
 from app.template.sheetdiff import PLAN_SHEET, plan_groups
+from app.template.validate import product_key
 
 MASKED = re.compile(r"^X{6}[A-Z0-9]{4}$", re.IGNORECASE)
 MANAGER_TERMS = ("operation_fee_pct", "management_fee_pct", "performance_fee_pct", "hurdle_pct")
@@ -120,7 +122,10 @@ class Applier:
         for product in (
             await self.db.execute(select(Product).where(Product.is_deleted.is_(False)))
         ).scalars():
-            self.products[product.name.casefold()] = product
+            key = product_key(product.name)
+            # Of two names that differ only in spacing, a cell means the one written cleanly.
+            if key not in self.products or product.name == clean_text(product.name):
+                self.products[key] = product
 
     def holder(self, code: Any, where: str) -> Holder:
         found = self.holders.get(str(code or "").strip().upper())
@@ -135,7 +140,7 @@ class Applier:
         return found
 
     def product(self, name: Any, where: str) -> Product:
-        found = self.products.get(str(name or "").strip().casefold())
+        found = self.products.get(product_key(name))
         if found is None:
             raise CommitError(f"{where}: the product {name} is not in IntelBook.")
         return found
@@ -808,7 +813,7 @@ async def _plans(a: Applier) -> None:
 def _plan_line(a: Applier, plan: AllocationPlan, row: Row, where: str) -> AllocationPlanLine:
     v = row.values
     target = str(v.get("target") or "").strip()
-    product = a.products.get(target.casefold())
+    product = a.products.get(product_key(target))
     cr = v.get("target_amount_cr")
     for label, value, limit in (
         ("Target %", v.get("target_pct"), Decimal(1000)),

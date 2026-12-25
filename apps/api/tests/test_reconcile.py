@@ -305,11 +305,10 @@ def test_errors_of_the_template_stop_it_from_passing(
 
 
 def test_a_pms_account_without_its_product_is_an_error(blank: bytes) -> None:
-    """The commit refuses it, so a file that has one is not ready."""
     data = golden("pms_and_funds")
     del data["cells"]["Accounts"][0]["set"]["Product"]
     _, errors = from_file(filled(blank, data["cells"]), loader, DAY)
-    assert [(i.sheet, i.row) for i in errors] == [("Accounts", 2)]
+    assert [(i.code, i.sheet, i.row) for i in errors] == [("E-216", "Accounts", 2)]
 
 
 @pytest.mark.parametrize(

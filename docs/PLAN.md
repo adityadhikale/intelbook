@@ -1,4 +1,4 @@
-# IntelBook — Product Requirements & Technical Plan (v1.8)
+# IntelBook — Product Requirements & Technical Plan (v1.9)
 
 Internal portfolio data platform for CREST. Single source of truth for the development team: product scope, data model, template, flows, architecture, security, testing and delivery plan.
 
@@ -19,6 +19,7 @@ Internal portfolio data platform for CREST. Single source of truth for the devel
 | **1.6** | **16-Dec-2026** | **CREST** | **Client ID format `CCL-000001`. Client classification by business line (RIA, PMS, Outer PMS) with a category per line. Product list replaced by the CREST fund list grouped by business line. Storage is Supabase only until the Azure move. Appendix A3 lists the v1.6 changes.** |
 | **1.7** | **23-Dec-2026** | **CREST** | **Report PDFs are drawn with ReportLab instead of WeasyPrint, which needs system libraries on Windows and on the host (M10, §20.1, §20.2, §20.7, §26.1). What each report section shows and leaves out is written down in M10; `ib_reports` gains `is_draft`, `file_size` and `failure_detail` (§18.9).** |
 | **1.8** | **24-Dec-2026** | **CREST** | **Until Stage 2 the nightly audit check, session clean-up and upload expiry run in `ib-worker` after 01:00 IST, not in a separate `ib-nightly` cron job (§21.0). Every active Admin is emailed when a full PAN is shown or the audit chain breaks (§23.3).** |
+| **1.9** | **25-Dec-2026** | **CREST** | **The upload review reports what the commit would refuse: E-216 to E-219 and E-241. The codes D-105, E-299, W-299 and I-299 are written down (§11).** |
 
 ### 0.2 How to read this document
 
@@ -864,6 +865,10 @@ All rules have a stable code; messages are shown with sheet, row and column. **E
 | E-103 | Error | Required column missing, renamed or moved | "<Sheet>: column '<header>' is missing or out of order." |
 | E-104 | Error | Client ID in Client sheet ≠ `_meta` | "Client ID in the Client sheet (<A>) does not match this file (<B>)." |
 | W-110 | Warning | Extra columns present | "<Sheet>: extra columns will be ignored: <list>." |
+| D-105 | Decision | The Client ID is not in IntelBook (asked once the file has no errors) | "Create new client <X>? No client has this ID yet. If you confirm, IntelBook creates it from the Client sheet and checks the rest of the file against it." |
+| E-299 | Error | More than 1,000 problems, and errors, decisions or suggested instruments are among those not listed | "<N> more problems in this file are not listed: <codes>." |
+| W-299 | Warning | More than 1,000 problems, and only warnings and notes are not listed. Acknowledged on every run | "<N> more warnings and notes are not listed: <codes>." |
+| I-299 | Info | More than 1,000 problems, and only notes are not listed | "<N> more notes are not listed: <codes>." |
 
 ### 11.2 Field rules
 
@@ -885,12 +890,19 @@ All rules have a stable code; messages are shown with sheet, row and column. **E
 | E-214 | Error | PAN format invalid | "Holders row <N>: PAN '<X>' is not valid." |
 | W-121 | Warning | PAN 4th character does not match Holder Type | "Holders row <N>: PAN type does not match Holder Type <T>." |
 | E-215 | Error | Closed On missing for a closed account | "Accounts row <N>: Closed On is required when Status = Closed." |
+| E-216 | Error | PMS account with no product, in the file or in IntelBook | "Accounts row <N>: Product is required for a PMS account." |
+| E-217 | Error | Status = Active with a Closed On date. A closed account is reopened in the portal, because a blank cell never erases its date | "Accounts row <N>: an Active account cannot have a Closed On date. Set Status to Closed, or clear the date." / "Accounts row <N>: this account is closed in IntelBook. Reopen it in the portal first." |
+| E-218 | Error | Opened On or Closed On in the future, or Closed On before Opened On | "Accounts row <N>: Closed On <X> is in the future." / "Accounts row <N>: Closed On is before Opened On." |
+| E-219 | Error | Product not in the product list (Accounts, PMS Summary, Products & Fees) | "<Sheet> row <N>: product '<X>' is not in IntelBook. Choose one from the list, or ask an Admin to add it." |
 | E-220 | Error | ISIN fails format or check digit | "<Sheet> row <N>: ISIN '<X>' is not valid. Leave blank if unknown." |
 | E-230 | Error | Allocation line without Target Amount and Target % | "Allocation Plan row <N>: give a Target Amount or a Target %." |
 | W-231 | Warning | Plan Target % total ≠ 100% (±0.5) | "Plan '<name>' targets add up to <X>%." |
 | E-240 | Error | Same instrument twice for one account + date | "<Sheet> rows <a>, <b>: <instrument> appears twice for <account> on <date>. Combine them." |
+| E-241 | Error | Two or more PMS Summary rows for one account and date | "PMS Summary rows <a>, <b>: two summaries for <account> on <date>. Keep one." |
 | E-250 | Error | Advisory ID belongs to another client or does not exist | "<Sheet> row <N>: ID <X> is not a record of this client." |
 | E-260 | Error | FX Rate missing or ≤ 0 for non-INR row | "<Sheet> row <N>: FX Rate to INR is required for <CCY>." |
+
+E-216 to E-219 are reported only for rows that add or change something: a row that is as IntelBook has it is never refused.
 
 ### 11.3 Holdings, tie-out and reasonableness
 

@@ -14,6 +14,7 @@ from openpyxl import Workbook, load_workbook
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from tests.fill_template import fill
 from tests.test_uploads import (  # noqa: F401  (fixtures and helpers)
     BASE,
     Tokens,
@@ -329,3 +330,84 @@ async def test_holdings_for_an_unknown_account_still_block_the_commit(
     # An error (E-207: the account is nowhere) or the new-account blocker: never committable.
     assert client.post(f"{BASE}/uploads/{uid}/commit", headers=tokens["analyst"]).status_code == 409
     assert "errors" in codes
+
+
+async def test_the_review_reports_what_the_commit_would_refuse(
+    client: TestClient, tokens: Tokens, factory: async_sessionmaker[AsyncSession], files: Any
+) -> None:
+    """E-216 to E-219: against the account as IntelBook has it, and never for a row that is as
+    IntelBook has it (here a summary whose product was deleted since)."""
+    tag = uuid.uuid4().hex[:6]
+    made = [
+        client.post(
+            f"{BASE}/products",
+            json={"name": f"{name} {tag}", "businessLine": "pms", "productType": "pms"},
+            headers=tokens["admin"],
+        ).json()["data"]
+        for name in ("Kept  Fund", "Gone Fund")  # two spaces, as someone may type
+    ]
+    kept, gone = made[0]["name"], made[1]["name"]
+    cid, _ = _new_client(client, tokens)
+    common = {"Holder Code": "H-R1", "Provider": "Test", "Currency": "INR", "Advised (Y/N)": "Y"}
+    pms = {**common, "Account Code": "ACC-R1", "Account Type": "pms", "Status": "active"}
+    shut = {**common, "Account Code": "ACC-R2", "Account Type": "demat"}
+    summary = {
+        "Account Code": "ACC-R1", "As-of Date": date(2026, 12, 1), "Product": gone,
+        "Total Portfolio Value (₹)": 100,
+    }  # fmt: skip
+
+    def fresh(*accounts: dict[str, Any], summaries: list[dict[str, Any]]) -> bytes:
+        wb = load_workbook(BytesIO(_download(client, tokens, cid, "blank")))
+        client_fields = {"Client Name": "Dummy", "Client Type": "family", "Status": "active"}
+        fill(wb, {"Client": [{"set": client_fields}]})
+        _fill(wb, "Holders", 2, {
+            "Holder Code": "H-R1", "Holder Name": "Dummy", "Holder Type": "individual",
+        })  # fmt: skip
+        for row, values in enumerate(accounts, 2):
+            _fill(wb, "Accounts", row, values)
+        for row, values in enumerate(summaries, 2):
+            _fill(wb, "PMS Summary", row, values)
+        return _bytes(wb)
+
+    async def errors(data: bytes) -> list[tuple[str, str, int]]:
+        uid = _send(client, tokens, data).json()["data"]["id"]
+        await _process(factory, files, uid)
+        found = _issues(client, tokens, uid)
+        return sorted(
+            (i["code"], i["sheetName"], i["rowNumber"]) for i in found if i["level"] == "error"
+        )
+
+    closed = {"Status": "closed", "Closed On": date(2026, 6, 30)}
+    first = fresh({**pms, "Product": kept}, {**shut, **closed}, summaries=[summary])
+    _, done = await _commit(client, tokens, factory, files, first)
+    assert done.status_code == 200, done.text
+    r = client.request(
+        "DELETE", f"{BASE}/products/{made[1]['id']}", json={"reason": "Test"},
+        headers={**tokens["admin"], "If-Match": str(made[1].get("dataVersion", 0))},
+    )  # fmt: skip
+    assert r.status_code == 200, r.text
+
+    # Only the label changes: the product is the one IntelBook has.
+    label = {**pms, "Product": kept, "Account Label": "New label"}
+    assert await errors(fresh(label, summaries=[])) == []
+
+    # As IntelBook has it, with the product left blank: nothing to refuse, and it commits.
+    same = fresh(pms, {**shut, **closed}, summaries=[summary])
+    assert await errors(same) == []
+    _, done = await _commit(client, tokens, factory, files, same)
+    assert done.status_code == 200, done.text
+
+    changed = fresh(
+        {**pms, "Product": f"Unknown {tag}"},
+        {**shut, "Status": "active"},
+        {**pms, "Account Code": "ACC-R3"},
+        {**shut, "Account Code": "ACC-R4", "Status": "closed", "Closed On": date(2099, 1, 1)},
+        summaries=[{**summary, "Total Portfolio Value (₹)": 200}],
+    )
+    assert await errors(changed) == [
+        ("E-216", "Accounts", 4),
+        ("E-217", "Accounts", 3),
+        ("E-218", "Accounts", 5),
+        ("E-219", "Accounts", 2),
+        ("E-219", "PMS Summary", 2),
+    ]

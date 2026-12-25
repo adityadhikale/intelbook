@@ -9,13 +9,11 @@ from typing import Any
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import AppError
 from app.models.advisory import ReconciliationNote
 from app.models.client import Client
 from app.models.holdings import HoldingLine, PmsStatementSummary
 from app.models.instrument import Instrument
 from app.reconcile.compare import PMS_CLASSES, Account, Actual, Line
-from app.services.accounts import check_dates
 from app.services.change_set import tolerances
 from app.services.portfolio import client_accounts, today_ist
 from app.template.changeset import Tolerances
@@ -80,7 +78,7 @@ def _file_actual(result: ReadResult, day: date) -> tuple[Actual, list[Issue]]:
         )
     known = {a.code: a for a in accounts}
     lines: list[Line] = []
-    refused = _refused_by_the_commit(result)
+    refused: list[Issue] = []
     for sheet_name, number, values, code, held_on in rows:
         if code not in known or held_on != latest[code]:
             continue
@@ -123,35 +121,6 @@ def _file_actual(result: ReadResult, day: date) -> tuple[Actual, list[Issue]]:
         ),
         refused,
     )
-
-
-def _refused_by_the_commit(result: ReadResult) -> list[Issue]:
-    """What the checks of an upload do not look at, and its commit then refuses."""
-    out: list[Issue] = []
-    for r in result.sheets.get("Accounts", []):
-        v = r.values
-        found = []
-        if v.get("account_type") == "pms" and not v.get("product"):
-            found.append("A PMS account needs its product.")
-        opened, closed = v.get("opened_on"), v.get("closed_on")
-        try:
-            check_dates(
-                str(v.get("status") or "active"),
-                opened if isinstance(opened, date) else None,
-                closed if isinstance(closed, date) else None,
-            )
-        except AppError as exc:
-            if closed is not None or opened is not None:  # else it is E-215 already
-                found.append(exc.message)
-        out += [Issue("E-000", "error", m, sheet="Accounts", row=r.number) for m in found]
-    seen: set[tuple[str, Any]] = set()
-    for r in result.sheets.get("PMS Summary", []):
-        key = (_code(r.values.get("account_code")), r.values.get("as_of_date"))
-        if key in seen:
-            message = "This account has another PMS Summary for the same date."
-            out.append(Issue("E-000", "error", message, sheet="PMS Summary", row=r.number))
-        seen.add(key)
-    return out
 
 
 async def from_database(db: AsyncSession, client_code: str, as_of: date | None) -> Actual:
