@@ -129,6 +129,9 @@ class ChangeSet:
     links: list[tuple[Issue, StagedChange]] = field(default_factory=list)
     # The other sheets (Client, Holders, Accounts, ...), staged by key.
     others: list[StagedRow] = field(default_factory=list)
+    # Rows (sheet, row) with quantity 0 of something that is not held: nothing is stored, so
+    # nobody has to decide which instrument they are.
+    closed: set[tuple[str, int]] = field(default_factory=set)
 
 
 @dataclass
@@ -368,7 +371,10 @@ def _stage_group(
     seen: set[str] = {ln.key for ln in failed_lines if ln.instrument is not None}
     # While a row is not matched yet we cannot tell which held instrument it is, so nothing
     # is called removed; the change set is built again once the decisions are made (week 5).
-    pending = any(ln.unresolved for ln in [*lines, *failed_lines])
+    # A closed row needs no decision: what is held and not in the file is removed either way.
+    pending = any(ln.unresolved and ln.values.get("quantity") != 0 for ln in lines) or any(
+        ln.unresolved for ln in failed_lines
+    )
     counted, invested_sum, value_sum = 0, ZERO, ZERO
     has_invested = has_value = False
     for line in lines:
@@ -382,6 +388,8 @@ def _stage_group(
                 out.changes.append(
                     _change(line, "removed", old, new=line.values, fields=None, columns=columns)
                 )
+            else:
+                out.closed.add((line.sheet, line.row))
             continue
         counted += 1
         if line.invested_inr is not None:

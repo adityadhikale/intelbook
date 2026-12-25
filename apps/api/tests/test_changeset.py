@@ -236,6 +236,22 @@ def test_a_zero_quantity_is_a_removal_when_held_and_nothing_when_not(blank: byte
     assert cs.batches[0].value_after == 0
 
 
+def test_a_closed_row_that_is_not_matched_needs_no_decision(blank: bytes) -> None:
+    """It may be a held share written another way: that one is not in the file, so it is removed."""
+
+    def change(wb: Workbook) -> None:
+        base(wb)
+        equity(wb, 2, "Alfa Limited", quantity=0, market_value=0, invested=0)
+        equity(wb, 3, "Beta Ltd")
+
+    p = prior(D1, line(ALPHA), line(BETA))
+    cs = build(
+        read(blank, change), [hit("Equity", 2, None), hit("Equity", 3, BETA)], {("A1", D1): p}
+    )
+    assert sorted(c.change_type for c in cs.changes) == ["removed", "unchanged"]
+    assert cs.closed == {("Equity", 2)}
+
+
 def test_an_earlier_snapshot_is_the_one_compared_with(blank: bytes) -> None:
     def change(wb: Workbook) -> None:
         base(wb)

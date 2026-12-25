@@ -391,8 +391,13 @@ async def _analyse(
         outcome = await match_upload(
             db, result, client, {k: v.decision for k, v in carry.decisions.items()}
         )
-        issues.extend(outcome.issues)
         change_set = await build_for_upload(db, result, client_id, outcome)
+        # The review shows no line for these rows, so a question about one has no answer.
+        issues.extend(
+            i
+            for i in outcome.issues
+            if i.level != "decision" or (i.sheet, i.row) not in change_set.closed
+        )
         issues.extend(change_set.issues)
     return Analysis(issues, change_set, version)
 
