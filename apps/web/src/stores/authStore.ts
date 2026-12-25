@@ -15,7 +15,8 @@ export interface IssuedSession {
 interface AuthState {
   status: AuthStatus;
   accessToken: string | null;
-  /** Access-token expiry, epoch milliseconds. */
+  /** Access-token expiry, epoch milliseconds by this computer's clock. Without the correction a
+   * clock 15 minutes ahead sees every new token as expired and refreshes without end. */
   expiresAt: number | null;
   /** From the sign-in response; replaced by /auth/me (which adds permissions). */
   user: UserOut | null;
@@ -25,6 +26,18 @@ interface AuthState {
   clear: () => void;
 }
 
+/** How far this computer's clock is ahead of the server's (negative: behind), in milliseconds.
+ * The access token says when the server issued it, which is now. */
+function clockAhead(accessToken: string): number {
+  try {
+    const payload = (accessToken.split(".")[1] ?? "").replace(/-/g, "+").replace(/_/g, "/");
+    const { iat } = JSON.parse(atob(payload)) as { iat?: unknown };
+    return typeof iat === "number" ? Date.now() - iat * 1000 : 0;
+  } catch {
+    return 0; // not a token we can read: trust the clock
+  }
+}
+
 export const useAuthStore = create<AuthState>()((set) => ({
   status: "unknown",
   accessToken: null,
@@ -32,7 +45,12 @@ export const useAuthStore = create<AuthState>()((set) => ({
   user: null,
   me: null,
   setSession: ({ accessToken, expiresAt, user }) =>
-    set({ status: "signedIn", accessToken, expiresAt: Date.parse(expiresAt), user }),
+    set({
+      status: "signedIn",
+      accessToken,
+      expiresAt: Date.parse(expiresAt) + clockAhead(accessToken),
+      user,
+    }),
   setMe: (me) => set({ me, user: me }),
   clear: () => set({ status: "signedOut", accessToken: null, expiresAt: null, user: null, me: null }),
 }));
