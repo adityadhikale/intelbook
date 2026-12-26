@@ -48,14 +48,14 @@ from app.services import investments as investments_service
 from app.services.audit import AuditEvent, write_audit
 from app.services.auth import AuthContext, RequestInfo
 from app.services.clients import IST
+from app.services.products import by_key
 from app.template.holdingline import CommitError
-from app.template.normalise import clean_text
+from app.template.normalise import name_key
 from app.template.reader import Row
 from app.template.sheetdiff import PLAN_SHEET, plan_groups
-from app.template.validate import product_key
+from app.template.validate import MANAGER_FEES, product_key
 
 MASKED = re.compile(r"^X{6}[A-Z0-9]{4}$", re.IGNORECASE)
-MANAGER_TERMS = ("operation_fee_pct", "management_fee_pct", "performance_fee_pct", "hurdle_pct")
 CLIENT_FIELDS = ("name", "client_type", "status", "onboarding_date", "risk_profile", "notes")
 HOLDER_FIELDS = ("name", "holder_type", "relation", "date_of_birth", "tax_status", "notes")
 ACCOUNT_FIELDS = (
@@ -119,13 +119,7 @@ class Applier:
             )
         ).scalars():
             self.accounts[account.account_code.upper()] = account
-        for product in (
-            await self.db.execute(select(Product).where(Product.is_deleted.is_(False)))
-        ).scalars():
-            key = product_key(product.name)
-            # Of two names that differ only in spacing, a cell means the one written cleanly.
-            if key not in self.products or product.name == clean_text(product.name):
-                self.products[key] = product
+        self.products = await by_key(self.db)
 
     def holder(self, code: Any, where: str) -> Holder:
         found = self.holders.get(str(code or "").strip().upper())
@@ -348,13 +342,13 @@ async def _fees(
     where = f"Products & Fees: {account.account_code}"
     effective = row.values.get("effective_from") or investment.start_date
     approved = a.auth.role == Role.ADMIN
-    wanted = {k: row.values[k] for k in MANAGER_TERMS if row.values.get(k) is not None}
+    wanted = {k: row.values[k] for k in MANAGER_FEES if row.values.get(k) is not None}
     hwm = row.values.get("high_water_mark")
     if (changed is None and (wanted or hwm is not None)) or (
-        changed is not None and (changed & {*MANAGER_TERMS, "high_water_mark"})
+        changed is not None and (changed & {*MANAGER_FEES, "high_water_mark"})
     ):
         current = await _open_terms(a, investment.id, "product_manager")
-        terms = {k: getattr(current, k) if current else None for k in MANAGER_TERMS} | wanted
+        terms = {k: getattr(current, k) if current else None for k in MANAGER_FEES} | wanted
         keep_hwm = hwm if isinstance(hwm, bool) else bool(current and current.high_water_mark)
         if any(v is not None for v in terms.values()):
             await investments_service.add_investment_fees(
@@ -775,9 +769,7 @@ async def _plans(a: Applier) -> None:
             )
         ).scalars()
         # Archived versions too: a version number is never used twice.
-        numbered = [
-            p for p in same_day if " ".join(p.plan_name.split()).casefold() == name.casefold()
-        ]
+        numbered = [p for p in same_day if name_key(p.plan_name) == name_key(name)]
         versions = [p for p in numbered if not p.is_deleted]
         previous = next((v for v in versions if v.status != "superseded"), None)
         for old in versions:

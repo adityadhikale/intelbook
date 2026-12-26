@@ -25,6 +25,7 @@ from app.services.advisory_crud import _begin, _bump, _event, _iso
 from app.services.audit import write_audit
 from app.services.auth import AuthContext, RequestInfo
 from app.services.holders import _live_client
+from app.template.normalise import name_key
 
 PCT_LIMIT = Decimal(1000)  # Numeric(9, 6)
 AMOUNT_LIMIT = Decimal(10) ** 15  # Numeric(20, 4), with room
@@ -112,7 +113,7 @@ async def _versions(
             )
         )
     ).scalars()
-    return [p for p in same_day if " ".join(p.plan_name.split()).casefold() == name.casefold()]
+    return [p for p in same_day if name_key(p.plan_name) == name_key(name)]
 
 
 def _add_lines(plan: AllocationPlan, lines: list[dict[str, Any]], auth: AuthContext) -> list[Any]:

@@ -11,21 +11,27 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
+from openpyxl.utils import get_column_letter
+
 from app.core.security.pan import pan_matches_type
 from app.template.holdingline import slot_of
-from app.template.normalise import clean_text
+from app.template.normalise import clean_text, name_key
 from app.template.reader import Issue, ReadResult, Row, shown
 from app.template.spec import Sheet
 
 ISIN_SHAPE = re.compile(r"^[A-Z]{2}[A-Z0-9]{9}[0-9]$")
 PLAN_TOTAL_TOLERANCE = Decimal("0.5")
 HUNDRED = Decimal(100)
+MANAGER_FEES = ("operation_fee_pct", "management_fee_pct", "performance_fee_pct", "hurdle_pct")
+CREST_FEE = "crest_fee_pct"
+# How an investment is found: account code, `product_key`, start date.
+InvestmentKey = tuple[str, str, date]
 
 
 @dataclass(frozen=True)
@@ -40,6 +46,14 @@ class StoredAccount:
 
 
 @dataclass(frozen=True)
+class FeeStarts:
+    """When the open fee terms of an investment began; None where it has none of its own."""
+
+    manager: date | None = None
+    crest: date | None = None
+
+
+@dataclass(frozen=True)
 class KnownCodes:
     """Codes already in IntelBook. `*_elsewhere` are codes that exist only under another client
     (so a reference to one is 'belongs to another client', not 'not found')."""
@@ -50,6 +64,8 @@ class KnownCodes:
     holders_elsewhere: frozenset[str] = frozenset()
     stored: Mapping[str, StoredAccount] = field(default_factory=dict)  # this client's, by code
     products: frozenset[str] | None = None  # `product_key` of each; None: not known, not checked
+    closed_products: frozenset[str] = frozenset()
+    fee_starts: Mapping[InvestmentKey, FeeStarts] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -65,9 +81,12 @@ class _Run:
     limits: Limits
     issues: list[Issue] = field(default_factory=list)
 
-    def add(self, code: str, level: str, message: str, sheet: str, row: int | None) -> None:
+    def add(
+        self, code: str, level: str, message: str, sheet: str, row: int | None,
+        column: str | None = None,
+    ) -> None:  # fmt: skip
         self.issues.append(
-            Issue(code, level, message, sheet=sheet, row=row)  # type: ignore[arg-type]
+            Issue(code, level, message, sheet=sheet, row=row, column=column)  # type: ignore[arg-type]
         )
 
 
@@ -98,7 +117,12 @@ def _code(value: Any) -> str | None:
 def product_key(name: Any) -> str:
     """How the review and the commit find a product by its name: cleaned as a cell is read, so a
     name saved with two spaces is still found."""
-    return (clean_text(name) or "").casefold()
+    return name_key(name)
+
+
+def written_cleanly(name: str) -> bool:
+    """Of products whose names have one `product_key`, a cell means the one written cleanly."""
+    return name == clean_text(name)
 
 
 def _when(value: date) -> str:
@@ -149,6 +173,7 @@ def validate(
     _accounts(run, sheets)
     _products(run, sheets)
     _pms_summaries(run, sheets)
+    _investments(run, sheets)
     _isins(run, sheets)
     _duplicate_lines(run, sheets)
     _fx(run, sheets)
@@ -353,7 +378,7 @@ def _accounts(run: _Run, sheets: list[Sheet]) -> None:
 
 
 # Reported only for rows the commit would write (PLAN.md §11.2).
-AS_SAVED = frozenset({"E-216", "E-217", "E-218", "E-219"})
+AS_SAVED = frozenset({"E-216", "E-217", "E-218", "E-219", "E-222", "E-223", "E-242"})
 
 
 def _account_as_saved(run: _Run, sheet: Sheet, row: Row) -> None:
@@ -430,6 +455,118 @@ def _pms_summaries(run: _Run, sheets: list[Sheet]) -> None:
                     sheet.name,
                     numbers[1],
                 )
+
+
+# --- products & fees -------------------------------------------------------------------------
+
+
+def _investment_key(row: Row) -> InvestmentKey | None:
+    code, start = _code(row.values.get("account_code")), row.values.get("start_date")
+    product = product_key(row.values.get("product"))
+    return (code, product, start) if code and product and isinstance(start, date) else None
+
+
+def _investments(run: _Run, sheets: list[Sheet]) -> None:
+    """What `services/investments.py` and `services/fees.py` refuse to save, from the file alone."""
+    for sheet in sheets:
+        if sheet.apply != "upsert_investment":
+            continue
+        letters = {c.key: get_column_letter(n) for n, c in enumerate(sheet.columns, start=1)}
+        seen: dict[InvestmentKey, list[Row]] = defaultdict(list)
+        for row in _rows(run, sheet):
+            where = f"{sheet.name} row {row.number}"
+            start, end = row.values.get("start_date"), row.values.get("end_date")
+            if isinstance(start, date) and isinstance(end, date) and end < start:
+                run.add(
+                    "E-222", "error", f"{where}: End Date is before Start Date.",
+                    sheet.name, row.number, sheet.column("end_date").header,
+                )  # fmt: skip
+            for key in (*MANAGER_FEES, CREST_FEE):
+                value = row.values.get(key)
+                if isinstance(value, Decimal) and not 0 <= value <= HUNDRED:
+                    run.add(
+                        "E-223", "error",
+                        f"{where} col {letters[key]}: must be between 0 and 100.",
+                        sheet.name, row.number, sheet.column(key).header,
+                    )  # fmt: skip
+            if (found := _investment_key(row)) is not None:
+                seen[found].append(row)
+        for (code, _, start), rows in seen.items():
+            if len(rows) > 1:
+                numbers = ", ".join(str(r.number) for r in rows[:8])
+                more = f" and {len(rows) - 8} more" if len(rows) > 8 else ""
+                times = "twice" if len(rows) == 2 else f"{len(rows):,} times"
+                product = shown(str(rows[0].values["product"]))
+                # On every row of them, so it stays when any one of them changes something.
+                for row in rows:
+                    run.add(
+                        "E-242",
+                        "error",
+                        f"{sheet.name} rows {numbers}{more}: {shown(code)} in '{product}' from "
+                        f"{_when(start)} appears {times}. Keep one.",
+                        sheet.name,
+                        row.number,
+                    )
+
+
+def investment_changes(
+    result: ReadResult,
+    known: KnownCodes,
+    changes: Collection[tuple[int | None, str, Collection[str]]],
+) -> list[Issue]:
+    """E-221 and E-224: these depend on what a row changes, so they follow the change set.
+    `changes`: row number, change type and changed columns of each Products & Fees row."""
+    if result.spec is None:
+        return []
+    out: list[Issue] = []
+    for sheet in result.spec.spec.sheets:
+        if sheet.apply != "upsert_investment":
+            continue
+        rows = {r.number: r for r in result.sheets.get(sheet.name, [])}
+        seen: set[InvestmentKey] = set()
+        for number, kind, changed in changes:
+            row = rows.get(number or 0)
+            key = _investment_key(row) if row else None
+            if row is None or key is None or key in seen:
+                continue  # a second row for one investment is E-242
+            seen.add(key)
+            where = f"{sheet.name} row {row.number}"
+            if kind == "added" and key[1] in known.closed_products:
+                out.append(
+                    Issue(
+                        "E-221",
+                        "error",
+                        f"{where}: product '{shown(str(row.values['product']))}' is closed in "
+                        "IntelBook. Ask an Admin to reopen it, or remove the row.",
+                        sheet=sheet.name,
+                        row=row.number,
+                        column=sheet.column("product").header,
+                    )
+                )
+            effective, terms = row.values.get("effective_from"), known.fee_starts.get(key)
+            if kind != "updated" or terms is None or not isinstance(effective, date):
+                continue
+            starts = [
+                start
+                for start, columns in (
+                    (terms.manager, {*MANAGER_FEES, "high_water_mark"}),
+                    (terms.crest, {CREST_FEE}),
+                )
+                if start is not None and columns & set(changed) and effective <= start
+            ]
+            if starts:
+                out.append(
+                    Issue(
+                        "E-224",
+                        "error",
+                        f"{where}: Effective From must be after {_when(max(starts))}, when the "
+                        "current fee terms start.",
+                        sheet=sheet.name,
+                        row=row.number,
+                        column=sheet.column("effective_from").header,
+                    )
+                )
+    return out
 
 
 # --- instruments (format only; matching comes later) -----------------------------------------

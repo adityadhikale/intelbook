@@ -14,6 +14,7 @@ from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from app.template.normalise import clean_text
 from app.template.reader import ReadResult, Row
 
 PAN_MASK = "XXXXXX"
@@ -95,7 +96,7 @@ def _norm(value: Any, key: str = "", *, fold: bool = False) -> Any:
         return value.date()
     if isinstance(value, date):
         return value
-    text = " ".join(str(value).split())
+    text = clean_text(value) or ""  # as a cell is read, so what was downloaded still matches
     return (text.casefold() if fold else text) or None
 
 

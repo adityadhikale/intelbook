@@ -24,22 +24,26 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.models.account import Account
 from app.models.client import Client
 from app.models.holder import Holder
-from app.models.product import Product
+from app.models.product import ClientInvestment, FeeSchedule, Product
 from app.models.setting import Setting
 from app.models.upload import Upload, UploadChange, UploadIssue
 from app.models.user import User
 from app.services.audit import AuditEvent, write_audit
 from app.services.change_set import SavedDecision, Stored, build_for_upload, store_change_set
 from app.services.instrument_matching import match_upload
+from app.services.products import by_key
 from app.storage.file_store import FileStore
 from app.template.changeset import ChangeSet
 from app.template.reader import Issue, ReadResult, read_workbook
 from app.template.spec import LoadedSpec
 from app.template.validate import (
     AS_SAVED,
+    FeeStarts,
+    InvestmentKey,
     KnownCodes,
     Limits,
     StoredAccount,
+    investment_changes,
     product_key,
     referenced_codes,
     validate,
@@ -282,15 +286,44 @@ async def _known_codes(db: AsyncSession, client: Client | None, result: ReadResu
         )
         for code, owner in rows:
             (mine_h if client is not None and owner == client.id else other_h).add(code)
-    products = await db.execute(select(Product.name).where(Product.is_deleted.is_(False)))
+    products = await by_key(db)
     return KnownCodes(
         accounts=frozenset(mine_a),
         holders=frozenset(mine_h),
         accounts_elsewhere=frozenset(other_a),
         holders_elsewhere=frozenset(other_h),
         stored=mine_a,
-        products=frozenset(product_key(name) for name in products.scalars()),
+        products=frozenset(products),
+        closed_products=frozenset(k for k, p in products.items() if p.status == "closed"),
+        fee_starts=await _fee_starts(db, client),
     )
+
+
+async def _fee_starts(db: AsyncSession, client: Client | None) -> dict[InvestmentKey, FeeStarts]:
+    """When the open fee terms of each of the client's investments began."""
+    if client is None:
+        return {}
+    rows = await db.execute(
+        select(
+            Account.account_code, Product.name, ClientInvestment.start_date,
+            FeeSchedule.fee_party, FeeSchedule.effective_from,
+        )
+        .join(ClientInvestment, ClientInvestment.account_id == Account.id)
+        .join(Product, Product.id == ClientInvestment.product_id)
+        .join(FeeSchedule, FeeSchedule.scope_id == ClientInvestment.id)
+        .where(
+            Account.client_id == client.id,
+            Account.is_deleted.is_(False),
+            ClientInvestment.is_deleted.is_(False),
+            FeeSchedule.scope == "client_investment",
+            FeeSchedule.effective_to.is_(None),
+            FeeSchedule.is_deleted.is_(False),
+        )
+    )  # fmt: skip
+    found: dict[InvestmentKey, dict[str, date]] = {}
+    for code, product, start, party, effective in rows:
+        found.setdefault((code.upper(), product_key(product), start), {})[party] = effective
+    return {k: FeeStarts(v.get("product_manager"), v.get("crest")) for k, v in found.items()}
 
 
 async def _checks(
@@ -414,6 +447,12 @@ async def _analyse(
             if i.level != "decision" or (i.sheet, i.row) not in change_set.closed
         )
         issues.extend(change_set.issues)
+        changes = [
+            (r.row, r.change_type, r.changed_fields)
+            for r in change_set.others
+            if r.entity_type == "client_investment"
+        ]
+        issues.extend(investment_changes(result, known, changes))
         # The commit does not touch a row that is as IntelBook has it, so it cannot refuse it.
         as_it_is = {(r.sheet, r.row) for r in change_set.others if r.change_type == "unchanged"}
         issues = [i for i in issues if i.code not in AS_SAVED or (i.sheet, i.row) not in as_it_is]

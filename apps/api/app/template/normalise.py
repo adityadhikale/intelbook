@@ -48,6 +48,11 @@ def clean_text(value: Any) -> str | None:
     return text or None
 
 
+def name_key(name: Any) -> str:
+    """How a record is found by its name: cleaned as a cell is read, in any capitals."""
+    return (clean_text(name) or "").casefold()
+
+
 def excel_error(value: Any) -> str | None:
     text = clean_text(value)
     return text.upper() if text is not None and text.upper() in EXCEL_ERRORS else None

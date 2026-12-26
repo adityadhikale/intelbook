@@ -278,7 +278,8 @@ async def test_a_plan_with_the_name_and_date_of_an_archived_one_is_its_next_vers
 ) -> None:
     cid, _ = _new_client(client, tokens)
     plans = f"{BASE}/clients/{cid}/allocation-plans"
-    body = {"planName": "FY27", "planDate": "2026-12-01",
+    # A cell is read as FY27TM: still the same plan.
+    body = {"planName": "FY27\u2122", "planDate": "2026-12-01",
             "lines": [{"assetClass": "equity", "targetPct": "60"}]}  # fmt: skip
     old = client.post(plans, json=body, headers=tokens["analyst"]).json()["data"]["id"]
     r = client.request("DELETE", f"{plans}/{old}", json={"reason": "Not needed"},
@@ -287,7 +288,7 @@ async def test_a_plan_with_the_name_and_date_of_an_archived_one_is_its_next_vers
 
     wb = load_workbook(BytesIO(_download(client, tokens, cid)))
     _fill(wb, "Allocation Plan", 2, {
-        "Plan Name": "FY27", "Plan Date": date(2026, 12, 1),
+        "Plan Name": "FY27\u2122", "Plan Date": date(2026, 12, 1),
         "Product / Asset Class": "equity", "Target %": 70,
     })  # fmt: skip
     _, r = await _commit(client, tokens, factory, files, _bytes(wb))

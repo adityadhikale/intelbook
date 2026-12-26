@@ -190,7 +190,7 @@ def test_a_live_record_is_never_displaced(client: TestClient, tokens: Tokens) ->
 
     product = _product(client, tokens)["data"]
     _delete(client, tokens, f"/products/{product['id']}")
-    _product(client, tokens, name=product["name"])
+    _product(client, tokens, name=product["name"].upper())  # differs in capitals only
     _restore(client, tokens, "product", product["id"], "TAKEN")
 
     lines = [{"businessLine": "pms", "category": "individual"}]

@@ -19,9 +19,11 @@ from app.core.config import get_settings
 from app.template.reader import Issue, ReadResult, read_workbook
 from app.template.spec import LoadedSpec, load_spec
 from app.template.validate import (
+    FeeStarts,
     KnownCodes,
     Limits,
     StoredAccount,
+    investment_changes,
     isin_check_digit_ok,
     product_key,
     referenced_codes,
@@ -592,3 +594,121 @@ def test_two_pms_summaries_for_one_date(blank: bytes) -> None:
     assert issue.message == (
         "PMS Summary rows 2, 4: two summaries for A1 on 01-Dec-2026. Keep one."
     )
+
+
+# --- Products & Fees (E-221 to E-224, E-242) --------------------------------------------------
+
+
+START = date(2026, 4, 1)
+FUND = ("A1", product_key("Dummy Fund"), START)
+
+
+def investment(wb: Workbook, row: int, **extra: Any) -> None:
+    values: dict[str, Any] = {
+        "account_code": "A1", "product": "Dummy Fund", "start_date": START,
+        "effective_from": START,
+    }  # fmt: skip
+    put(wb, "Products & Fees", row, **{**values, **extra})
+    ws = wb["Products & Fees"]
+    for cell in ws[row]:
+        if "%" in str(ws.cell(1, cell.column).value):
+            cell.number_format = "0.00"  # percentage points, as typed
+
+
+@pytest.mark.parametrize(
+    ("values", "expected"),
+    [
+        ({"end_date": START}, []),
+        ({"end_date": date(2026, 3, 31)},
+         [("E-222", "End Date", "End Date is before Start Date.")]),
+        ({"management_fee_pct": 100, "crest_fee_pct": 0}, []),
+        ({"performance_fee_pct": 150},
+         [("E-223", "Performance Fee %", "col I: must be between 0 and 100.")]),
+        ({"hurdle_pct": -1, "crest_fee_pct": 100.5},
+         [("E-223", "Hurdle %", "col J: must be between 0 and 100."),
+          ("E-223", "CREST Fee %", "col L: must be between 0 and 100.")]),
+    ],
+)  # fmt: skip
+def test_an_investment_the_commit_would_refuse(
+    blank: bytes, values: dict[str, Any], expected: list[tuple[str, str, str]]
+) -> None:
+    def change(wb: Workbook) -> None:
+        base(wb)
+        investment(wb, 2, **values)
+
+    found = run(blank, change)
+    assert all((i.level, i.sheet, i.row) == ("error", "Products & Fees", 2) for i in found)
+    assert [
+        (i.code, i.column, i.message.removeprefix("Products & Fees row 2").lstrip(": "))
+        for i in found
+    ] == expected
+
+
+def test_one_investment_on_two_rows(blank: bytes) -> None:
+    def change(wb: Workbook) -> None:
+        base(wb)
+        investment(wb, 2)
+        investment(wb, 3, start_date=date(2026, 4, 2))  # another investment
+        investment(wb, 4, account_code=" a1", product="dummy  FUND")
+
+    first, second = run(blank, change)  # on each of the rows
+    assert (first.code, first.level, first.row) == ("E-242", "error", 2)
+    assert (second.code, second.row) == ("E-242", 4)
+    assert first.message == second.message
+    assert first.message == (
+        "Products & Fees rows 2, 4: A1 in 'Dummy Fund' from 01-Apr-2026 appears twice. Keep one."
+    )
+
+
+def _changes(
+    blank: bytes, known: KnownCodes, kind: str, changed: list[str], **values: Any
+) -> list[tuple[str, str]]:
+    wb = load_workbook(BytesIO(blank))
+    investment(wb, 2, **values)
+    investment(wb, 3, **values)  # a second row for it is E-242, never reported here
+    out = BytesIO()
+    wb.save(out)
+    result = read_workbook(out.getvalue(), loader)
+    found = investment_changes(result, known, [(2, kind, changed), (3, "added", [])])
+    assert all((i.level, i.row) == ("error", 2) for i in found)
+    return [(i.code, i.message) for i in found]
+
+
+def test_only_a_new_investment_needs_an_open_product(blank: bytes) -> None:
+    known = KnownCodes(closed_products=frozenset({FUND[1]}))
+    assert _changes(blank, known, "added", []) == [
+        (
+            "E-221",
+            "Products & Fees row 2: product 'Dummy Fund' is closed in IntelBook. Ask an Admin "
+            "to reopen it, or remove the row.",
+        )
+    ]
+    assert _changes(blank, known, "updated", ["end_date"]) == []
+    assert _changes(blank, known, "unchanged", []) == []
+    assert _changes(blank, KnownCodes(), "added", []) == []
+
+
+@pytest.mark.parametrize(
+    ("starts", "changed", "effective", "after"),
+    [
+        (FeeStarts(START), ["management_fee_pct"], START, "01-Apr-2026"),
+        (FeeStarts(START), ["high_water_mark"], START, "01-Apr-2026"),
+        (FeeStarts(START), ["management_fee_pct"], date(2026, 4, 2), None),
+        (FeeStarts(START), ["end_date"], START, None),  # no fee changed
+        (FeeStarts(START), ["crest_fee_pct"], START, None),  # CREST has no terms of its own here
+        (FeeStarts(None, START), ["crest_fee_pct"], START, "01-Apr-2026"),
+        (FeeStarts(None, START), ["management_fee_pct"], START, None),
+        (FeeStarts(START, date(2026, 6, 1)), ["management_fee_pct", "crest_fee_pct"], START,
+         "01-Jun-2026"),
+    ],
+)  # fmt: skip
+def test_new_fee_terms_start_after_the_current_ones(
+    blank: bytes, starts: FeeStarts, changed: list[str], effective: date, after: str | None
+) -> None:
+    known = KnownCodes(fee_starts={FUND: starts})
+    message = (
+        f"Products & Fees row 2: Effective From must be after {after}, when the current fee "
+        "terms start."
+    )
+    expected = [("E-224", message)] if after else []
+    assert _changes(blank, known, "updated", changed, effective_from=effective) == expected

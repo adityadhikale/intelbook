@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from io import BytesIO
 from typing import Any
@@ -411,3 +411,131 @@ async def test_the_review_reports_what_the_commit_would_refuse(
         ("E-219", "Accounts", 2),
         ("E-219", "PMS Summary", 2),
     ]
+
+
+async def test_the_review_reports_fee_rows_the_commit_would_refuse(
+    client: TestClient, tokens: Tokens, factory: async_sessionmaker[AsyncSession], files: Any
+) -> None:
+    """E-221 to E-224 and E-242, against the investments and fee terms IntelBook has."""
+    tag = uuid.uuid4().hex[:6]
+    kept, shut = (
+        client.post(
+            f"{BASE}/products",
+            json={"name": f"{name} {tag}", "businessLine": "pms", "productType": "pms"},
+            headers=tokens["admin"],
+        ).json()["data"]
+        for name in ("Fee Fund", "Shut Fund")
+    )
+    cid, _ = _new_client(client, tokens)
+    start = date(2026, 4, 1)
+    row = {"Account Code": "ACC-F1", "Start Date": start, "Effective From": start}
+    fees = {**row, "Product": kept["name"], "Management Fee %": 1.5, "CREST Fee %": 0.5}
+    old = {**row, "Product": shut["name"], "Management Fee %": 1}
+
+    def filled(*rows: dict[str, Any]) -> bytes:
+        wb = load_workbook(BytesIO(_download(client, tokens, cid, "blank")))
+        client_fields = {"Client Name": "Dummy", "Client Type": "family", "Status": "active"}
+        fill(wb, {"Client": [{"set": client_fields}]})
+        _fill(wb, "Holders", 2, {
+            "Holder Code": "H-F1", "Holder Name": "Dummy", "Holder Type": "individual",
+        })  # fmt: skip
+        _fill(wb, "Accounts", 2, {
+            "Account Code": "ACC-F1", "Holder Code": "H-F1", "Account Type": "demat",
+            "Provider": "Test", "Currency": "INR", "Advised (Y/N)": "Y", "Status": "active",
+        })  # fmt: skip
+        for number, values in enumerate(rows, 2):
+            _fill(wb, "Products & Fees", number, values)
+        return _bytes(wb)
+
+    async def errors(*rows: dict[str, Any]) -> list[tuple[str, int]]:
+        uid = _send(client, tokens, filled(*rows)).json()["data"]["id"]
+        await _process(factory, files, uid)
+        found = _issues(client, tokens, uid)
+        return sorted((i["code"], i["rowNumber"]) for i in found if i["level"] == "error")
+
+    _, done = await _commit(client, tokens, factory, files, filled(fees, old))
+    assert done.status_code == 200, done.text
+    r = client.put(
+        f"{BASE}/products/{shut['id']}", json={"status": "closed"}, headers=tokens["admin"]
+    )
+    assert r.status_code == 200, r.text
+
+    # The fee is changed and the old date left in place; the closed product's row is known.
+    assert await errors({**fees, "Management Fee %": 2}, old) == [("E-224", 2)]
+    assert await errors({**fees, "CREST Fee %": 1}, {**old, "End Date": date(2026, 6, 1)}) == [
+        ("E-224", 2)
+    ]
+    assert await errors(
+        {**fees, "Management Fee %": 101},
+        {**fees, "End Date": date(2026, 3, 1)},
+        {**old, "Start Date": date(2026, 5, 1)},
+    ) == [("E-221", 4), ("E-222", 3), ("E-223", 2), ("E-224", 2), ("E-242", 2),
+         ("E-242", 3)]  # fmt: skip
+
+    # What the review accepts, the commit saves.
+    later = {**fees, "Management Fee %": 2, "CREST Fee %": 1, "Effective From": date(2026, 7, 1)}
+    good = later, {**old, "End Date": date(2026, 6, 1)}
+    assert await errors(*good) == []
+    _, done = await _commit(client, tokens, factory, files, filled(*good))
+    assert done.status_code == 200, done.text
+    # Now the terms from July are the current ones, not those they closed.
+    assert await errors({**later, "Management Fee %": 3}) == [("E-224", 2)]
+
+
+async def test_older_products_with_clashing_names(
+    client: TestClient, tokens: Tokens, factory: async_sessionmaker[AsyncSession], files: Any
+) -> None:
+    """Names saved before the portal refused a clash: the review and the commit pick one by the
+    same rule, and a file as downloaded is not refused."""
+    from app.models.account import Account
+    from app.models.holder import Holder
+    from app.models.product import ClientInvestment, FeeSchedule, Product
+    from app.services.products import by_key
+
+    tag = uuid.uuid4().hex[:6]
+    names = (f"clash  fund {tag}", f"Clash Fund {tag}", f"CLASH FUND {tag}")
+    cid, _ = _new_client(client, tokens)
+    async with factory() as db:
+        products = [
+            Product(id=uuid.uuid4(), name=name, business_line="pms", product_type="pms",
+                    created_at=datetime(2026, 1, day, tzinfo=UTC))
+            for day, name in enumerate(names, 1)
+        ]  # fmt: skip
+        holder = Holder(id=uuid.uuid4(), client_id=uuid.UUID(cid), holder_code="H-C1",
+                        name="Dummy", holder_type="individual")  # fmt: skip
+        db.add_all([*products, holder])
+        await db.flush()
+        account = Account(id=uuid.uuid4(), client_id=uuid.UUID(cid), holder_id=holder.id,
+                          account_code="ACC-C1", account_type="demat", provider="Test",
+                          is_advised=True)  # fmt: skip
+        db.add(account)
+        await db.flush()
+        day = date(2026, 4, 1)
+        for product in products[1:]:
+            held = ClientInvestment(
+                id=uuid.uuid4(), account_id=account.id, product_id=product.id, start_date=day
+            )
+            fee = FeeSchedule(
+                id=uuid.uuid4(), scope="client_investment", scope_id=held.id,
+                fee_party="product_manager", management_fee_pct=1, effective_from=day,
+            )  # fmt: skip
+            db.add_all([held, fee])
+        await db.commit()
+        # The oldest has two spaces; of the other two, the older one.
+        assert (await by_key(db))[f"clash fund {tag}"].name == names[1]
+
+    data = _download(client, tokens, cid)
+    assert load_workbook(BytesIO(data))["Products & Fees"]["B3"].value in names[1:]
+
+    async def errors(data: bytes) -> list[tuple[str, int]]:
+        uid = _send(client, tokens, data).json()["data"]["id"]
+        await _process(factory, files, uid)
+        found = _issues(client, tokens, uid)
+        return [(i["code"], i["rowNumber"]) for i in found if i["level"] == "error"]
+
+    assert await errors(data) == []
+    # A change to either could be saved on the other one, so it is refused.
+    for row in (2, 3):
+        wb = load_workbook(BytesIO(data))
+        _fill(wb, "Products & Fees", row, {"End Date": date(2026, 6, 1)})
+        assert await errors(_bytes(wb)) == [("E-242", row)]

@@ -131,6 +131,19 @@ def test_admin_manages_products(client: TestClient, tokens: Tokens) -> None:
     assert p["currency"] == "INR" and p["status"] == "active" and p["dataVersion"] == 0
     dup = _product(client, tokens, expect=409, name="Dummy Alpha")
     assert dup["errors"][0]["code"] == "DUPLICATE"
+    for same in ("DUMMY ALPHA", "Dummy  Alpha"):  # a template could not tell them apart
+        dup = _product(client, tokens, expect=409, name=same)
+        assert dup["errors"][0]["code"] == "DUPLICATE"
+        assert dup["message"] == "A product named Dummy Alpha already exists."
+    other = _product(client, tokens, name="Dummy Beta")["data"]
+    r = client.put(
+        f"{BASE}/products/{other['id']}", json={"name": "dummy alpha"}, headers=tokens["admin"]
+    )
+    assert r.status_code == 409 and r.json()["errors"][0]["code"] == "DUPLICATE"
+    r = client.put(  # its own name in capitals is no clash
+        f"{BASE}/products/{other['id']}", json={"name": "DUMMY BETA"}, headers=tokens["admin"]
+    )
+    assert r.status_code == 200 and r.json()["data"]["name"] == "DUMMY BETA"
     pid = p["id"]
     h = {**tokens["admin"], "If-Match": '"0"'}
     r2 = client.put(f"{BASE}/products/{pid}", json={"mandate": "Value", "manager": None}, headers=h)

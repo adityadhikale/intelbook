@@ -202,3 +202,18 @@ def test_a_bad_key_does_not_make_the_stored_record_look_missing(blank: bytes) ->
 
     got = stage(blank, change, {"Holders": [HOLDER], "Accounts": [ACCOUNT]})
     assert not any(r.change_type == "missing" for r in got.values())
+
+
+def test_a_name_that_excel_reads_differently_is_still_the_same_record(blank: bytes) -> None:
+    """A cell is read with its signs made plain (TM for \u2122), so the stored name is too."""
+    day = date(2026, 4, 1)
+
+    def change(wb: Workbook) -> None:
+        base(wb)
+        put(wb, "Products & Fees", 2, account_code="A1", product="Alpha\u2122 Fund",
+            start_date=day, effective_from=day)  # fmt: skip
+
+    held = {"account_code": "A1", "product": "Alpha\u2122 Fund", "start_date": day,
+            "effective_from": day}  # fmt: skip
+    rows = stage_sheets(read(blank, change), {"Products & Fees": [held]})
+    assert [r.change_type for r in rows if r.sheet == "Products & Fees"] == ["unchanged"]

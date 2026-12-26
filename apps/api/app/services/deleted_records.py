@@ -47,6 +47,7 @@ from app.services.audit import AuditEvent, write_audit
 from app.services.auth import AuthContext, RequestInfo, require_recent_mfa
 from app.services.clients import _constraint, _lock_user
 from app.services.holders import PAN_CONSTRAINT
+from app.services.products import same_name
 
 EntityType = Literal[
     "client", "client_business_line", "holder", "account", "client_investment", "product",
@@ -84,6 +85,11 @@ async def _need_product(db: AsyncSession, product_id: uuid.UUID | None) -> None:
     product = await _get(db, Product, product_id, share=True)
     if product.is_deleted:
         raise _parent(f"The product {product.name}")
+
+
+async def _check_product(db: AsyncSession, row: Product) -> None:
+    if await same_name(db, row.name, but=row.id) is not None:
+        raise _taken("product")
 
 
 async def _check_account(db: AsyncSession, row: Account) -> None:
@@ -174,7 +180,7 @@ KINDS: dict[str, Kind] = {
         taken="The account already has an investment in this product starting on that date.",
     ),
     "product": Kind(
-        "Product", Product, Product.name + literal(""),
+        "Product", Product, Product.name + literal(""), check=_check_product,
         taken="A live product has the same name. Rename it first.",
     ),
     "instrument_alias": Kind(

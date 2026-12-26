@@ -27,6 +27,7 @@ from app.models.product import ClientInvestment, Product
 from app.services.audit import AuditEvent, write_audit
 from app.services.auth import AuthContext, RequestInfo
 from app.services.clients import _constraint, _lock_user
+from app.template.validate import product_key, written_cleanly
 
 logger = logging.getLogger("intelbook.products")
 
@@ -97,6 +98,35 @@ def _duplicate_name(name: str) -> AppError:
     )
 
 
+async def by_key(db: AsyncSession) -> dict[str, Product]:
+    """The product a cell of the template means, by `product_key`: for the review and the
+    commit alike. Two older names may still share a key: the one written cleanly wins, then
+    the older one."""
+    out: dict[str, Product] = {}
+    rows = await db.execute(
+        select(Product)
+        .where(Product.is_deleted.is_(False))
+        .order_by(Product.created_at, Product.id)
+    )
+    for product in rows.scalars():
+        key = product_key(product.name)
+        if key not in out or (written_cleanly(product.name) and not written_cleanly(out[key].name)):
+            out[key] = product
+    return out
+
+
+async def same_name(db: AsyncSession, name: str, *, but: uuid.UUID | None = None) -> str | None:
+    """The live product, other than `but`, whose name differs from `name` at most in capitals
+    and spacing: a template could not tell the two apart."""
+    rows = await db.execute(
+        select(Product.name).where(Product.is_deleted.is_(False), Product.id != but)
+        if but is not None
+        else select(Product.name).where(Product.is_deleted.is_(False))
+    )
+    key = product_key(name)
+    return next((n for n in rows.scalars() if product_key(n) == key), None)
+
+
 async def list_products(db: AsyncSession) -> list[Product]:
     rows = await db.execute(
         select(Product)
@@ -137,6 +167,8 @@ async def create_product(
     if not name:
         raise invalid("This field is required.", "name", "REQUIRED")
     await _lock_user(db, auth.user.id)
+    if (taken := await same_name(db, name)) is not None:
+        raise _duplicate_name(taken)
     product = Product(
         id=uuid.uuid4(),
         name=name,
@@ -209,6 +241,8 @@ async def update_product(
     _check_version(product, expected_version)
     before = product_summary(product)
     changed = {k: v for k, v in changes.items() if getattr(product, k) != v}
+    if "name" in changed and (taken := await same_name(db, changed["name"], but=product.id)):
+        raise _duplicate_name(taken)
     if changed:
         for key, value in changed.items():
             setattr(product, key, value)

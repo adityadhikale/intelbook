@@ -1,4 +1,4 @@
-# IntelBook — Product Requirements & Technical Plan (v1.9)
+# IntelBook — Product Requirements & Technical Plan (v1.10)
 
 Internal portfolio data platform for CREST. Single source of truth for the development team: product scope, data model, template, flows, architecture, security, testing and delivery plan.
 
@@ -20,6 +20,7 @@ Internal portfolio data platform for CREST. Single source of truth for the devel
 | **1.7** | **23-Dec-2026** | **CREST** | **Report PDFs are drawn with ReportLab instead of WeasyPrint, which needs system libraries on Windows and on the host (M10, §20.1, §20.2, §20.7, §26.1). What each report section shows and leaves out is written down in M10; `ib_reports` gains `is_draft`, `file_size` and `failure_detail` (§18.9).** |
 | **1.8** | **24-Dec-2026** | **CREST** | **Until Stage 2 the nightly audit check, session clean-up and upload expiry run in `ib-worker` after 01:00 IST, not in a separate `ib-nightly` cron job (§21.0). Every active Admin is emailed when a full PAN is shown or the audit chain breaks (§23.3).** |
 | **1.9** | **25-Dec-2026** | **CREST** | **The upload review reports what the commit would refuse: E-216 to E-219 and E-241. The codes D-105, E-299, W-299 and I-299 are written down (§11).** |
+| **1.10** | **26-Dec-2026** | **CREST** | **More of what the commit would refuse is reported by the upload review: E-221 to E-224 and E-242, for Products & Fees. Two products whose names differ only in capitals or spacing are no longer allowed (M8).** |
 
 ### 0.2 How to read this document
 
@@ -389,7 +390,7 @@ Each module states what it does, why, who uses it, its requirements, and success
 **What.** CREST's products, client investments in them, and effective-dated fee schedules.
 
 **Requirements.**
-- `ib_products`: name (unique), business_line (`ria`, `pms`, `outer_pms`), product_type (`pms`, `offshore_fund`, `aif`, `mf`, `advisory`, `other`), manager, mandate, currency, inception_date, benchmark_id, status. Seeded: RIA Only (RIA, advisory); CREST Value Fund, Alpha Yield Fund (PMS, pms); Pinetree, Countercyclical, ARGA, Maximal, Alt, Others (Outer PMS). Maximal and Alt are PMS products; the types of Pinetree, Countercyclical and ARGA are confirmed by research (§31 item 4). "Others" is the catch-all for outside products not listed; an Admin may add more products to any line.
+- `ib_products`: name (unique; adding, renaming or restoring a product is refused when another one has the same name apart from capitals and spacing, because the template finds a product by its name), business_line (`ria`, `pms`, `outer_pms`), product_type (`pms`, `offshore_fund`, `aif`, `mf`, `advisory`, `other`), manager, mandate, currency, inception_date, benchmark_id, status. Seeded: RIA Only (RIA, advisory); CREST Value Fund, Alpha Yield Fund (PMS, pms); Pinetree, Countercyclical, ARGA, Maximal, Alt, Others (Outer PMS). Maximal and Alt are PMS products; the types of Pinetree, Countercyclical and ARGA are confirmed by research (§31 item 4). "Others" is the catch-all for outside products not listed; an Admin may add more products to any line.
 - `ib_product_navs`: product_id, nav_date, nav, source (Phase 2; from product statements or portal).
 - `ib_client_investments`: account_id, product_id, start_date, end_date, committed_amount, subscribed_amount, currency, status (`committed`, `active`, `redeemed`).
 - `ib_fee_schedules`: scope (`product_default`, `client_investment`, `crest_client`), scope_id, fee_party (`product_manager`, `crest`), operation_fee_pct, management_fee_pct, performance_fee_pct, hurdle_pct, high_water_mark, catch_up, crystallisation (`annual`, `on_exit`), effective_from, effective_to, approved_by, notes.
@@ -895,14 +896,19 @@ All rules have a stable code; messages are shown with sheet, row and column. **E
 | E-218 | Error | Opened On or Closed On in the future, or Closed On before Opened On | "Accounts row <N>: Closed On <X> is in the future." / "Accounts row <N>: Closed On is before Opened On." |
 | E-219 | Error | Product not in the product list (Accounts, PMS Summary, Products & Fees) | "<Sheet> row <N>: product '<X>' is not in IntelBook. Choose one from the list, or ask an Admin to add it." |
 | E-220 | Error | ISIN fails format or check digit | "<Sheet> row <N>: ISIN '<X>' is not valid. Leave blank if unknown." |
+| E-221 | Error | New Products & Fees row for a product that is closed in IntelBook. Rows of existing investments are accepted | "Products & Fees row <N>: product '<X>' is closed in IntelBook. Ask an Admin to reopen it, or remove the row." |
+| E-222 | Error | End Date before Start Date | "Products & Fees row <N>: End Date is before Start Date." |
+| E-223 | Error | A fee or the hurdle is below 0 or above 100 | "Products & Fees row <N> col <X>: must be between 0 and 100." |
+| E-224 | Error | A fee changed, but Effective From is not after the start of the current fee terms | "Products & Fees row <N>: Effective From must be after <date>, when the current fee terms start." |
 | E-230 | Error | Allocation line without Target Amount and Target % | "Allocation Plan row <N>: give a Target Amount or a Target %." |
 | W-231 | Warning | Plan Target % total ≠ 100% (±0.5) | "Plan '<name>' targets add up to <X>%." |
 | E-240 | Error | Same instrument twice for one account + date | "<Sheet> rows <a>, <b>: <instrument> appears twice for <account> on <date>. Combine them." |
 | E-241 | Error | Two or more PMS Summary rows for one account and date | "PMS Summary rows <a>, <b>: two summaries for <account> on <date>. Keep one." |
+| E-242 | Error | Two or more Products & Fees rows for one account, product and Start Date | "Products & Fees rows <a>, <b>: <account> in '<product>' from <date> appears twice. Keep one." |
 | E-250 | Error | Advisory ID belongs to another client or does not exist | "<Sheet> row <N>: ID <X> is not a record of this client." |
 | E-260 | Error | FX Rate missing or ≤ 0 for non-INR row | "<Sheet> row <N>: FX Rate to INR is required for <CCY>." |
 
-E-216 to E-219 are reported only for rows that add or change something: a row that is as IntelBook has it is never refused.
+E-216 to E-219, E-221 to E-224 and E-242 are reported only for rows that add or change something: a row that is as IntelBook has it is never refused.
 
 ### 11.3 Holdings, tie-out and reasonableness
 
