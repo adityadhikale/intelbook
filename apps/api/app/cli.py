@@ -14,6 +14,8 @@ Commands:
   report-samples Write a made-up PDF and Excel client report into a folder (--out FOLDER).
   load-instruments  Load the instrument master from a file you supply (--source nse|bse|amfi
                  --file PATH). Reads the file from disk; downloads nothing. Safe to repeat.
+  check-storage  Store and read back a small test file in Supabase Storage, and check that the
+                 buckets are private. The test files stay: IntelBook never deletes a file.
   reconcile-sheet  Write the empty Excel sheet for the figures of the old workbook
                  (--file TEMPLATE or --client CODE, --out FILE). See docs/reconciliation.md.
   reconcile      Compare them with a filled template (--file: nothing is saved, no database)
@@ -28,6 +30,7 @@ import argparse
 import asyncio
 import json
 import sys
+import uuid
 import warnings
 from datetime import date
 from pathlib import Path
@@ -154,6 +157,45 @@ async def _load_instruments(source: str, path: Path) -> dict[str, object]:
         return report.summary()
     finally:
         await engine.dispose()
+
+
+async def _check_storage() -> list[str]:
+    """What is wrong with the buckets, or nothing."""
+    from app.storage.file_store import FileStoreError, SupabaseStorageFileStore, file_store
+
+    store = file_store(get_settings())
+    if not isinstance(store, SupabaseStorageFileStore):
+        return ["IB_FILE_STORE is not supabase."]
+    problems = []
+    data = b"IntelBook storage check"
+    for bucket in ("ib-uploads", "ib-reports"):
+        path = f"{bucket}/check/{date.today().year}/{uuid.uuid4()}.txt"
+        try:
+            await store.put(path, data, "text/plain")
+            if await store.get(path) != data:
+                problems.append(f"{bucket}: the file came back changed.")
+            if await store.is_public(path):
+                problems.append(f"{bucket}: the bucket is PUBLIC. Make it private now.")
+            try:
+                await store.put(path, b"other", "text/plain")
+                problems.append(f"{bucket}: a stored file could be overwritten.")
+            except FileStoreError as exc:
+                if "already exists" not in str(exc):
+                    problems.append(f"{bucket}: {exc}.")
+            try:
+                await store.get(f"{bucket}/check/{uuid.uuid4()}.txt")
+            except FileStoreError as exc:
+                if str(exc) != "File not found":
+                    problems.append(f"{bucket}: a missing file: {exc}.")
+        except FileStoreError as exc:
+            problems.append(f"{bucket}: {exc}.")
+    return problems
+
+
+def _check_storage_command(args: argparse.Namespace) -> int:
+    problems = asyncio.run(_check_storage())
+    print("\n".join(problems) or "Storage works, and both buckets are private.")
+    return 1 if problems else 0
 
 
 def _load_instruments_command(args: argparse.Namespace) -> int:
@@ -394,6 +436,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     load.add_argument("--source", required=True, choices=SEED_SOURCES)
     load.add_argument("--file", required=True, help="The NSE, BSE or AMFI file you downloaded")
+    sub.add_parser("check-storage", help="Test the Supabase Storage buckets with a small file")
     for name, text in (
         ("reconcile-sheet", "Write the empty sheet for the figures of the old workbook"),
         ("reconcile", "Compare those figures with a filled template or with the database"),
@@ -422,6 +465,7 @@ def main(argv: list[str] | None = None) -> int:
         "template-blank": _template_blank_command,
         "report-samples": _report_samples_command,
         "template-docs": _template_docs_command,
+        "check-storage": _check_storage_command,
         "load-instruments": _load_instruments_command,
         "reconcile-sheet": _reconcile_sheet_command,
         "reconcile": _reconcile_command,

@@ -1,0 +1,147 @@
+# Render Blueprint for IntelBook prod, Stage 1 (PLAN.md §21.0). A second Blueprint of its own,
+# with the path infra/render-prod.yaml: nothing for prod exists or costs money before it is
+# applied. See infra/README.md first.
+#
+# Values marked sync: false are secrets: Render asks for them when the Blueprint is applied and
+# they never live in this file. The worker copies its values from the API service.
+
+services:
+  - type: web
+    name: ib-api-prod
+    runtime: docker
+    region: singapore
+    plan: starter
+    branch: main
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    # Production is deployed by hand after approval (PLAN.md §21.0: tag v* -> production).
+    autoDeployTrigger: "off"
+    preDeployCommand: alembic upgrade head
+    # Liveness only: a database blip should not restart the API (/health/ready checks the DB).
+    healthCheckPath: /api/v1/intelbook/health
+    envVars:
+      - key: IB_ENVIRONMENT
+        value: prod
+      - key: IB_LOG_LEVEL
+        value: INFO
+      - key: IB_ALLOWED_HOSTS
+        value: '["ib-api-prod.onrender.com", "localhost"]'
+      - key: IB_WEB_ORIGIN
+        sync: false # https://intelbook.<crest-domain>
+      - key: IB_DATABASE_URL
+        sync: false
+      - key: IB_DATABASE_MIGRATION_URL
+        sync: false
+      # 2 workers x (3 + 2) = 10 connections, within the Supabase session pooler's client limit.
+      - key: IB_DB_POOL_SIZE
+        value: "3"
+      - key: IB_DB_MAX_OVERFLOW
+        value: "2"
+      - key: IB_JWT_SECRET
+        sync: false
+      - key: IB_FIELD_ENCRYPTION_KEY
+        sync: false
+      - key: IB_PAN_HASH_KEY
+        sync: false
+      - key: IB_SIGNED_URL_SECRET
+        sync: false
+      - key: IB_PROXY_SECRET
+        sync: false
+      - key: IB_FILE_STORE
+        value: supabase
+      - key: IB_SUPABASE_URL
+        sync: false # https://<project-ref>.supabase.co
+      - key: IB_SUPABASE_SECRET_KEY
+        sync: false # the project's secret key: backend only
+      - key: IB_EMAIL_SENDER
+        value: resend
+      - key: IB_RESEND_API_KEY
+        sync: false
+      - key: IB_EMAIL_FROM
+        sync: false
+      - key: WEB_CONCURRENCY
+        value: "2"
+
+  - type: worker
+    name: ib-worker-prod
+    runtime: docker
+    region: singapore
+    plan: starter
+    branch: main
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    dockerCommand: python -m app.worker
+    # Deployed by hand, after the API: the API's deploy runs the migrations.
+    autoDeployTrigger: "off"
+    # On a deploy it finishes the job in hand first.
+    maxShutdownDelaySeconds: 300
+    envVars:
+      - key: IB_ENVIRONMENT
+        value: prod
+      - key: IB_LOG_LEVEL
+        value: INFO
+      - key: IB_FILE_STORE
+        value: supabase
+      - key: IB_EMAIL_SENDER
+        value: resend
+      # The settings are checked as a whole, so the worker needs all of the API's.
+      - key: IB_DATABASE_URL
+        fromService:
+          name: ib-api-prod
+          type: web
+          envVarKey: IB_DATABASE_URL
+      - key: IB_WEB_ORIGIN
+        fromService:
+          name: ib-api-prod
+          type: web
+          envVarKey: IB_WEB_ORIGIN
+      - key: IB_ALLOWED_HOSTS
+        fromService:
+          name: ib-api-prod
+          type: web
+          envVarKey: IB_ALLOWED_HOSTS
+      - key: IB_JWT_SECRET
+        fromService:
+          name: ib-api-prod
+          type: web
+          envVarKey: IB_JWT_SECRET
+      - key: IB_FIELD_ENCRYPTION_KEY
+        fromService:
+          name: ib-api-prod
+          type: web
+          envVarKey: IB_FIELD_ENCRYPTION_KEY
+      - key: IB_PAN_HASH_KEY
+        fromService:
+          name: ib-api-prod
+          type: web
+          envVarKey: IB_PAN_HASH_KEY
+      - key: IB_SIGNED_URL_SECRET
+        fromService:
+          name: ib-api-prod
+          type: web
+          envVarKey: IB_SIGNED_URL_SECRET
+      - key: IB_PROXY_SECRET
+        fromService:
+          name: ib-api-prod
+          type: web
+          envVarKey: IB_PROXY_SECRET
+      - key: IB_SUPABASE_URL
+        fromService:
+          name: ib-api-prod
+          type: web
+          envVarKey: IB_SUPABASE_URL
+      - key: IB_SUPABASE_SECRET_KEY
+        fromService:
+          name: ib-api-prod
+          type: web
+          envVarKey: IB_SUPABASE_SECRET_KEY
+      - key: IB_RESEND_API_KEY
+        fromService:
+          name: ib-api-prod
+          type: web
+          envVarKey: IB_RESEND_API_KEY
+      - key: IB_EMAIL_FROM
+        fromService:
+          name: ib-api-prod
+          type: web
+          envVarKey: IB_EMAIL_FROM

@@ -43,6 +43,8 @@ TEXT_RULES: list[tuple[re.Pattern[str], str]] = [
     # Bearer and JWT-shaped tokens.
     (re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/=-]+"), f"Bearer {REDACTED}"),
     (re.compile(r"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+"), REDACTED),
+    # Supabase secret keys.
+    (re.compile(r"\bsb_secret_[A-Za-z0-9_-]+"), REDACTED),
     # Passwords inside connection strings: scheme://user:password@host
     (re.compile(r"(?i)(\b[a-z][a-z0-9+.-]*://[^:/\s@]+:)[^@\s/]+@"), rf"\1{REDACTED}@"),
     # Indian PAN (AAAAA9999A) in any letter case, whatever its 4th (holder type) letter.

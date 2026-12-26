@@ -1,4 +1,4 @@
-"""Serves the signed links of the local file store (PLAN.md §20.4). Cloud stores serve their own.
+"""Serves the signed links of the file store (PLAN.md §20.4), wherever the files are kept.
 
 The link is the permission: it is signed, names one file, and stops working after its time.
 Only reports are served this way.
@@ -13,7 +13,7 @@ from fastapi.responses import Response
 
 from app.api.deps import public
 from app.core.errors import AppError
-from app.storage.file_store import FileStoreError, LocalFileStore
+from app.storage.file_store import FileStore, FileStoreError, FileStoreUnavailableError
 
 router = APIRouter(prefix="/files", tags=["files"])
 
@@ -36,9 +36,9 @@ async def signed_file(
     sig: Annotated[str, Query(max_length=128)],
     name: Annotated[str, Query(max_length=200)] = "",
 ) -> Response:
-    store = request.app.state.file_store
+    store: FileStore = request.app.state.file_store
     refused = AppError(403, "This link is not valid or has expired. Ask for a new one.")
-    if not isinstance(store, LocalFileStore) or not path.startswith("ib-reports/"):
+    if not path.startswith("ib-reports/"):
         raise refused
     if not store.verify_signature(path, expires, sig, name):
         raise refused
@@ -47,6 +47,8 @@ async def signed_file(
         raise refused
     try:
         content = await store.get(path)
+    except FileStoreUnavailableError:
+        raise AppError(503, "The file could not be read. Try again shortly.") from None
     except FileStoreError:
         raise AppError(404, "The file was not found.") from None
     safe = "".join(c for c in name if c.isascii() and (c.isalnum() or c in "._-")) or "report"

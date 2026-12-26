@@ -15,8 +15,8 @@ from app.services import nightly, reports
 from app.services.email import email_sender
 from app.services.notices import send_notice
 from app.services.template_versions import accepted_specs
-from app.services.upload_processing import process_upload
-from app.storage.file_store import LocalFileStore
+from app.services.upload_processing import fail_abandoned, process_upload
+from app.storage.file_store import file_store
 from app.template.spec import LoadedSpec, TemplateSpecError
 from app.worker.runner import Handler
 
@@ -28,7 +28,7 @@ def _unavailable(version: str) -> LoadedSpec:
 
 
 def build_handlers(settings: Settings) -> dict[str, Handler]:
-    store = LocalFileStore(settings.local_file_root, settings.signed_url_secret)
+    store = file_store(settings)
     sender = email_sender(settings)
 
     async def _process_upload(
@@ -83,4 +83,8 @@ async def upkeep(factory: async_sessionmaker[AsyncSession]) -> None:
         await reports.fail_abandoned(factory)
     except Exception:  # must not keep the nightly jobs from being queued
         logger.exception("Closing abandoned reports failed")
+    try:
+        await fail_abandoned(factory)
+    except Exception:
+        logger.exception("Closing abandoned uploads failed")
     await nightly.queue_nightly(factory)

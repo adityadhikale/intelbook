@@ -10,7 +10,8 @@ client's data, compliance must accept that the API processes data in Singapore (
 
 | File | Purpose |
 |---|---|
-| `infra/render.yaml` | Render Blueprint: `ib-api-staging` and `ib-api-prod` (Docker, Starter). Worker and cron jobs come later. |
+| `infra/render.yaml` | Render Blueprint for staging: the API and its worker (two paid Docker services, Starter). The market-data cron job comes with Phase 2. |
+| `infra/render-prod.yaml` | The same for prod. |
 | `apps/api/Dockerfile` | API image, built from the repository root (it also copies the template spec). |
 | `apps/web/vercel.json` | Vercel project settings (function region `bom1`). Vercel reads it from the project root, `apps/web`. |
 
@@ -59,17 +60,30 @@ Use this for `IB_FIELD_ENCRYPTION_KEY` and, as a second, different value, `IB_PA
      name carries the project ref, for example
      `postgresql+asyncpg://ib_app.<ref>:<password>@<pooler-host>:5432/postgres?ssl=require`.
      Migrations use `ib_owner.<ref>` the same way.
+   - In Storage, create two **private** buckets with exactly these names: `ib-uploads` and
+     `ib-reports`. Leave "Public bucket" off, set no allowed file types, and add no policies.
+   - Under API keys, create a secret key (`sb_secret_...`) for IntelBook. It goes on Render only:
+     never on Vercel, and never in a `NEXT_PUBLIC_` variable.
 2. **Resend**
    - Add CREST's sender domain and publish its SPF, DKIM and DMARC records (IT).
    - Create one API key per environment, with sending access only.
 3. **Render**
-   - Create a Blueprint from this repository with the Blueprint path `infra/render.yaml`.
+   - Create a Blueprint from this repository with the Blueprint path `infra/render.yaml`
+     (prod: `infra/render-prod.yaml`, as a second Blueprint, when prod is due).
    - Fill in each `sync: false` value.
    - `IB_WEB_ORIGIN` is the Vercel URL users open, with `https://` and no trailing slash.
+   - `IB_SUPABASE_URL` is `https://<ref>.supabase.co`, and `IB_SUPABASE_SECRET_KEY` the secret key.
+   - The worker copies its values from the API service. Check in its Environment tab that all of
+     them arrived. If one is missing, paste the same value there as on the API.
    - If Render gives a service a different host name, update `IB_ALLOWED_HOSTS`. It must also
      keep `localhost`: Render's health check sends `Host: localhost:<port>`.
-   - Each deploy runs `alembic upgrade head` before starting. Staging deploys from `main` once
-     CI passes. Prod deploys only when someone starts it.
+   - Each API deploy runs `alembic upgrade head` before starting. Staging deploys from `main` once
+     CI passes. Its worker may start a moment before the migration ends: an upload
+     read in that moment can show as failed, and is then run again from its page.
+   - Prod deploys only when someone starts it: first `ib-api-prod`, and when it is live,
+     `ib-worker-prod`. Always deploy both, or the worker keeps running the old version.
+   - In the API service's Render shell, run `python -m app.cli check-storage`. It must answer
+     "Storage works, and both buckets are private." It leaves one tiny test file in each bucket.
 4. **First Admin.** In the Render shell for the service, run
    `python -m app.cli create-admin --email <email> --name "<name>"`. The invite link is printed
    in the shell, not emailed. Open it and set the password and MFA.
@@ -100,23 +114,44 @@ Use this for `IB_FIELD_ENCRYPTION_KEY` and, as a second, different value, `IB_PA
 - After signing in, the newest sign-in row in `ib_audit_log` (column `ip_address`) shows your
   own public IP, not a Vercel or Render address. If not, the per-IP sign-in limits would treat everyone as
   one visitor: fix this before inviting users.
+- The worker's log says "Worker started". A test upload reaches its review page, and a report can
+  be made and downloaded.
 - The response headers include the CSP, HSTS and `X-Frame-Options: DENY`.
+
+## Before the first real client
+
+Decisions and approvals only CREST can give:
+
+- [ ] Budget for Supabase Pro, Vercel Pro, four Render services (two per environment) and Resend (§21.4).
+- [ ] Compliance accepts that the API and worker process data in Singapore (§21.0).
+- [ ] The disclaimer wording for reports. Until it is in, every report is marked DRAFT.
+- [ ] The sender domain, and the web addresses for staging and prod.
+- [ ] Retention period and the template sign-off.
+
+Technical, on prod:
+
+- [ ] Point-in-time recovery is on in Supabase, and one restore has been tried on a test project.
+- [ ] The nightly second backup runs (see Known limits).
+- [ ] An outside uptime check calls `/api/v1/intelbook/health` every 5 minutes.
+- [ ] Sentry is connected.
+- [ ] A security scan (ZAP) of staging has no open high finding.
+- [ ] No two products have names that differ only in capitals or spaces.
+- [ ] The figures of a real client agree with the old workbook (`python -m app.cli reconcile`).
 
 ## Known limits (Stage 1)
 
-- **Files:** only the local file store exists yet, and Render's disk is wiped on every deploy.
-  Phase 0 stores no files. Supabase Storage (`SupabaseStorageFileStore`) must be in place
-  before uploads or reports are used in staging or prod.
-- **Worker:** `ib-worker` is not in `render.yaml` yet. Until it runs, uploads and reports are not
-  processed, Admins get no email when a PAN is shown, and the nightly audit check does not run.
-  It needs the same settings as the API, email included. Required before go-live.
+- **Backups of the backup:** the nightly encrypted database copy to `ib-backups` and to a second,
+  CREST-controlled place (§21.0) is not built yet. Until then only Supabase's own backups exist.
+- **Monitoring:** Sentry is not connected yet. Errors are in the Render logs.
 - **Rate limits** (sign-in, links, and requests, uploads and reports per user) are kept in memory per gunicorn worker. With
   `WEB_CONCURRENCY=2` they are effectively twice as loose. Move them to a shared store
   before running more than one instance.
+- **Changing any secret on the API service:** the worker keeps its old copy until the Blueprint is
+  synced. Check the value on the worker and redeploy it before the old secret is switched off.
 - **Changing `IB_PROXY_SECRET`:** set the new value on Render and Vercel together and redeploy
   both. API calls fail in between.
 - **Database connections:** each instance opens up to `WEB_CONCURRENCY × (IB_DB_POOL_SIZE +
-  IB_DB_MAX_OVERFLOW)` = 10. Keep this within the Supabase pooler's client limit for the
+  IB_DB_MAX_OVERFLOW)` = 10, and the worker up to 4. Keep this within the Supabase pooler's client limit for the
   compute size.
 - **Production releases:** the plan's "tag `v*` → production after approval" is a manual
   deploy in the Render and Vercel dashboards for now. A deploy workflow can automate it later.

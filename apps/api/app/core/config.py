@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -57,7 +58,11 @@ class Settings(BaseSettings):
     email_sender: Literal["console", "resend"] = "console"
     email_from: str = "IntelBook <no-reply@localhost>"
     resend_api_key: str | None = None
-    file_store: Literal["local"] = "local"
+    # local: on disk (development). supabase: private buckets ib-uploads and ib-reports; the
+    # secret key is for the backend only.
+    file_store: Literal["local", "supabase"] = "local"
+    supabase_url: str | None = None
+    supabase_secret_key: str | None = None
     local_file_root: Path = API_ROOT / "var" / "files"
     # The Excel template spec JSON (PLAN.md §9.7): one file per version, e.g. IB-T1.0.json.
     template_spec_dir: Path = API_ROOT.parent.parent / "packages" / "template-spec" / "spec"
@@ -91,8 +96,23 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _check_production(self) -> Settings:
+        for name, key in (
+            ("IB_RESEND_API_KEY", self.resend_api_key),
+            ("IB_SUPABASE_SECRET_KEY", self.supabase_secret_key),
+        ):
+            # Sent in a header. A pasted line break would put the key into an error message.
+            if key and not re.fullmatch(r"[A-Za-z0-9._-]+", key):
+                raise ValueError(f"{name} has a space, a line break or another wrong character")
         if self.email_sender == "resend" and not self.resend_api_key:
             raise ValueError("IB_RESEND_API_KEY must be set to send email with Resend")
+        if self.file_store == "supabase":
+            if not self.supabase_url or not self.supabase_secret_key:
+                raise ValueError(
+                    "IB_SUPABASE_URL and IB_SUPABASE_SECRET_KEY must be set to keep files in "
+                    "Supabase Storage"
+                )
+            if not re.fullmatch(r"https://[A-Za-z0-9.-]+/?", self.supabase_url):
+                raise ValueError("IB_SUPABASE_URL must be https://<project>.supabase.co")
         if self.proxy_secret is not None and len(self.proxy_secret) < 32:
             raise ValueError("IB_PROXY_SECRET must be 32+ characters")
         if self.is_production_like:
@@ -118,6 +138,10 @@ class Settings(BaseSettings):
                 raise ValueError("IB_EMAIL_FROM must be a CREST sender address in staging and prod")
             if not self.proxy_secret:
                 raise ValueError("IB_PROXY_SECRET must be set in staging and prod")
+            if self.file_store == "local":  # the host's disk is wiped on every deploy
+                raise ValueError("The local file store is for development only")
+            if not self.web_origin.startswith("https://"):  # invite and reset links use it
+                raise ValueError("IB_WEB_ORIGIN must be the https address of the web app")
         return self
 
 

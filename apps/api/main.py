@@ -24,7 +24,7 @@ from app.db.session import create_engine, session_factory
 from app.router import API_PREFIX, api_router
 from app.services.auth import AuthServices
 from app.services.email import email_sender
-from app.storage.file_store import LocalFileStore
+from app.storage.file_store import file_store
 
 
 def _operation_id(route: APIRoute) -> str:
@@ -66,9 +66,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.engine = None
     app.state.session_factory = None
     app.state.email_sender = email_sender(settings)
-    app.state.file_store = LocalFileStore(
-        settings.local_file_root, settings.signed_url_secret, f"{API_PREFIX}/files"
-    )
+    app.state.file_store = file_store(settings)
     cipher = FieldCipher(
         settings.field_encryption_key, settings.field_key_version, settings.field_old_keys
     )

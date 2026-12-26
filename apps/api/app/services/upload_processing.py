@@ -18,12 +18,13 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta, timezone
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, Text, cast, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.models.account import Account
 from app.models.client import Client
 from app.models.holder import Holder
+from app.models.job import Job
 from app.models.product import ClientInvestment, FeeSchedule, Product
 from app.models.setting import Setting
 from app.models.upload import Upload, UploadChange, UploadIssue
@@ -32,7 +33,7 @@ from app.services.audit import AuditEvent, write_audit
 from app.services.change_set import SavedDecision, Stored, build_for_upload, store_change_set
 from app.services.instrument_matching import match_upload
 from app.services.products import by_key
-from app.storage.file_store import FileStore
+from app.storage.file_store import FileStore, FileStoreUnavailableError
 from app.template.changeset import ChangeSet
 from app.template.reader import Issue, ReadResult, read_workbook
 from app.template.spec import LoadedSpec
@@ -403,6 +404,10 @@ async def process_upload(
         data = await store.get(path)
         result = await asyncio.to_thread(read_workbook, data, load_spec)
         analysed = await _analyse(factory, result, carry)
+    except FileStoreUnavailableError:
+        # The file is safe, but the storage did not answer: the job is tried again. When it is
+        # out of attempts, fail_abandoned() closes the upload.
+        raise
     except Exception as exc:
         logger.exception("Upload could not be read", extra={"upload_id": str(upload_id)})
         await _fail(factory, upload_id, f"{type(exc).__name__}")
@@ -413,6 +418,30 @@ async def process_upload(
         # Never leave an upload in `processing`: say it failed (nothing was committed).
         logger.exception("Upload could not be stored", extra={"upload_id": str(upload_id)})
         await _fail(factory, upload_id, type(exc).__name__)
+
+
+async def fail_abandoned(factory: async_sessionmaker[AsyncSession]) -> None:
+    """Close the uploads whose job has finally failed (the storage or the database stayed away,
+    or the worker died), so they can be run again. The worker runs this now and then."""
+
+    def job(*states: str) -> ColumnElement[bool]:
+        return exists().where(
+            Job.job_type == "process_upload",
+            Job.status.in_(states),
+            Job.payload["upload_id"].astext == cast(Upload.id, Text),
+        )
+
+    given_up = (
+        Upload.status.in_(("uploaded", "processing")),
+        job("failed"),
+        ~job("queued", "running"),  # run again since
+    )
+    async with factory() as db:
+        ids = (await db.execute(select(Upload.id).where(*given_up))).scalars().all()
+    for upload_id in ids:
+        # Looked at again under the lock: another worker may have closed it, and a user run it
+        # again, in between.
+        await _fail(factory, upload_id, "The file could not be reached", *given_up)
 
 
 @dataclass
@@ -543,13 +572,18 @@ async def _finish(
 
 
 async def _fail(
-    factory: async_sessionmaker[AsyncSession], upload_id: uuid.UUID, detail: str
+    factory: async_sessionmaker[AsyncSession],
+    upload_id: uuid.UUID,
+    detail: str,
+    *only_if: ColumnElement[bool],
 ) -> None:
     async with factory() as db:
         upload = (
-            await db.execute(select(Upload).where(Upload.id == upload_id).with_for_update())
-        ).scalar_one()
-        if upload.status not in ("uploaded", "processing"):
+            await db.execute(
+                select(Upload).where(Upload.id == upload_id, *only_if).with_for_update()
+            )
+        ).scalar_one_or_none()
+        if upload is None or upload.status not in ("uploaded", "processing"):
             return
         upload.status = "failed"
         upload.failure_detail = detail[:MAX_FAILURE_CHARS]

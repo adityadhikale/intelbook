@@ -8,6 +8,7 @@ import http.client
 import io
 import json
 import os
+import re
 import urllib.error
 import urllib.request
 from email.message import Message
@@ -19,6 +20,7 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from app.core.config import Settings
+from app.core.logging import redact_text
 from app.services.email import EmailMessage, EmailSendError, ResendEmailSender
 from main import create_app
 from tests.conftest import make_settings
@@ -40,6 +42,10 @@ def _prod_values() -> dict[str, Any]:
         "email_from": "IntelBook <no-reply@intelbook.crest.test>",
         "proxy_secret": SECRET,
         "allowed_hosts": ["ib-api.example.test"],
+        "web_origin": "https://intelbook.crest.test",
+        "file_store": "supabase",
+        "supabase_url": "https://ref.supabase.co",
+        "supabase_secret_key": "sb_secret_test",
     }
 
 
@@ -54,6 +60,55 @@ def test_prod_settings_need_resend_key_sender_and_proxy_secret(tmp_path: Path) -
         make_settings(tmp_path, **(values | {"proxy_secret": None}))
     with pytest.raises(ValidationError, match="32\\+ characters"):
         make_settings(tmp_path, **(values | {"proxy_secret": "short"}))
+
+
+def test_supabase_files_need_a_url_and_a_key(tmp_path: Path) -> None:
+    values = _prod_values()
+    for wrong in ({"supabase_url": None}, {"supabase_secret_key": None}):
+        with pytest.raises(ValidationError, match="IB_SUPABASE_URL and"):
+            make_settings(tmp_path, **(values | wrong))
+    for url in ("http://ref.supabase.co", "https://ref.supabase.co/storage/v1"):
+        with pytest.raises(ValidationError, match="https://<project>"):
+            make_settings(tmp_path, **(values | {"supabase_url": url}))
+    with pytest.raises(ValidationError, match="local file store"):
+        make_settings(tmp_path, **(values | {"file_store": "local"}))
+    with pytest.raises(ValidationError, match="IB_WEB_ORIGIN"):
+        make_settings(tmp_path, **(values | {"web_origin": "http://127.0.0.1:3000"}))
+
+
+def test_a_key_with_a_line_break_is_refused_and_not_shown(tmp_path: Path) -> None:
+    for name in ("supabase_secret_key", "resend_api_key"):
+        with pytest.raises(ValidationError, match="line break") as error:
+            make_settings(tmp_path, **(_prod_values() | {name: "hidden\nvalue"}))
+        assert "hidden" not in str(error.value)
+    assert "abc" not in redact_text("Invalid header value b'sb_secret_abc_123'")
+
+
+def test_the_worker_gets_every_setting_it_checks() -> None:
+    """render.yaml: a worker whose settings are not complete stops at the start."""
+    infra = Path(__file__).parents[3] / "infra"
+    text = "".join(
+        (infra / name).read_text("utf-8") for name in ("render.yaml", "render-prod.yaml")
+    )
+    services = {
+        part.split("name: ", 1)[1].split("\n", 1)[0]: part
+        for part in text.split("\n  - type: ")[1:]
+    }
+    for env in ("staging", "prod"):
+        api, worker = services[f"ib-api-{env}"], services[f"ib-worker-{env}"]
+        keys = {
+            n
+            for n in re.findall(r"- key: (IB_\w+)", api)
+            if "MIGRATION" not in n and "_DB_" not in n
+        }
+        assert keys == set(re.findall(r"- key: (IB_\w+)", worker))
+        assert f"value: {env}\n" in worker
+        copied = re.findall(
+            r"- key: (\w+)\n +fromService:\n +name: ([\w-]+)\n +type: web\n +envVarKey: (\w+)",
+            worker,
+        )
+        assert len(copied) == 12
+        assert all(key == source and name == f"ib-api-{env}" for key, name, source in copied)
 
 
 def test_resend_needs_a_key_in_any_environment(tmp_path: Path) -> None:

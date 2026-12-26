@@ -24,8 +24,8 @@ from app.db.bootstrap import connect, params_from_url
 from app.db.session import session_factory
 from app.models.job import Job
 from app.models.upload import UploadIssue
-from app.services.upload_processing import _carry_over, process_upload
-from app.storage.file_store import LocalFileStore
+from app.services.upload_processing import _carry_over, fail_abandoned, process_upload
+from app.storage.file_store import FileStoreUnavailableError, LocalFileStore
 from app.template.spec import LoadedSpec, load_spec
 from app.template.writer import TemplateRequest, write_template
 from main import create_app
@@ -344,6 +344,46 @@ async def test_an_unknown_client_id_asks_to_create_the_client(
     again = client.get(f"{BASE}/uploads/{up['id']}", headers=tokens["analyst"]).json()["data"]
     assert again["status"] == "review_required" and again["clientId"] == made["id"]
     assert "D-105" not in [i["code"] for i in _issues(client, tokens, up["id"])]
+
+
+async def test_an_upload_waits_for_the_storage_to_come_back(
+    client: TestClient,
+    tokens: Tokens,
+    factory: async_sessionmaker[AsyncSession],
+    files: Any,
+    owner: asyncpg.Connection,
+) -> None:
+    class Away(LocalFileStore):
+        async def get(self, path: str) -> bytes:
+            raise FileStoreUnavailableError("storage returned 502")
+
+    cid, _ = _new_client(client, tokens)
+    up = _send(client, tokens, _download(client, tokens, cid)).json()["data"]
+
+    def status() -> str:
+        got = client.get(f"{BASE}/uploads/{up['id']}", headers=tokens["analyst"]).json()["data"]
+        return str(got["status"])
+
+    async def job(state: str) -> None:
+        await owner.execute(
+            "UPDATE ib_jobs SET status = $2 WHERE payload->>'upload_id' = $1", up["id"], state
+        )
+
+    away = Away(files, "x" * 32)
+    with pytest.raises(FileStoreUnavailableError):  # the job is tried again
+        await process_upload(factory, away, loader, uuid.UUID(up["id"]))
+    await fail_abandoned(factory)
+    assert status() == "processing"  # its job still has attempts left
+    await job("failed")
+    await fail_abandoned(factory)
+    assert status() == "failed"
+    # Run again: the new job is waiting, so the old failed one no longer counts.
+    r = client.post(f"{BASE}/uploads/{up['id']}/reprocess", headers=tokens["analyst"])
+    assert r.status_code < 300, r.text
+    await fail_abandoned(factory)
+    assert status() == "uploaded"
+    await _process(factory, files, up["id"])
+    assert status() not in ("uploaded", "processing", "failed")
 
 
 async def test_a_vanished_file_fails_the_upload(

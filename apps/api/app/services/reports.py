@@ -33,7 +33,7 @@ from app.services import jobs, portfolio
 from app.services.audit import AuditEvent, write_audit
 from app.services.auth import AuthContext, RequestInfo
 from app.services.report_data import gather
-from app.storage.file_store import FileStore, FileStoreError
+from app.storage.file_store import FileStore, FileStoreError, FileStoreUnavailableError
 
 logger = logging.getLogger("intelbook.reports")
 
@@ -193,6 +193,8 @@ async def _store(store: FileStore, content: Content, report: Report, data: bytes
     folder = f"{BUCKET}/{content.client_code}/{content.generated_on.year}"
     try:
         return await store.put(f"{folder}/{report.id}.{report.format}", data, MEDIA[report.format])
+    except FileStoreUnavailableError:
+        raise  # a second name would not help: the job is tried again
     except FileStoreError:
         # An earlier attempt stopped after storing its file. Files are never overwritten, so
         # this attempt's file gets a name of its own.
