@@ -1,4 +1,4 @@
-# IntelBook — Product Requirements & Technical Plan (v1.10)
+# IntelBook — Product Requirements & Technical Plan (v1.11)
 
 Internal portfolio data platform for CREST. Single source of truth for the development team: product scope, data model, template, flows, architecture, security, testing and delivery plan.
 
@@ -21,6 +21,7 @@ Internal portfolio data platform for CREST. Single source of truth for the devel
 | **1.8** | **24-Dec-2026** | **CREST** | **Until Stage 2 the nightly audit check, session clean-up and upload expiry run in `ib-worker` after 01:00 IST, not in a separate `ib-nightly` cron job (§21.0). Every active Admin is emailed when a full PAN is shown or the audit chain breaks (§23.3).** |
 | **1.9** | **25-Dec-2026** | **CREST** | **The upload review reports what the commit would refuse: E-216 to E-219 and E-241. The codes D-105, E-299, W-299 and I-299 are written down (§11).** |
 | **1.10** | **26-Dec-2026** | **CREST** | **More of what the commit would refuse is reported by the upload review: E-221 to E-224 and E-242, for Products & Fees. Two products whose names differ only in capitals or spacing are no longer allowed (M8).** |
+| **1.11** | **26-Dec-2026** | **CREST** | **Returns rules made precise: "partial" is for FYTD only, a period with a missing part has no result, no net return with catch-up until its formula is agreed, and where the high-water mark starts. Also: estimated withdrawals at market value, flows recorded before their holdings, fee days without a valuation, fee changes during a year, old exchange rates (§12.1, §12.3, §12.4).** |
 
 ### 0.2 How to read this document
 
@@ -956,7 +957,7 @@ E-216 to E-219, E-221 to E-224 and E-242 are reported only for rows that add or 
 
 - An account's holdings on date D = the **current version of its latest snapshot with as_of_date ≤ D**.
 - **Entered value** (from the template) is always kept on the line.
-- **Marked value** (Phase 2) = quantity × close price (or NAV) on the latest price date ≤ D × FX (INR per unit, latest ≤ D). Used where a price exists and the price date is ≥ the snapshot date; otherwise the entered value is used. Price older than `stale_price_days` (5 trading days) → "stale price" flag.
+- **Marked value** (Phase 2) = quantity × close price (or NAV) on the latest price date ≤ D × FX (INR per unit, latest ≤ D). A rate older than the snapshot is not used: the entered value stays. A rate older than `stale_price_days` is flagged like a price. Used where a price exists and the price date is ≥ the snapshot date; otherwise the entered value is used. Price older than `stale_price_days` (5 trading days) → "stale price" flag.
 - Instruments without public prices (offshore funds, unlisted, PMS cash, FDs, bonds) use the entered value, or the product NAV × units for offshore funds once product NAVs are loaded, with a "price as of <date>" badge.
 - Client totals show each account's as-of date. Advised total = sum over advised accounts of advised lines; everything else is memo.
 - Payables are negative values and reduce totals.
@@ -989,8 +990,12 @@ Annualising:      R_ann = (1 + R_period)^(365 / days) − 1     only if days > 3
 ```
 
 **Flows when the Cash Flows sheet is empty.** CF is estimated as Δinvested = invested(t₁) − invested(t₀), assumed at the mid-point (w = 0.5), and the result is labelled `estimated`.
+- Invested falls by the cost of what was sold, but its market value left: a negative Δinvested is multiplied by BV / invested(t₀). So a full exit (invested falls to 0) takes out BV. EV = 0 with invested unchanged is a loss of 100%; EV = 0 with invested only partly down → null.
+- When Δinvested is not 0 the result carries the caution "flows estimated — less reliable": a switch at a gain looks like new money.
 
-**Period boundaries.** Phase 1–2 snapshot mode needs a valuation at each boundary. A boundary is satisfied by a valuation within `boundary_tolerance_days` (7) before it; otherwise the result is null with label "Insufficient data". From Phase 2, `ib_valuation_daily` (holdings of the latest snapshot × daily prices) provides boundary values for priced holdings; unpriced holdings carry their entered value forward and the result is labelled `estimated`.
+**Flows recorded before their holdings.** A valuation made from holdings older than a recorded flow (snapshot date < flow date ≤ valuation date) misses that flow and is not used. A period that needs it is "Insufficient data" until the next holdings are uploaded.
+
+**Period boundaries.** Phase 1–2 snapshot mode needs a valuation at each boundary. A boundary is satisfied by a valuation within `boundary_tolerance_days` (7) before it; otherwise the result is null with label "Insufficient data". The same limit holds for benchmark values. 1M, 3M, 6M and the yearly periods start on the same day of the earlier month; from a month end they start on a month end. From Phase 2, `ib_valuation_daily` (holdings of the latest snapshot × daily prices) provides boundary values for priced holdings; unpriced holdings carry their entered value forward and the result is labelled `estimated`.
 
 **XIRR (estimated).** Flows: −BV at start, −deposits / +withdrawals on their dates (or Δinvested at mid-point), +EV at end. Solved with `pyxirr.xirr` (Excel-compatible). No convergence → null, logged.
 
@@ -999,19 +1004,25 @@ Annualising:      R_ann = (1 + R_period)^(365 / days) − 1     only if days > 3
 - Performance fee: at each crystallisation date (default 31-Mar or exit), fee = rate × max(0, NAV − max(HWM, start NAV × (1 + hurdle × days/365))) when HWM = Y; without HWM the hurdle is measured from the period start.
 - Net return = return computed on value minus accrued fees.
 
+- Running fee and hurdle count day by day, each day under its own terms. When the performance fee rate changes, the fee is charged at the old rate up to the day before and a new count begins.
+- Where a performance fee is charged (31-Mar, or a change of rate) the valuation of that day is used, or one up to 7 days older. Without one there is no net return.
+- A product whose terms have catch-up with a performance fee gets no net return until CREST gives the catch-up formula. No fee terms: no net return either.
+- The high-water mark starts at the value on the investment's start date. HWM, hurdle and fee are worked out per unit (value per unit = 1 at the start date), so money paid in or out does not count as profit or loss.
+
 **Benchmarks.** TRI series; benchmark return = value(t₁)/value(t₀) − 1 for the same dates (nearest trading day on or before).
 
-**Indian FY.** FYTD starts 1-Apr. If the first valuation is after the period start, the period starts there and is labelled "partial".
+**Indian FY.** FYTD starts 1-Apr. If the first valuation is after the period start, the period starts there and is labelled "partial". This is for FYTD only: every other period without a valuation at its start is "Insufficient data" (§12.4).
 
 ### 12.4 Edge cases
 
 | Case | Result |
 |---|---|
-| No valuation before period start | null, "Insufficient data" |
+| No valuation before period start | null, "Insufficient data" (FYTD: "partial", §12.3) |
+| One sub-period of a longer period is null | The whole period is null, "Insufficient data": leaving the part out could give a wrong figure |
 | BV ≤ 0 (all positions new, or payables exceed assets) | null for that sub-period; the next sub-period starts from its BV; logged to Sentry if BV < 0 |
 | Large flow (|CF| > 50% of BV) in a sub-period | Result shown with caution icon "large flow — estimate less reliable" |
 | Denominator BV + Σ wᵢCFᵢ ≤ 0 | null for that sub-period |
-| Account closed mid-period | Included until its closing snapshot (EV = 0 with withdrawal flow = final value) |
+| Account closed mid-period | Included until its closing snapshot (EV = 0 with withdrawal flow = final value). Periods that end later keep the return up to that day. EV = 0 with recorded flows but net withdrawals below half of BV → null: the payment out is missing |
 | Non-advised lines | Excluded from advised returns; their own returns visible on the account page |
 | Reported figures | Never used in calculations; shown separately as "Reported" |
 
