@@ -89,6 +89,7 @@ import type {
   EnvelopeListUploadChangeOut,
   EnvelopeListUploadIssueOut,
   EnvelopeListUploadOut,
+  EnvelopeMarketDataStatusOut,
   EnvelopeMeOut,
   EnvelopeNoneType,
   EnvelopePanOut,
@@ -128,6 +129,7 @@ import type {
   InvestmentUpdateBody,
   InviteBody,
   LoginBody,
+  MarketDataRunIn,
   MergeBody,
   MfaVerifyBody,
   PlanCreate,
@@ -1308,6 +1310,165 @@ export function useAdminRestoreListDeleted<TData = Awaited<ReturnType<typeof adm
 
 
 
+
+/**
+ * @summary List Runs
+ */
+export const adminMarketDataListRuns = (
+
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeMarketDataStatusOut>(
+      {url: `/api/v1/intelbook/admin/market-data/runs`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getAdminMarketDataListRunsQueryKey = () => {
+    return [
+    `/api/v1/intelbook/admin/market-data/runs`
+    ] as const;
+    }
+
+
+export const getAdminMarketDataListRunsQueryOptions = <TData = Awaited<ReturnType<typeof adminMarketDataListRuns>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminMarketDataListRuns>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdminMarketDataListRunsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof adminMarketDataListRuns>>> = ({ signal }) => adminMarketDataListRuns(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof adminMarketDataListRuns>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AdminMarketDataListRunsQueryResult = NonNullable<Awaited<ReturnType<typeof adminMarketDataListRuns>>>
+export type AdminMarketDataListRunsQueryError = ErrorType<unknown>
+
+
+/** @summary List Runs */
+export function useAdminMarketDataListRuns<TData = Awaited<ReturnType<typeof adminMarketDataListRuns>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminMarketDataListRuns>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminMarketDataListRuns>>,
+          TError,
+          Awaited<ReturnType<typeof adminMarketDataListRuns>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Runs */
+export function useAdminMarketDataListRuns<TData = Awaited<ReturnType<typeof adminMarketDataListRuns>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminMarketDataListRuns>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminMarketDataListRuns>>,
+          TError,
+          Awaited<ReturnType<typeof adminMarketDataListRuns>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Runs */
+export function useAdminMarketDataListRuns<TData = Awaited<ReturnType<typeof adminMarketDataListRuns>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminMarketDataListRuns>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Runs */
+export function useAdminMarketDataListRuns<TData = Awaited<ReturnType<typeof adminMarketDataListRuns>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminMarketDataListRuns>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAdminMarketDataListRunsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Run Again
+ */
+export const adminMarketDataRunAgain = (
+    marketDataRunIn: BodyType<MarketDataRunIn>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeNoneType>(
+      {url: `/api/v1/intelbook/admin/market-data/runs`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: marketDataRunIn, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAdminMarketDataRunAgainMutationKey = () => ['adminMarketDataRunAgain'] as const;
+
+export const getAdminMarketDataRunAgainMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminMarketDataRunAgain>>, TError,AdminMarketDataRunAgainMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminMarketDataRunAgain>>, TError,AdminMarketDataRunAgainMutationVariables, TContext> => {
+
+const mutationKey = getAdminMarketDataRunAgainMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminMarketDataRunAgain>>, AdminMarketDataRunAgainMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  adminMarketDataRunAgain(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminMarketDataRunAgainMutationResult = NonNullable<Awaited<ReturnType<typeof adminMarketDataRunAgain>>>
+    export type AdminMarketDataRunAgainMutationBody = BodyType<MarketDataRunIn>
+    export type AdminMarketDataRunAgainMutationError = ErrorType<HTTPValidationError>
+    export type AdminMarketDataRunAgainMutationVariables = {data: BodyType<MarketDataRunIn>}
+
+    /** @summary Run Again */
+export const useAdminMarketDataRunAgain = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminMarketDataRunAgain>>, TError,AdminMarketDataRunAgainMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof adminMarketDataRunAgain>>,
+        TError,
+        AdminMarketDataRunAgainMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdminMarketDataRunAgainMutationOptions(options), queryClient);
+    }
 
 /**
  * @summary Restore Record

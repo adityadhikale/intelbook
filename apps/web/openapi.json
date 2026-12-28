@@ -3327,6 +3327,40 @@
         "title": "Envelope[InvestmentOut]",
         "type": "object"
       },
+      "Envelope_MarketDataStatusOut_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MarketDataStatusOut"
+          },
+          "isSuccess": {
+            "title": "Issuccess",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "required": [
+          "isSuccess",
+          "message",
+          "data"
+        ],
+        "title": "Envelope[MarketDataStatusOut]",
+        "type": "object"
+      },
       "Envelope_MeOut_": {
         "properties": {
           "data": {
@@ -7710,6 +7744,223 @@
         "title": "LoginBody",
         "type": "object"
       },
+      "MarketDataRunIn": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "nse",
+              "bse",
+              "amfi"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "date"
+        ],
+        "title": "MarketDataRunIn",
+        "type": "object"
+      },
+      "MarketDataRunOut": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "finishedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finishedat"
+          },
+          "forDate": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fordate"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "rowsLoaded": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rowsloaded"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "title": "Startedat",
+            "type": "string"
+          },
+          "startedByName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Startedbyname"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "forDate",
+          "startedAt",
+          "finishedAt",
+          "status",
+          "rowsLoaded",
+          "error",
+          "startedByName"
+        ],
+        "title": "MarketDataRunOut",
+        "type": "object"
+      },
+      "MarketDataSourceOut": {
+        "properties": {
+          "lastOkAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastokat"
+          },
+          "lastOkDate": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastokdate"
+          },
+          "lastRunAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastrunat"
+          },
+          "lastStatus": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Laststatus"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "lastStatus",
+          "lastRunAt",
+          "lastOkAt",
+          "lastOkDate"
+        ],
+        "title": "MarketDataSourceOut",
+        "type": "object"
+      },
+      "MarketDataStatusOut": {
+        "properties": {
+          "downloadsOn": {
+            "title": "Downloadson",
+            "type": "boolean"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/MarketDataRunOut"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/MarketDataSourceOut"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "stale": {
+            "items": {
+              "$ref": "#/components/schemas/StaleInstrumentOut"
+            },
+            "title": "Stale",
+            "type": "array"
+          }
+        },
+        "required": [
+          "downloadsOn",
+          "sources",
+          "runs",
+          "stale"
+        ],
+        "title": "MarketDataStatusOut",
+        "type": "object"
+      },
       "MeOut": {
         "properties": {
           "email": {
@@ -10689,6 +10940,54 @@
         "title": "SnapshotOut",
         "type": "object"
       },
+      "StaleInstrumentOut": {
+        "properties": {
+          "assetClass": {
+            "title": "Assetclass",
+            "type": "string"
+          },
+          "instrumentId": {
+            "title": "Instrumentid",
+            "type": "string"
+          },
+          "isin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isin"
+          },
+          "lastPriceDate": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastpricedate"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "instrumentId",
+          "name",
+          "isin",
+          "assetClass",
+          "lastPriceDate"
+        ],
+        "title": "StaleInstrumentOut",
+        "type": "object"
+      },
       "Status": {
         "properties": {
           "status": {
@@ -12922,6 +13221,66 @@
         "summary": "List Deleted",
         "tags": [
           "admin-restore"
+        ]
+      }
+    },
+    "/api/v1/intelbook/admin/market-data/runs": {
+      "get": {
+        "operationId": "admin-market-data_list_runs",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_MarketDataStatusOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Runs",
+        "tags": [
+          "admin-market-data"
+        ]
+      },
+      "post": {
+        "operationId": "admin-market-data_run_again",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarketDataRunIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_NoneType_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Again",
+        "tags": [
+          "admin-market-data"
         ]
       }
     },
