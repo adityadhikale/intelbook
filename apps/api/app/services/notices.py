@@ -1,5 +1,5 @@
 """Emails to Admins about security events (PLAN.md §22.4, §23.3): a revealed PAN, a broken
-audit chain.
+audit chain; and about market data that could not be loaded (§13).
 
 queue_admin_notice() adds one `send_email` job per active Admin, in the caller's transaction,
 so the notice is sent if and only if the event was saved, and a provider failure is retried
@@ -30,6 +30,7 @@ logger = logging.getLogger("intelbook.notices")
 
 PAN_REVEALED = "pan_revealed"
 AUDIT_BROKEN = "audit_chain_broken"
+MARKET_DATA_FAILED = "market_data_failed"
 
 
 async def queue_admin_notice(db: AsyncSession, notice: str, details: dict[str, Any]) -> int:
@@ -81,6 +82,15 @@ def _audit_broken(payload: dict[str, Any], when: str) -> tuple[str, str]:
     )
 
 
+def _market_data_failed(payload: dict[str, Any], when: str) -> tuple[str, str]:
+    return (
+        "IntelBook: market data could not be loaded",
+        f"Source: {payload['source']}\nDate: {payload['date']}\nTime: {when}\n"
+        f"Reason: {payload['reason']}\n\n"
+        "Values keep using the last price until it is loaded. See Admin -> Market data.",
+    )
+
+
 async def send_notice(
     factory: async_sessionmaker[AsyncSession], sender: EmailSender, payload: dict[str, Any]
 ) -> None:
@@ -95,6 +105,8 @@ async def send_notice(
             subject, body = await _pan_revealed(db, payload, when)
         elif payload["notice"] == AUDIT_BROKEN:
             subject, body = _audit_broken(payload, when)
+        elif payload["notice"] == MARKET_DATA_FAILED:
+            subject, body = _market_data_failed(payload, when)
         else:
             raise ValueError("Unknown notice")
     # Sent after the session is closed: the provider can take seconds.

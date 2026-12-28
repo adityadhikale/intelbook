@@ -74,6 +74,9 @@ class Product(StandardColumns, Base):
     mandate: Mapped[str | None] = mapped_column(Text)
     currency: Mapped[str] = mapped_column(Text, server_default=text("'INR'"))
     inception_date: Mapped[date | None] = mapped_column(Date)
+    benchmark_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("ib_benchmarks.id")
+    )
     status: Mapped[str] = mapped_column(Text, server_default=text("'active'"))
     data_version: Mapped[int] = mapped_column(Integer, server_default=text("0"))
 

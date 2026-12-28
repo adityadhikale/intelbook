@@ -678,6 +678,41 @@ class TemplateVersionOut(OutModel):
     new_columns: list[TemplateColumnOut]
 
 
+class MarketDataSourceOut(OutModel):
+    source: str
+    last_status: str | None
+    last_run_at: datetime | None
+    last_ok_at: datetime | None
+    last_ok_date: date | None
+
+
+class MarketDataRunOut(OutModel):
+    id: str
+    source: str
+    for_date: date | None
+    started_at: datetime
+    finished_at: datetime | None
+    status: str
+    rows_loaded: int | None
+    error: str | None
+    started_by_name: str | None
+
+
+class StaleInstrumentOut(OutModel):
+    instrument_id: str
+    name: str
+    isin: str | None
+    asset_class: str
+    last_price_date: date | None
+
+
+class MarketDataStatusOut(OutModel):
+    downloads_on: bool
+    sources: list[MarketDataSourceOut]
+    runs: list[MarketDataRunOut]
+    stale: list[StaleInstrumentOut]
+
+
 class DeletedRecordOut(OutModel):
     entity_type: str
     id: str

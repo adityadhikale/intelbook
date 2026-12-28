@@ -34,6 +34,7 @@ JOB_TYPES = (
     "send_email",
     "verify_audit",
     "purge_sessions",
+    "load_market_data",
 )
 MAX_ATTEMPTS = 3
 # Wait before attempt 2 and attempt 3.

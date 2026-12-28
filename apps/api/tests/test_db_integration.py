@@ -55,6 +55,12 @@ IB_TABLES = (
     "ib_cash_flows",
     "ib_accounts",
     "ib_jobs",
+    "ib_prices",
+    "ib_fx_rates",
+    "ib_benchmarks",
+    "ib_benchmark_values",
+    "ib_market_data_runs",
+    "ib_market_holidays",
     "ib_alembic_version",
 )
 

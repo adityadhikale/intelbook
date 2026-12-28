@@ -57,6 +57,9 @@ services:
         sync: false
       - key: IB_PROXY_SECRET
         sync: false # the same value as IB_PROXY_SECRET on the Vercel project
+      # Daily price files from NSE, BSE and AMFI: true once CREST has confirmed their terms.
+      - key: IB_MARKET_DOWNLOADS
+        value: "false"
       - key: IB_FILE_STORE
         value: supabase
       - key: IB_SUPABASE_URL
@@ -95,6 +98,11 @@ services:
         value: staging
       - key: IB_LOG_LEVEL
         value: INFO
+      - key: IB_MARKET_DOWNLOADS
+        fromService:
+          name: ib-api-staging
+          type: web
+          envVarKey: IB_MARKET_DOWNLOADS
       - key: IB_FILE_STORE
         value: supabase
       - key: IB_EMAIL_SENDER

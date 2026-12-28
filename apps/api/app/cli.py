@@ -14,6 +14,9 @@ Commands:
   report-samples Write a made-up PDF and Excel client report into a folder (--out FOLDER).
   load-instruments  Load the instrument master from a file you supply (--source nse|bse|amfi
                  --file PATH). Reads the file from disk; downloads nothing. Safe to repeat.
+  load-market-data  Load a file of prices (nse, bse, amfi), rates (fbil: Date, Currency, Rate),
+                 benchmark values (benchmarks: Date, Benchmark, Value) or market holidays
+                 (holidays: Date, Description). Rates are rupees for ONE unit.
   check-storage  Store and read back a small test file in Supabase Storage, and check that the
                  buckets are private. The test files stay: IntelBook never deletes a file.
   reconcile-sheet  Write the empty Excel sheet for the figures of the old workbook
@@ -44,6 +47,7 @@ from app.core.security.crypto import FieldCipher
 from app.core.security.tokens import TokenService
 from app.db.bootstrap import BootstrapError, bootstrap
 from app.db.session import session_factory
+from app.models.market import RUN_SOURCES
 from app.services.audit import ChainReport, record_verification, verify_chain
 from app.services.auth import AuthServices, bootstrap_admin
 from app.services.email import ConsoleEmailSender
@@ -157,6 +161,30 @@ async def _load_instruments(source: str, path: Path) -> dict[str, object]:
         return report.summary()
     finally:
         await engine.dispose()
+
+
+async def _load_market_data(source: str, data: bytes, day: date | None) -> tuple[bool, str]:
+    from app.services.marketdata.service import load_file
+
+    settings = get_settings()
+    if not settings.database_url:
+        raise SystemExit("Missing settings: IB_DATABASE_URL")
+    engine = create_async_engine(settings.database_url, pool_size=1, max_overflow=0)
+    try:
+        return await load_file(session_factory(engine), source, day, data)
+    finally:
+        await engine.dispose()
+
+
+def _load_market_data_command(args: argparse.Namespace) -> int:
+    if args.source in ("nse", "bse") and args.date is None:
+        print("--date is needed for nse and bse: the trading day of the file", file=sys.stderr)
+        return EXIT_SETTINGS
+    worked, message = asyncio.run(
+        _load_market_data(args.source, Path(args.file).read_bytes(), args.date)
+    )
+    print(message, file=sys.stdout if worked else sys.stderr)
+    return 0 if worked else 1
 
 
 async def _check_storage() -> list[str]:
@@ -436,6 +464,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     load.add_argument("--source", required=True, choices=SEED_SOURCES)
     load.add_argument("--file", required=True, help="The NSE, BSE or AMFI file you downloaded")
+    market = sub.add_parser(
+        "load-market-data", help="Load prices, rates, benchmark values or holidays from a file"
+    )
+    market.add_argument("--source", required=True, choices=RUN_SOURCES)
+    market.add_argument("--file", required=True, help="The file you downloaded or filled in")
+    market.add_argument("--date", type=date.fromisoformat, help="nse, bse: its day, YYYY-MM-DD")
     sub.add_parser("check-storage", help="Test the Supabase Storage buckets with a small file")
     for name, text in (
         ("reconcile-sheet", "Write the empty sheet for the figures of the old workbook"),
@@ -466,6 +500,7 @@ def main(argv: list[str] | None = None) -> int:
         "report-samples": _report_samples_command,
         "template-docs": _template_docs_command,
         "check-storage": _check_storage_command,
+        "load-market-data": _load_market_data_command,
         "load-instruments": _load_instruments_command,
         "reconcile-sheet": _reconcile_sheet_command,
         "reconcile": _reconcile_command,

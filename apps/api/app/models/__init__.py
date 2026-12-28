@@ -16,6 +16,14 @@ from app.models.holder import Holder
 from app.models.holdings import CashFlow, HoldingLine, PmsStatementSummary, Snapshot
 from app.models.instrument import Instrument, InstrumentAlias
 from app.models.job import Job
+from app.models.market import (
+    Benchmark,
+    BenchmarkValue,
+    FxRate,
+    MarketDataRun,
+    MarketHoliday,
+    Price,
+)
 from app.models.product import ClientInvestment, FeeSchedule, Product
 from app.models.report import Report
 from app.models.setting import Setting
@@ -29,6 +37,8 @@ __all__ = [
     "AllocationPlan",
     "AllocationPlanLine",
     "AuditLog",
+    "Benchmark",
+    "BenchmarkValue",
     "CashFlow",
     "Client",
     "ClientBusinessLine",
@@ -36,12 +46,16 @@ __all__ = [
     "ClientView",
     "DataRequest",
     "FeeSchedule",
+    "FxRate",
     "Holder",
     "HoldingLine",
     "Instrument",
     "InstrumentAlias",
     "Job",
+    "MarketDataRun",
+    "MarketHoliday",
     "PmsStatementSummary",
+    "Price",
     "Product",
     "ReconciliationNote",
     "Report",

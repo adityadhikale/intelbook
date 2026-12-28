@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.config import Settings
 from app.services import nightly, reports
 from app.services.email import email_sender
+from app.services.marketdata import service as marketdata
 from app.services.notices import send_notice
 from app.services.template_versions import accepted_specs
 from app.services.upload_processing import fail_abandoned, process_upload
@@ -67,6 +68,11 @@ def build_handlers(settings: Settings) -> dict[str, Handler]:
     ) -> None:
         await nightly.purge_sessions(factory)
 
+    async def _load_market_data(
+        factory: async_sessionmaker[AsyncSession], payload: dict[str, Any]
+    ) -> None:
+        await marketdata.run_job(factory, payload, settings.market_downloads)
+
     return {
         "process_upload": _process_upload,
         "generate_report": _generate_report,
@@ -74,6 +80,7 @@ def build_handlers(settings: Settings) -> dict[str, Handler]:
         "expire_uploads": _expire_uploads,
         "verify_audit": _verify_audit,
         "purge_sessions": _purge_sessions,
+        "load_market_data": _load_market_data,
     }
 
 
@@ -87,4 +94,8 @@ async def upkeep(factory: async_sessionmaker[AsyncSession]) -> None:
         await fail_abandoned(factory)
     except Exception:
         logger.exception("Closing abandoned uploads failed")
+    try:
+        await marketdata.close_cut_off(factory)
+    except Exception:
+        logger.exception("Closing cut-off market-data runs failed")
     await nightly.queue_nightly(factory)

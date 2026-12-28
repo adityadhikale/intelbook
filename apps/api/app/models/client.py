@@ -71,8 +71,9 @@ class Client(StandardColumns, Base):
         UUID(as_uuid=True), ForeignKey("ib_users.id")
     )
     risk_profile: Mapped[str | None] = mapped_column(Text)
-    # References ib_benchmarks, which arrives in Phase 2; its foreign key is added then.
-    default_benchmark_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    default_benchmark_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("ib_benchmarks.id")
+    )
     data_version: Mapped[int] = mapped_column(Integer, server_default=text("0"))
     notes: Mapped[str | None] = mapped_column(Text)
     # `metadata` is reserved on SQLAlchemy models, so the attribute has another name.

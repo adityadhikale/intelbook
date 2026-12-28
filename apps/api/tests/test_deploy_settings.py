@@ -107,7 +107,7 @@ def test_the_worker_gets_every_setting_it_checks() -> None:
             r"- key: (\w+)\n +fromService:\n +name: ([\w-]+)\n +type: web\n +envVarKey: (\w+)",
             worker,
         )
-        assert len(copied) == 12
+        assert len(copied) == 13
         assert all(key == source and name == f"ib-api-{env}" for key, name, source in copied)
 
 

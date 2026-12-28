@@ -64,6 +64,9 @@ class Settings(BaseSettings):
     supabase_url: str | None = None
     supabase_secret_key: str | None = None
     local_file_root: Path = API_ROOT / "var" / "files"
+    # Fetch the daily price files from NSE, BSE and AMFI. Off until CREST has confirmed that their
+    # terms allow it (PLAN.md §31 item 3); files can be loaded with `load-market-data` meanwhile.
+    market_downloads: bool = False
     # The Excel template spec JSON (PLAN.md §9.7): one file per version, e.g. IB-T1.0.json.
     template_spec_dir: Path = API_ROOT.parent.parent / "packages" / "template-spec" / "spec"
     signed_url_secret: str = "dev-only-signed-url-secret-change-me"  # noqa: S105

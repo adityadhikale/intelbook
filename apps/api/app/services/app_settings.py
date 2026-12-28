@@ -82,7 +82,9 @@ SPECS: dict[str, Spec] = {
         note="Not in use yet: every user can see every client.",
     ),
     "fx_deviation_pct": _pct("FX rate deviation", RETURNS, 2, PHASE_2),
-    "stale_price_days": Spec("Price is stale after", RETURNS, "trading days", 5, note=PHASE_2),
+    "stale_price_days": Spec(
+        "Price is stale after", RETURNS, "trading days", 5, Decimal(1), Decimal(30)
+    ),
     "boundary_tolerance_days": Spec("Period boundary tolerance", RETURNS, "days", 7, note=PHASE_2),
 }  # fmt: skip
 
