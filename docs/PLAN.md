@@ -1,4 +1,4 @@
-# IntelBook — Product Requirements & Technical Plan (v1.12)
+# IntelBook — Product Requirements & Technical Plan (v1.13)
 
 Internal portfolio data platform for CREST. Single source of truth for the development team: product scope, data model, template, flows, architecture, security, testing and delivery plan.
 
@@ -23,6 +23,7 @@ Internal portfolio data platform for CREST. Single source of truth for the devel
 | **1.10** | **26-Dec-2026** | **CREST** | **More of what the commit would refuse is reported by the upload review: E-221 to E-224 and E-242, for Products & Fees. Two products whose names differ only in capitals or spacing are no longer allowed (M8).** |
 | **1.11** | **26-Dec-2026** | **CREST** | **Returns rules made precise: "partial" is for FYTD only, a period with a missing part has no result, no net return with catch-up until its formula is agreed, and where the high-water mark starts. Also: estimated withdrawals at market value, flows recorded before their holdings, fee days without a valuation, fee changes during a year, old exchange rates (§12.1, §12.3, §12.4).** |
 | **1.12** | **28-Dec-2026** | **CREST** | **Until Stage 2 the daily price loads run in `ib-worker`, not in a separate `ib-marketdata` cron job (§21.0). Their times and retries, the catch-up after an outage and when Admins are emailed are written down; automatic downloads stay off until the publishers' terms are confirmed, and rates, benchmark values and holidays are loaded from files (M12, §13).** |
+| **1.13** | **28-Dec-2026** | **CREST** | **Holdings are shown at market prices where there are any. A price fall of more than 20% keeps the entered value and asks to check for a split or a bonus issue (§12.1). `ib_app` may delete rows in the two calculated tables only (§8).** |
 
 ### 0.2 How to read this document
 
@@ -410,7 +411,7 @@ Each module states what it does, why, who uses it, its requirements, and success
 - Advised totals exclude non-advised accounts and non-advised holding lines (shown as a memo block).
 - Returns engine is pure Python in `app/analytics/` (no database access), unit-tested against hand-calculated Excel cases.
 - Every figure shows its method (`entered`, `marked`, `modified_dietz`, `twr_exact`, `xirr_estimated`, `xirr_exact`) and data quality (`exact`, `estimated`, `insufficient`). Reported figures are shown separately, labelled "Reported".
-- Derived tables `ib_valuation_daily` and `ib_performance_cache` are fully recomputable from source tables.
+- Derived tables `ib_valuation_daily` and `ib_performance_cache` are fully recomputable from source tables. They are the only tables in which `ib_app` may delete rows.
 
 ### M10 — Reports and Exports
 
@@ -965,6 +966,10 @@ E-216 to E-219, E-221 to E-224 and E-242 are reported only for rows that add or 
 - An account's holdings on date D = the **current version of its latest snapshot with as_of_date ≤ D**.
 - **Entered value** (from the template) is always kept on the line.
 - **Marked value** (Phase 2) = quantity × close price (or NAV) on the latest price date ≤ D × FX (INR per unit, latest ≤ D). A rate older than the snapshot is not used: the entered value stays. A rate older than `stale_price_days` is flagged like a price. Used where a price exists and the price date is ≥ the snapshot date; otherwise the entered value is used. Price older than `stale_price_days` (5 trading days) → "stale price" flag.
+- Lines of the sheet Cash & Others carry no quantity and keep the entered value. AMFI values are used for mutual funds only, not for listed funds.
+- **Splits and bonus issues.** Quantities change only with an upload, so a price fall of more than 20% may be a split or a bonus issue rather than a loss. When a price is more than 20% below the price before it, or the first price from the snapshot date on is more than 20% below the entered value, the entered value stays and the holding is marked "check for split or bonus" until the next snapshot of that account. A real fall of that size shows too high a value until then; a small bonus issue (1 share for 4 or fewer) may not be noticed, nor a split before the first loaded price when the price had risen a lot since the snapshot. A rise is not checked.
+- Until `ib_valuation_daily` is built, marked values are worked out when a page is read. That takes about 1.1 s for a client with 5,000 priced holdings and a month of prices, above the 500 ms of §25.1; `ib_valuation_daily` is to bring it down.
+- The account page and the snapshot history show the values as entered; the overview, consolidated holdings and reports show marked values and say how many holdings have a market price.
 - Instruments without public prices (offshore funds, unlisted, PMS cash, FDs, bonds) use the entered value, or the product NAV × units for offshore funds once product NAVs are loaded, with a "price as of <date>" badge.
 - Client totals show each account's as-of date. Advised total = sum over advised accounts of advised lines; everything else is memo.
 - Payables are negative values and reduce totals.

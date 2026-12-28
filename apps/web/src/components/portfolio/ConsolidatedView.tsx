@@ -9,6 +9,7 @@ import { Fragment, useState } from "react";
 import { useClientsGetClient, usePortfolioClientConsolidated } from "@/api/generated/intelbook";
 import type { PositionOut } from "@/api/generated/model";
 import { AsOfDate, useAsOfDate } from "@/components/portfolio/AsOfDate";
+import { PricingNote } from "@/components/portfolio/PricingNote";
 import { Badge } from "@/components/ui/badge";
 import { formatDate, formatNumber } from "@/lib/format";
 import { ASSET_CLASS_LABEL, costUnknown, percent, rupees, shareOf, signedRupees } from "@/lib/portfolio";
@@ -73,6 +74,12 @@ function Positions({ title, rows, total, empty }: { title: string; rows: Positio
                         <span className="font-medium">{p.name}</span>
                         {p.costDiffersForHolder ? (
                           <Badge variant="outline" className="ml-2 border-amber-500 font-normal text-amber-700">Cost differs</Badge>
+                        ) : null}
+                        {p.priceToCheck ? (
+                          <Badge variant="outline" className="ml-2 border-amber-500 font-normal text-amber-700">Check for split or bonus</Badge>
+                        ) : null}
+                        {p.priceStale ? (
+                          <Badge variant="outline" className="ml-2 border-amber-500 font-normal text-amber-700">Price of {formatDate(p.priceDate)}</Badge>
                         ) : null}
                       </td>
                       <td className={TD}>{assetClass(p.assetClass)}</td>
@@ -181,6 +188,7 @@ export function ConsolidatedView({ clientId }: { clientId: string }) {
         </p>
       ) : (
         <>
+          <PricingNote pricing={c.pricing} />
           <section aria-label="Concentration" className="grid gap-3">
             <h2 className="text-base font-semibold">Concentration</h2>
             <p className="text-xs text-muted-foreground">{conc.basis}</p>

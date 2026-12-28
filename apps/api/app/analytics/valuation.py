@@ -1,7 +1,7 @@
-"""Entered-value valuation of a client's holdings (PLAN.md §12.1, §12.2, Phase 1).
+"""Valuation of a client's holdings (PLAN.md §12.1, §12.2).
 
-Every figure here is the value the template carried (`entered`); marked values need prices
-and arrive in Phase 2. A line is advised only when both its account and the line itself are
+The value of a line is its marked value where there is a market price, else the value the template
+carried. A line is advised only when both its account and the line itself are
 advised; everything else is memo. Payables are negative values and reduce totals. Percentages
 are percentage points.
 """
@@ -13,6 +13,8 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+
+from app.analytics.marking import Marked
 
 STALE_ACCOUNT_DAYS = 35
 ZERO = Decimal(0)
@@ -37,6 +39,7 @@ class Line:
     invested: Decimal | None
     value: Decimal
     advised: bool
+    price: Marked | None = None  # how the value was found; None: as entered
 
 
 @dataclass(frozen=True)
@@ -90,6 +93,29 @@ class Group:
     asset_class: str
     advised: bool
     totals: Totals
+
+
+@dataclass(frozen=True)
+class Pricing:
+    """How many lines are at a market price, and which need a look."""
+
+    lines: int = 0
+    priced: int = 0
+    stale: int = 0
+    to_check: int = 0
+    latest: date | None = None  # the newest price used
+
+
+def pricing(lines: int, marks: Iterable[Marked | None]) -> Pricing:
+    found = [m for m in marks if m is not None]
+    used = [m for m in found if m.priced]
+    return Pricing(
+        lines,
+        len(used),
+        sum(m.stale for m in used),
+        sum(m.check for m in found),
+        max((m.price_date for m in used if m.price_date), default=None),
+    )
 
 
 def split(lines: Iterable[Line]) -> tuple[list[Line], list[Line]]:

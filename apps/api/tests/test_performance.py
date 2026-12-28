@@ -289,6 +289,28 @@ def test_stale_after_five_trading_days() -> None:
     assert not _mark(price, on=later, holidays=(ON,)).stale
 
 
+def _track(first: str, last: str, *, fell: bool = False) -> m.Marked:
+    price = m.Quote(ON, D(last))
+    return m.mark(D(1000), D(10), "INR", SNAP, ON, price, first=D(first), fell=fell)
+
+
+def test_a_sharp_fall_keeps_the_entered_value() -> None:
+    assert _track("100", "95").value == D(950)
+    split = _track("100", "50", fell=True)
+    assert (split.value, split.priced, split.check) == (D(1000), False, True)
+    # The split came before the first price that was loaded.
+    assert _track("50", "51").check
+    assert not _track("80", "81").check  # exactly 20% is still a market move
+    # Cash-like and written-off lines have nothing to compare with.
+    zero = m.mark(D(0), D(0), "INR", SNAP, ON, m.Quote(ON, D(5)), first=D(5))
+    assert (zero.value, zero.check) == (D(0), False)
+
+
+def test_a_far_away_day_takes_no_time() -> None:
+    assert m.trading_days_after(SNAP, date(9999, 12, 31), limit=6) == 6
+    assert _mark(m.Quote(ON, D(95)), on=date(9999, 12, 31)).stale
+
+
 def test_nothing_from_the_future() -> None:
     with pytest.raises(ValueError):
         _mark(m.Quote(date(2026, 12, 26), D(1)))

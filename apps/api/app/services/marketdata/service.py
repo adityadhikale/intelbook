@@ -45,6 +45,7 @@ from app.services.marketdata.download import URLS, fetch
 from app.services.marketdata.readers import MarketFileError, PriceRow
 from app.services.notices import MARKET_DATA_FAILED, queue_admin_notice
 from app.services.portfolio import today_ist
+from app.services.prices import PRICED_CLASSES, merges, survivor
 
 logger = logging.getLogger("intelbook.marketdata")
 
@@ -53,10 +54,7 @@ DOWNLOADS = tuple(URLS)
 # Files of one trading day. AMFI's file holds the latest NAV of every scheme, each with its date.
 DAILY = ("nse", "bse")
 BATCH = 1000
-MAX_CHAIN = 20  # merges of merges
 RUNS_SHOWN = 100
-# Asset classes with a published price (§13).
-PRICED_CLASSES = ("equity", "etf", "reit", "invit", "mutual_fund")
 DOWNLOADS_OFF = "Automatic downloads are switched off."
 CUT_OFF = "The load was cut off before it finished."
 CUT_OFF_AFTER = timedelta(hours=1)
@@ -89,15 +87,6 @@ class Known:
     asset_class: str
     currency: str
     merged_into: uuid.UUID | None
-
-
-def survivor(key: uuid.UUID, merged: dict[uuid.UUID, uuid.UUID]) -> uuid.UUID:
-    """The instrument that a merged one became; any other is itself."""
-    for _ in range(MAX_CHAIN):
-        if key not in merged:
-            break
-        key = merged[key]
-    return key
 
 
 def match_prices(
@@ -466,17 +455,17 @@ async def stale_instruments(db: AsyncSession) -> list[dict[str, Any]]:
         )
         .distinct()
     )
-    pairs = await db.execute(
-        select(Instrument.id, Instrument.merged_into_id).where(
-            Instrument.merged_into_id.is_not(None)
-        )
-    )
-    merged = {key: into for key, into in pairs.tuples() if into}
+    merged = await merges(db)
     # Lines keep the instrument they were entered with, also after a merge.
     held = {survivor(key, merged) for key in (await db.execute(lines)).scalars()}
     newest = (
         select(Price.instrument_id, func.max(Price.price_date).label("day"))
-        .where(Price.instrument_id.in_(held))
+        .join(Instrument, Instrument.id == Price.instrument_id)
+        # The same prices as in valuations (services/prices.py): AMFI for mutual funds only.
+        .where(
+            Price.instrument_id.in_(held),
+            (Price.source != "amfi") | (Instrument.asset_class == "mutual_fund"),
+        )
         .group_by(Price.instrument_id)
         .subquery()
     )

@@ -553,10 +553,21 @@ class AccountValuationOut(AdvisedMemoOut):
     has_data: bool
 
 
+class PricingOut(OutModel):
+    """How many holding lines are at a market price; the others are at the entered value."""
+
+    lines: int
+    priced_lines: int
+    stale_lines: int
+    lines_to_check: int
+    latest_price_date: str | None
+
+
 class ValuationOut(AdvisedMemoOut):
     client_id: str
     as_of_date: str
     method: str
+    pricing: PricingOut
     data_quality: str
     currency: str
     accounts: list[AccountValuationOut]
@@ -577,6 +588,9 @@ class PositionAccountOut(OutModel):
 
 
 class PositionOut(OutModel):
+    price_date: str | None  # None: every line is at the entered value
+    price_stale: bool
+    price_to_check: bool
     instrument_id: str
     name: str
     isin: str | None
@@ -625,6 +639,7 @@ class ConsolidatedOut(OutModel):
     client_id: str
     as_of_date: str
     method: str
+    pricing: PricingOut
     data_quality: str
     currency: str
     advised_total: str

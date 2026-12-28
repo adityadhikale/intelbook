@@ -1,7 +1,8 @@
 """Valuation and consolidated holdings of a client on a date (PLAN.md §12, §17).
 
 Computed on read from the current snapshots: an account's holdings on date D are the current
-version of its latest snapshot with as_of_date ≤ D (§12.1). Phase 1 uses entered values only.
+version of its latest snapshot with as_of_date ≤ D (§12.1), at market prices where there are any
+(`services/prices.py`) and at the entered value otherwise.
 A client's data is read in one pass; the arithmetic is in `app.analytics`.
 """
 
@@ -19,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.analytics import aggregate as agg
 from app.analytics import valuation as val
+from app.analytics.marking import Marked
 from app.core.errors import AppError
 from app.models.account import Account
 from app.models.client import Client
@@ -26,6 +28,7 @@ from app.models.holder import Holder
 from app.models.holdings import HoldingLine, Snapshot
 from app.models.instrument import Instrument
 from app.services import app_settings
+from app.services.prices import prices_for
 
 # India is UTC+05:30 all year (no daylight saving).
 _IST_OFFSET = timedelta(hours=5, minutes=30)
@@ -123,6 +126,7 @@ async def load(db: AsyncSession, client_id: uuid.UUID, as_of: date | None) -> Bo
             HoldingLine.is_advised, Instrument.id, Instrument.name, Instrument.isin,
             Instrument.asset_class,
             func.coalesce(func.nullif(Instrument.crest_sector, ""), Instrument.sector),
+            HoldingLine.source_sheet,
         )
         .join(Instrument, Instrument.id == HoldingLine.instrument_id)
         .where(
@@ -134,13 +138,25 @@ async def load(db: AsyncSession, client_id: uuid.UUID, as_of: date | None) -> Bo
     by_snapshot: dict[uuid.UUID, list[tuple[Any, ...]]] = {}
     for snapshot_id, *rest in found.tuples():
         by_snapshot.setdefault(snapshot_id, []).append(tuple(rest))
+    prices = await prices_for(
+        db,
+        (
+            (row[6], f.snapshot.as_of_date)
+            for f in facts
+            if f.snapshot
+            for row in by_snapshot.get(f.snapshot.id, [])
+        ),
+        day,
+    )
     lines: list[val.Line] = []
     for f in facts:
         account, holder, snap = f.account, f.holder, f.snapshot
         for (
             currency, quantity, avg_cost, invested, value, line_advised,
-            instrument_id, name, isin, asset_class, sector,
+            instrument_id, name, isin, asset_class, sector, sheet,
         ) in by_snapshot.get(snap.id, []) if snap else []:  # fmt: skip
+            assert snap is not None  # noqa: S101 - no lines without one
+            price = prices.mark((instrument_id, snap.as_of_date), sheet, currency, quantity, value)
             lines.append(
                 val.Line(
                     account_id=account.id,
@@ -155,15 +171,61 @@ async def load(db: AsyncSession, client_id: uuid.UUID, as_of: date | None) -> Bo
                     quantity=quantity,
                     avg_cost=avg_cost,
                     invested=invested,
-                    value=value,
+                    value=price.value,
                     advised=bool(account.is_advised and line_advised),
+                    price=price,
                 )
             )
     return Book(client, day, facts, lines)
 
 
-async def _groups(db: AsyncSession, facts: list[AccountFacts]) -> list[val.Group]:
-    """The holdings added up by the database: the overview needs totals, not lines."""
+async def _gains(
+    db: AsyncSession, facts: list[AccountFacts], day: date
+) -> tuple[dict[tuple[uuid.UUID, str, bool], tuple[Decimal, Decimal]], list[Marked]]:
+    """What market prices add to the entered values, per snapshot, asset class and advised flag:
+    (to the value, to the gain), and how each line with a price was valued."""
+    dates = {f.snapshot.id: f.snapshot.as_of_date for f in facts if f.snapshot}
+    held = await db.execute(
+        select(HoldingLine.instrument_id, HoldingLine.snapshot_id)
+        .where(HoldingLine.snapshot_id.in_(list(dates)), HoldingLine.is_deleted.is_(False))
+        .distinct()
+    )
+    prices = await prices_for(db, ((i, dates[s]) for i, s in held.tuples()), day)
+    added: dict[tuple[uuid.UUID, str, bool], tuple[Decimal, Decimal]] = {}
+    marks: list[Marked] = []
+    if not prices.tracks:
+        return added, marks
+    lines = await db.execute(
+        select(
+            HoldingLine.snapshot_id, HoldingLine.instrument_id, Instrument.asset_class,
+            HoldingLine.is_advised, HoldingLine.source_sheet, HoldingLine.currency,
+            HoldingLine.quantity, HoldingLine.market_value_inr,
+            HoldingLine.invested_inr.is_not(None),
+        )
+        .join(Instrument, Instrument.id == HoldingLine.instrument_id)
+        .where(
+            HoldingLine.snapshot_id.in_(list(dates)),
+            HoldingLine.is_deleted.is_(False),
+            HoldingLine.instrument_id.in_(prices.instruments),
+        )
+    )  # fmt: skip
+    for (
+        snap, instrument, kind, advised, sheet, currency, quantity, entered, costed,
+    ) in lines.tuples():  # fmt: skip
+        price = prices.mark((instrument, dates[snap]), sheet, currency, quantity, entered)
+        marks.append(price)
+        value, gain = added.get((snap, kind, advised), (Decimal(0), Decimal(0)))
+        more = price.value - entered
+        added[snap, kind, advised] = (value + more, gain + (more if costed else 0))
+    return added, marks
+
+
+async def _groups(
+    db: AsyncSession, facts: list[AccountFacts], day: date
+) -> tuple[list[val.Group], val.Pricing]:
+    """The holdings added up by the database: the overview needs totals, not lines. Only lines
+    with a market price are read one by one."""
+    added, marks = await _gains(db, facts, day)
     by_snapshot = {f.snapshot.id: f for f in facts if f.snapshot}
     cost, value = HoldingLine.invested_inr, HoldingLine.market_value_inr
     found = await db.execute(
@@ -193,6 +255,7 @@ async def _groups(db: AsyncSession, facts: list[AccountFacts]) -> list[val.Group
         uncosted,
     ) in found.tuples():
         account = by_snapshot[snapshot_id].account
+        more, more_gain = added.get((snapshot_id, asset_class, line_advised), (0, 0))
         groups.append(
             val.Group(
                 account_id=account.id,
@@ -200,12 +263,26 @@ async def _groups(db: AsyncSession, facts: list[AccountFacts]) -> list[val.Group
                 sleeve=account.sleeve,
                 asset_class=asset_class,
                 advised=bool(account.is_advised and line_advised),
-                totals=val.Totals(worth, paid, gain, lines, uncosted),
+                totals=val.Totals(worth + more, paid, gain + more_gain, lines, uncosted),
             )
         )
     # In the order of the accounts, so that equal rows are always listed the same way.
     order = {f.account.id: n for n, f in enumerate(facts)}
-    return sorted(groups, key=lambda g: (order[g.account_id], g.asset_class))
+    groups.sort(key=lambda g: (order[g.account_id], g.asset_class))
+    return groups, val.pricing(sum(g.totals.lines for g in groups), marks)
+
+
+def _priced_view(p: val.Pricing) -> dict[str, Any]:
+    return {
+        "method": "marked" if p.priced else "entered",
+        "pricing": {
+            "lines": p.lines,
+            "pricedLines": p.priced,
+            "staleLines": p.stale,
+            "linesToCheck": p.to_check,
+            "latestPriceDate": p.latest.isoformat() if p.latest else None,
+        },
+    }
 
 
 def totals_view(t: val.Totals) -> dict[str, Any]:
@@ -236,7 +313,7 @@ def _breakdown(lines: list[val.Group], key: Any, label: Any) -> list[dict[str, A
 
 async def valuation(db: AsyncSession, client_id: uuid.UUID, as_of: date | None) -> dict[str, Any]:
     client, day, facts = await client_accounts(db, client_id, as_of)
-    groups = await _groups(db, facts)
+    groups, priced = await _groups(db, facts, day)
     stale_days = await app_settings.whole_number(db, "stale_account_days")
     by_account = val.group_by(groups, lambda x: x.account_id)
     accounts = []
@@ -265,7 +342,7 @@ async def valuation(db: AsyncSession, client_id: uuid.UUID, as_of: date | None) 
     return {
         "clientId": str(client.id),
         "asOfDate": day.isoformat(),
-        "method": "entered",
+        **_priced_view(priced),
         "dataQuality": "exact",
         "currency": "INR",
         **_both(groups),
@@ -278,7 +355,11 @@ async def valuation(db: AsyncSession, client_id: uuid.UUID, as_of: date | None) 
 
 
 def _position_view(pos: agg.Position, names: dict[uuid.UUID, str]) -> dict[str, Any]:
+    priced = val.pricing(len(pos.lines), (line.price for line in pos.lines))
     return {
+        "priceDate": priced.latest.isoformat() if priced.latest else None,
+        "priceStale": priced.stale > 0,
+        "priceToCheck": priced.to_check > 0,
         "instrumentId": str(pos.instrument_id),
         "name": pos.name,
         "isin": pos.isin,
@@ -321,7 +402,7 @@ async def consolidated(
     return {
         "clientId": str(book.client.id),
         "asOfDate": book.as_of.isoformat(),
-        "method": "entered",
+        **_priced_view(val.pricing(len(book.lines), (line.price for line in book.lines))),
         "dataQuality": "exact",
         "currency": "INR",
         "advisedTotal": _num(val.totals(advised).value),

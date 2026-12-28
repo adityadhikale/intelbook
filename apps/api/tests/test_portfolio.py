@@ -12,6 +12,8 @@ from fastapi.testclient import TestClient
 from openpyxl import load_workbook
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.db.bootstrap import connect, params_from_url
+from tests.db_support import OWNER_URL
 from tests.test_upload_apply import _bytes, _commit, _fill
 from tests.test_uploads import (  # noqa: F401  (fixtures and helpers)
     BASE,
@@ -36,6 +38,73 @@ def _get(
     client: TestClient, tokens: Tokens, cid: str, what: str, on: str, who: str = "viewer"
 ) -> Any:
     return client.get(f"{BASE}/clients/{cid}/{what}", params={"date": on}, headers=tokens[who])
+
+
+async def _check_market_prices(
+    client: TestClient, tokens: Tokens, cid: str, alpha: str, beta: str
+) -> None:
+    """Alpha: 16 advised and 4 memo, entered at 120 or more on 1 December. Beta: 5 at 160."""
+    db = await connect(params_from_url(OWNER_URL))
+
+    async def price(instrument: str, day: date, close: int, source: str = "nse") -> None:
+        await db.execute(
+            "INSERT INTO ib_prices (instrument_id, price_date, source, close) "
+            "VALUES ($1, $2, $3, $4)",
+            uuid.UUID(instrument), day, source, close,
+        )  # fmt: skip
+
+    def seen(on: str) -> tuple[Any, Any]:
+        v = _get(client, tokens, cid, "valuation", on).json()["data"]
+        c = _get(client, tokens, cid, "consolidated", on).json()["data"]
+        assert v["pricing"] == c["pricing"] and v["method"] == c["method"]
+        assert v["advised"]["value"] == c["advisedTotal"]
+        return v, c
+
+    try:
+        await price(alpha, date(2026, 11, 30), 999)  # older than the holdings: not used
+        assert seen("2026-12-31")[0]["method"] == "entered"
+        await price(alpha, date(2026, 12, 30), 150)
+        await price(alpha, date(2026, 12, 30), 155, "bse")  # NSE comes first
+        v, c = seen("2026-12-31")
+        assert v["method"] == "marked" and v["pricing"] == {
+            "lines": 4, "pricedLines": 3, "staleLines": 0, "linesToCheck": 0,
+            "latestPriceDate": "2026-12-30",
+        }  # fmt: skip
+        assert v["advised"]["value"] == "2400.0000"  # 16 x 150
+        assert v["advised"]["unrealisedPnl"] == "680.0000"
+        assert v["memo"]["value"] == "1400.0000"  # 4 x 150, and Beta as entered (800)
+        assert c["positions"][0]["priceDate"] == "2026-12-30"
+        assert seen("2026-12-29")[0]["advised"]["value"] == "1920.0000"  # before the price
+        assert seen("2027-01-31")[0]["pricing"]["staleLines"] == 3
+
+        # A fund value from AMFI is not the price of a listed instrument.
+        await price(alpha, date(2026, 12, 31), 100, "amfi")
+        assert seen("2026-12-31")[0]["advised"]["value"] == "2400.0000"
+        # A line from the sheet without quantities keeps its entered value.
+        sheet = "UPDATE ib_holding_lines SET source_sheet = $2 WHERE instrument_id = $1"
+        await db.execute(sheet, uuid.UUID(alpha), "Cash & Others")
+        assert seen("2026-12-31")[0]["pricing"]["pricedLines"] == 0
+        await db.execute(sheet, uuid.UUID(alpha), "Equity")
+
+        # A price that halves: a split, until the account's next snapshot.
+        await price(alpha, date(2026, 12, 31), 75)
+        v, c = seen("2026-12-31")
+        assert v["advised"]["value"] == "1920.0000" and v["pricing"]["linesToCheck"] == 3
+        assert c["positions"][0]["priceToCheck"] is True
+
+        # Prices follow a merge, and those loaded before it are kept.
+        await db.execute(
+            "UPDATE ib_instruments SET status = 'merged', merged_into_id = $2 WHERE id = $1",
+            uuid.UUID(beta), uuid.UUID(alpha),
+        )  # fmt: skip
+        v, _ = seen("2026-12-30")
+        assert v["memo"]["value"] == "1350.0000"  # 4 x 150 and 5 x 150
+    finally:
+        await db.execute(
+            "UPDATE ib_instruments SET status = 'active', merged_into_id = NULL WHERE id = $1",
+            uuid.UUID(beta),
+        )
+        await db.close()
 
 
 async def test_valuation_and_consolidated_holdings_from_the_current_snapshots(
@@ -133,6 +202,8 @@ async def test_valuation_and_consolidated_holdings_from_the_current_snapshots(
     assert conc["top10Pct"] == "100.00" and conc["largestStock"]["name"] == a["name"]
     assert conc["sectors"] == [{"sector": "Textiles", "value": "1920.0000", "weightPct": "100.00"}]
     assert conc["singleAmcPct"] is None
+
+    await _check_market_prices(client, tokens, cid, a["id"], b["id"])
 
     # Bad input and access.
     assert _get(client, tokens, str(uuid.uuid4()), "valuation", "2026-12-31").status_code == 404

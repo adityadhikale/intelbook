@@ -6,6 +6,7 @@
  */
 import type { AccountValuationOut } from './accountValuationOut';
 import type { BreakdownRowOut } from './breakdownRowOut';
+import type { PricingOut } from './pricingOut';
 import type { TotalsOut } from './totalsOut';
 
 export interface ValuationOut {
@@ -21,4 +22,5 @@ export interface ValuationOut {
   dataQuality: string;
   memo: TotalsOut;
   method: string;
+  pricing: PricingOut;
 }

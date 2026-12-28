@@ -206,6 +206,12 @@ async def test_held_instruments_without_a_recent_price(
                 "VALUES ($1, $2, 'nse', 5)",
                 ids[name], day,
             )  # fmt: skip
+    # A fund value from AMFI does not make the price of a listed instrument new.
+    await owner.execute(
+        "INSERT INTO ib_prices (instrument_id, price_date, source, close) "
+        "VALUES ($1, $2, 'amfi', 5)",
+        ids["Never"], today,
+    )  # fmt: skip
     stale = client.get(RUNS, headers=tokens["analyst"]).json()["data"]["stale"]
     assert [(s["name"], s["lastPriceDate"]) for s in stale] == [
         ("Never", None), ("Old", (today - timedelta(days=30)).isoformat()),

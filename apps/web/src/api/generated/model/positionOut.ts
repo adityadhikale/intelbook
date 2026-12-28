@@ -16,6 +16,9 @@ export interface PositionOut {
   isin: string | null;
   linesWithoutCost: number;
   name: string;
+  priceDate: string | null;
+  priceStale: boolean;
+  priceToCheck: boolean;
   quantity: string;
   returnOnCostPct: string | null;
   sector: string | null;

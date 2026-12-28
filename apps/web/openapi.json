@@ -2324,12 +2324,16 @@
             },
             "title": "Positions",
             "type": "array"
+          },
+          "pricing": {
+            "$ref": "#/components/schemas/PricingOut"
           }
         },
         "required": [
           "clientId",
           "asOfDate",
           "method",
+          "pricing",
           "dataQuality",
           "currency",
           "advisedTotal",
@@ -8787,6 +8791,25 @@
             "title": "Name",
             "type": "string"
           },
+          "priceDate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pricedate"
+          },
+          "priceStale": {
+            "title": "Pricestale",
+            "type": "boolean"
+          },
+          "priceToCheck": {
+            "title": "Pricetocheck",
+            "type": "boolean"
+          },
           "quantity": {
             "title": "Quantity",
             "type": "string"
@@ -8823,6 +8846,9 @@
           }
         },
         "required": [
+          "priceDate",
+          "priceStale",
+          "priceToCheck",
           "instrumentId",
           "name",
           "isin",
@@ -8839,6 +8865,47 @@
           "accounts"
         ],
         "title": "PositionOut",
+        "type": "object"
+      },
+      "PricingOut": {
+        "description": "How many holding lines are at a market price; the others are at the entered value.",
+        "properties": {
+          "latestPriceDate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latestpricedate"
+          },
+          "lines": {
+            "title": "Lines",
+            "type": "integer"
+          },
+          "linesToCheck": {
+            "title": "Linestocheck",
+            "type": "integer"
+          },
+          "pricedLines": {
+            "title": "Pricedlines",
+            "type": "integer"
+          },
+          "staleLines": {
+            "title": "Stalelines",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "lines",
+          "pricedLines",
+          "staleLines",
+          "linesToCheck",
+          "latestPriceDate"
+        ],
+        "title": "PricingOut",
         "type": "object"
       },
       "ProductCreateBody": {
@@ -12290,6 +12357,9 @@
           "method": {
             "title": "Method",
             "type": "string"
+          },
+          "pricing": {
+            "$ref": "#/components/schemas/PricingOut"
           }
         },
         "required": [
@@ -12298,6 +12368,7 @@
           "clientId",
           "asOfDate",
           "method",
+          "pricing",
           "dataQuality",
           "currency",
           "accounts",

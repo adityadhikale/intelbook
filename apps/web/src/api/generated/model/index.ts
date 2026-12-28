@@ -272,6 +272,7 @@ export * from './portfolioClientConsolidatedParams';
 export * from './portfolioClientValuationParams';
 export * from './positionAccountOut';
 export * from './positionOut';
+export * from './pricingOut';
 export * from './productCreateBody';
 export * from './productCreateBodyBusinessLine';
 export * from './productCreateBodyProductType';

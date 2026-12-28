@@ -25,6 +25,7 @@ const row = (key: string | null, label: string, advised: ReturnType<typeof total
 
 const valuation = {
   clientId: "c1", asOfDate: "2026-12-31", method: "entered", dataQuality: "exact", currency: "INR",
+  pricing: { lines: 4, pricedLines: 0, staleLines: 0, linesToCheck: 0, latestPriceDate: null },
   advised: totals("1920.0000", "1720.0000", "200.0000", "11.63", 2, 1),
   memo: totals("1300.0000", "1440.0000", "-140.0000", "-9.72", 2),
   accounts: [
@@ -56,6 +57,7 @@ const position = (over: Record<string, unknown>) => ({
   instrumentId: "i1", name: "Alpha Ltd", isin: null, assetClass: "equity", sector: "Textiles",
   quantity: "16.0000", value: "1920.0000", invested: "1720.0000", unrealisedPnl: "200.0000",
   returnOnCostPct: "11.63", linesWithoutCost: 0, accountCount: 2, costDiffersForHolder: true,
+  priceDate: null, priceStale: false, priceToCheck: false,
   accounts: [
     { accountId: "a1", accountCode: "ACC-1", holderId: "h1", quantity: "10.0000", avgCost: "100.0000", value: "1200.0000", invested: "1000.0000" },
     { accountId: "a3", accountCode: "ACC-3", holderId: "h1", quantity: "6.0000", avgCost: null, value: "720.0000", invested: null },
@@ -65,6 +67,7 @@ const position = (over: Record<string, unknown>) => ({
 
 const consolidated = {
   clientId: "c1", asOfDate: "2026-12-31", method: "entered", dataQuality: "exact", currency: "INR",
+  pricing: { lines: 4, pricedLines: 0, staleLines: 0, linesToCheck: 0, latestPriceDate: null },
   advisedTotal: "1920.0000",
   positions: [position({})],
   overlaps: [position({})],
@@ -227,5 +230,31 @@ describe("Consolidated holdings", () => {
     const advised = await screen.findByRole("region", { name: "Advised holdings" });
     const line = within(advised).getByText("Fee payable").closest("tr")!;
     expect(within(line).getAllByText("—").length).toBe(2); // share and P&L
+  });
+});
+
+describe("how values were found", () => {
+  it("says so on the overview when no holding has a price", async () => {
+    server.on("GET /clients/c1/valuation", [200, ok(valuation)]);
+    renderWithClient(<PortfolioPanel clientId="c1" />);
+    expect(await screen.findByText(/Values are as entered/)).toBeInTheDocument();
+  });
+
+  it("marks old prices and possible splits on the consolidated page", async () => {
+    const pricing = { lines: 4, pricedLines: 3, staleLines: 1, linesToCheck: 1, latestPriceDate: "2026-12-30" };
+    server.on("GET /clients/c1", [200, ok({ id: "c1", name: "Dummy" })]);
+    server.on("GET /clients/c1/consolidated", [200, ok({
+      ...consolidated, method: "marked", pricing, overlaps: [], memo: [],
+      positions: [
+        position({ priceDate: "2026-12-01", priceStale: true }),
+        position({ instrumentId: "i9", name: "Gamma Ltd", priceToCheck: true }),
+      ],
+    })]);
+    renderWithClient(<ConsolidatedView clientId="c1" />);
+    expect(await screen.findByText(/3 of 4 holdings \(advised and memo\) at market prices/)).toBeInTheDocument();
+    const held = within(screen.getByRole("region", { name: "Advised holdings" }));
+    expect(held.getByText("Gamma Ltd").closest("tr")).toHaveTextContent("Check for split or bonus");
+    expect(held.getByText("Alpha Ltd").closest("tr")).toHaveTextContent("Price of 01-Dec-2026");
+    expect(screen.getByText(/1 holding kept at the entered value/)).toBeInTheDocument();
   });
 });

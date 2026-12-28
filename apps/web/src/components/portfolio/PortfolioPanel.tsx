@@ -1,13 +1,14 @@
 "use client";
 
 // Key figures, breakdowns and account values on the Client Overview (PLAN.md §15 screen 5).
-// Phase 1 shows entered values; every figure is for the client's advised holdings, with the
-// rest shown apart as memo. Each account shows the date of its latest snapshot.
+// Values are at market prices where there are any. Every figure is for the client's advised
+// holdings, with the rest shown apart as memo. Each account shows the date of its latest snapshot.
 import Link from "next/link";
 
 import { usePortfolioClientValuation } from "@/api/generated/intelbook";
 import type { AccountValuationOut, BreakdownRowOut, TotalsOut } from "@/api/generated/model";
 import { AsOfDate, useAsOfDate } from "@/components/portfolio/AsOfDate";
+import { PricingNote } from "@/components/portfolio/PricingNote";
 import { Badge } from "@/components/ui/badge";
 import { ACCOUNT_TYPE_LABEL } from "@/lib/accounts";
 import { label as labelOf } from "@/lib/clients";
@@ -147,6 +148,7 @@ export function PortfolioPanel({ clientId }: { clientId: string }) {
       {query.isError ? (
         <p className="text-sm text-destructive" role="alert">The portfolio figures could not be loaded.</p>
       ) : null}
+      {v && !empty ? <PricingNote pricing={v.pricing} /> : null}
       {v && v.memo.lines > 0 ? (
         <p className="text-sm text-muted-foreground">
           Outside CREST advice (memo): {rupees(v.memo.value)}. It is not in the figures above.

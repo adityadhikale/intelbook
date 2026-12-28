@@ -108,6 +108,30 @@ def _cost_note(t: val.Totals) -> str | None:
     )
 
 
+def _price_notes(lines: list[val.Line], as_of: date) -> list[Block]:
+    """How the values were found, once some of them are market prices."""
+    p = val.pricing(len(lines), (x.price for x in lines))
+    out: list[Block] = []
+    if p.latest:
+        out.append(
+            Paragraph(
+                f"{p.priced} of {p.lines} holdings are valued at the last market price up to "
+                f"{day(as_of)} (newest price: {day(p.latest)}); the others at the value recorded "
+                "with the holdings."
+            )
+        )
+    stale = {x.instrument_name for x in lines if x.price and x.price.priced and x.price.stale}
+    check = {x.instrument_name for x in lines if x.price and x.price.check}
+    for text, names in (
+        ("Valued at an old market price", stale),
+        ("Kept at the recorded value because the market price fell sharply, which can be a share "
+         "split or a bonus issue", check),
+    ):  # fmt: skip
+        if names:
+            out.append(Paragraph(f"{text}: {', '.join(sorted(names))}."))
+    return out
+
+
 def _summary(book: Book, advised: list[val.Line], memo: list[val.Line], stale_days: int,
              *, with_memo: bool, today: date) -> Section:  # fmt: skip
     t = val.totals(advised)
@@ -123,6 +147,7 @@ def _summary(book: Book, advised: list[val.Line], memo: list[val.Line], stale_da
     ]
     if note := _cost_note(t):
         blocks.append(Paragraph(note))
+    blocks += _price_notes(advised, book.as_of)
     by_account = val.group_by(advised, lambda x: x.account_id)
     rows: list[tuple[Value, ...]] = []
     old: list[str] = []
@@ -210,6 +235,7 @@ def _allocation(book: Book, advised: list[val.Line]) -> Section:
         return Section("allocation", [Paragraph("There are no advised holdings on this date.")])
     if note := _cost_note(val.totals(advised)):
         blocks.append(Paragraph(note))
+    blocks += _price_notes(advised, book.as_of)
     return Section("allocation", blocks)
 
 
@@ -252,6 +278,8 @@ def _holdings(key: str, book: Book, lines: list[val.Line]) -> Section:
         )  # fmt: skip
         if missing := _cost_note(t):
             blocks.append(Paragraph(missing))
+    if blocks:
+        blocks += _price_notes(lines, book.as_of)
     return Section(key, blocks or [Paragraph("There are no such holdings on this date.")])
 
 

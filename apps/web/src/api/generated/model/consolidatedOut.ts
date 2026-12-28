@@ -6,6 +6,7 @@
  */
 import type { ConcentrationOut } from './concentrationOut';
 import type { PositionOut } from './positionOut';
+import type { PricingOut } from './pricingOut';
 
 export interface ConsolidatedOut {
   advisedTotal: string;
@@ -18,4 +19,5 @@ export interface ConsolidatedOut {
   method: string;
   overlaps: PositionOut[];
   positions: PositionOut[];
+  pricing: PricingOut;
 }

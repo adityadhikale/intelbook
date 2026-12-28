@@ -8,6 +8,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
+from app.analytics.marking import Marked
 from app.analytics.valuation import Line, split
 from app.models.account import Account
 from app.models.client import Client
@@ -110,6 +111,24 @@ def test_the_summary_names_old_closed_and_empty_accounts() -> None:
     values = {r[0]: r[5] for r in table.rows}
     assert values == {"ACC-OLD": 10, "ACC-SHUT": 20, "ACC-LATER": 1, "ACC-BARE": 0}
     assert table.total is not None and table.total[5] == 31
+
+
+def test_the_summary_says_how_the_values_were_found() -> None:
+    a = account("ACC-1")
+    marks = [
+        Marked(Decimal(1), True, ON), Marked(Decimal(1), True, date(2026, 11, 2), True),
+        Marked(Decimal(1), False, ON, check=True), Marked(Decimal(1), False),
+    ]  # fmt: skip
+    names = ["Alpha", "Beta", "Gamma", "Delta"]
+    lines = [line(a, 1, 1, instrument_name=n, price=p) for n, p in zip(names, marks, strict=True)]
+    b = book([a], lines)
+    text = words(summary(b))
+    for section in (_holdings("memo", b, lines), _allocation(b, lines)):  # may be sent alone
+        assert "bonus issue: Gamma." in words(section)
+    assert "2 of 4 holdings are valued at the last market price up to 30-Nov-2026" in text
+    assert "Valued at an old market price: Beta." in text
+    assert "bonus issue: Gamma." in text
+    assert "market price" not in words(summary(book([a], [line(a, 1, 1)])))
 
 
 def test_a_typed_owner_never_names_a_user() -> None:

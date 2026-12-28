@@ -199,7 +199,7 @@ export function HoldingsSection({ accountId, advised }: { accountId: string; adv
           Holdings
           {current ? (
             <span className="ml-2 text-xs font-normal text-muted-foreground">
-              as of {formatDate(current.asOfDate)} · version {current.versionNum}
+              as of {formatDate(current.asOfDate)} · version {current.versionNum} · values as entered
             </span>
           ) : null}
         </h2>
