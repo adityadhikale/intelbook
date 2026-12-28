@@ -16,7 +16,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, literal_column, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -26,6 +26,7 @@ from app.models.account import Account
 from app.models.client import Client
 from app.models.holdings import HoldingLine, Snapshot
 from app.models.instrument import Instrument
+from app.models.job import Job
 from app.models.market import (
     RUN_SOURCES,
     Benchmark,
@@ -59,6 +60,7 @@ PRICED_CLASSES = ("equity", "etf", "reit", "invit", "mutual_fund")
 DOWNLOADS_OFF = "Automatic downloads are switched off."
 CUT_OFF = "The load was cut off before it finished."
 CUT_OFF_AFTER = timedelta(hours=1)
+QUIET_FOR = timedelta(hours=3)
 FAILED = "The file could not be loaded. The IntelBook team can see the reason in the log."
 CODE_COLUMN = {"nse": "nse_symbol", "bse": "bse_code", "amfi": "amfi_code"}
 
@@ -212,6 +214,32 @@ def _check_days(days: Iterable[date], expected: date | None) -> None:
         raise MarketFileError("The file has a date in the future.")
 
 
+async def _notify(db: AsyncSession, source: str, day: str, reason: str, scheduled: bool) -> None:
+    """Email Admins about a failed load. The schedule can catch up on several days at once: that
+    is one email per source, and the page lists every day."""
+    if scheduled:
+        sent = select(Job.id).where(
+            Job.job_type == "send_email",
+            Job.payload["notice"].astext == MARKET_DATA_FAILED,
+            Job.payload["source"].astext == source,
+            Job.payload["scheduled"].astext == "true",
+            Job.created_at > func.now() - QUIET_FOR,
+        )
+        if (await db.execute(sent.limit(1))).first():
+            return
+    details = {"source": source, "date": day, "reason": reason, "scheduled": scheduled}
+    await queue_admin_notice(db, MARKET_DATA_FAILED, details)
+
+
+async def _is_loaded(db: AsyncSession, source: str, day: date) -> bool:
+    found = select(MarketDataRun.id).where(
+        MarketDataRun.source == source,
+        MarketDataRun.for_date == day,
+        MarketDataRun.status == "ok",
+    )
+    return (await db.execute(found.limit(1))).first() is not None
+
+
 async def close_cut_off(factory: Factory) -> None:
     """A stopped server can leave a run behind that nobody finishes. The worker closes it."""
     async with factory() as db:
@@ -274,20 +302,74 @@ async def load_file(
             ),
         )  # fmt: skip
         if error and tell_admins:
-            await queue_admin_notice(
-                db, MARKET_DATA_FAILED,
-                {"source": source, "date": day.isoformat() if day else "-", "reason": error},
-            )  # fmt: skip
+            await _notify(db, source, day.isoformat() if day else "-", error, started_by is None)
         await db.commit()
     return error is None, error or f"Rows loaded: {rows}."
 
 
+async def _still_wanted(factory: Factory, payload: dict[str, Any], downloads: bool) -> bool:
+    """A scheduled load can wait in the queue: look again whether it is needed."""
+    source, day = payload["source"], date.fromisoformat(payload["date"])
+    if source not in DAILY:
+        # AMFI only has the newest file, and a later time has been queued for that.
+        if day < today_ist() - timedelta(days=1):
+            return False
+    else:
+        async with factory() as db:
+            if await _is_loaded(db, source, day):
+                return False
+    if not downloads and payload.get("key"):
+        # Switched off since. Without its key the time counts as not tried, so the schedule
+        # comes back to it when downloads are on again.
+        async with factory() as db:
+            await db.execute(
+                update(Job)
+                .where(
+                    Job.job_type == "load_market_data", Job.payload["key"].astext == payload["key"]
+                )
+                .values(payload=Job.payload.op("-")(literal_column("'key'::text")))
+            )
+            await db.commit()
+    return downloads
+
+
+async def tell_lost(factory: Factory) -> int:
+    """Email Admins about a load whose job itself failed, such as a worker that stopped during
+    every attempt: it could not send its own notice. Once per job."""
+    async with factory() as db:
+        lost = (
+            await db.execute(
+                select(Job)
+                .where(
+                    Job.job_type == "load_market_data",
+                    Job.status == "failed",
+                    Job.payload["told"].astext.is_(None),
+                    Job.payload["by"].astext.is_not(None) | (Job.payload["tell"].astext == "true"),
+                )
+                .with_for_update(skip_locked=True)
+            )
+        ).scalars()
+        told = 0
+        for job in list(lost):
+            source, day, by = job.payload["source"], job.payload["date"], job.payload.get("by")
+            job.payload = {**job.payload, "told": True}
+            if source in DAILY and await _is_loaded(db, source, date.fromisoformat(day)):
+                continue  # loaded in another way since
+            await _notify(db, source, day, CUT_OFF, scheduled=not by)
+            told += 1
+        await db.commit()
+        return told
+
+
 async def run_job(factory: Factory, payload: dict[str, Any], downloads: bool) -> None:
-    """The `load_market_data` job: one source for one day."""
+    """The `load_market_data` job: one source for one day. A failure is emailed when an Admin
+    asked for the load, or when the schedule says so (`tell`)."""
+    if not payload.get("by") and not await _still_wanted(factory, payload, downloads):
+        return
     by = payload.get("by")
     await load_file(
         factory, payload["source"], date.fromisoformat(payload["date"]),
-        started_by=uuid.UUID(by) if by else None, tell_admins=True,
+        started_by=uuid.UUID(by) if by else None, tell_admins=bool(by or payload.get("tell")),
         downloads=downloads,
     )  # fmt: skip
 

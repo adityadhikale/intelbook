@@ -3,8 +3,8 @@
 # paid services
 # (Starter instances: the pre-deploy migration needs a paid plan); see infra/README.md first.
 #
-# The API and its worker (uploads, reports, Admin emails and the nightly jobs).
-# The cron job ib-marketdata joins with Phase 2.
+# The API and its worker (uploads, reports, Admin emails, the nightly jobs and the daily price
+# loads).
 #
 # Values marked sync: false are secrets: Render asks for them when the Blueprint is applied
 # and they never live in this file. The worker copies its values from its API service.

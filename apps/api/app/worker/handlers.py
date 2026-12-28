@@ -1,6 +1,7 @@
 """Job handlers by job type (PLAN.md §20.5). Each is idempotent. They join with their
 features: process_upload (M4), generate_report (M10), send_email (Admin notices), the nightly
-expire_uploads, verify_audit and purge_sessions, recompute_client (Phase 2)."""
+expire_uploads, verify_audit and purge_sessions, load_market_data (M12), recompute_client
+(Phase 2)."""
 
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.config import Settings
 from app.services import nightly, reports
 from app.services.email import email_sender
+from app.services.marketdata import schedule
 from app.services.marketdata import service as marketdata
 from app.services.notices import send_notice
 from app.services.template_versions import accepted_specs
@@ -84,8 +86,9 @@ def build_handlers(settings: Settings) -> dict[str, Handler]:
     }
 
 
-async def upkeep(factory: async_sessionmaker[AsyncSession]) -> None:
-    """What the worker does about once a minute besides the jobs."""
+async def upkeep(factory: async_sessionmaker[AsyncSession], *, downloads: bool = False) -> None:
+    """What the worker does about once a minute besides the jobs. `downloads`: load the daily
+    price files on schedule."""
     try:
         await reports.fail_abandoned(factory)
     except Exception:  # must not keep the nightly jobs from being queued
@@ -96,6 +99,12 @@ async def upkeep(factory: async_sessionmaker[AsyncSession]) -> None:
         logger.exception("Closing abandoned uploads failed")
     try:
         await marketdata.close_cut_off(factory)
+        await marketdata.tell_lost(factory)
     except Exception:
         logger.exception("Closing cut-off market-data runs failed")
+    if downloads:
+        try:
+            await schedule.queue_due(factory)
+        except Exception:
+            logger.exception("Queueing the daily price loads failed")
     await nightly.queue_nightly(factory)

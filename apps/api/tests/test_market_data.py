@@ -13,10 +13,10 @@ import asyncpg
 import pytest
 from fastapi.testclient import TestClient
 
-from app.services.marketdata import service
+from app.services.marketdata import schedule, service
 from app.services.marketdata.readers import MarketFileError
 from app.services.portfolio import today_ist
-from app.worker.handlers import build_handlers
+from app.worker.handlers import build_handlers, upkeep
 from tests.conftest import make_settings
 from tests.test_market_readers import DAY, ONE, TWO, bhav
 from tests.test_uploads import (  # noqa: F401  (fixtures and helpers)
@@ -233,6 +233,105 @@ async def test_a_run_that_was_cut_off_is_closed(factory: Any, owner: asyncpg.Con
     found = "SELECT status FROM ib_market_data_runs WHERE id = $1"
     assert await owner.fetchval(found, old) == "failed"
     assert await owner.fetchval(found, recent) == "running"
+
+
+async def test_the_schedule_queues_each_time_once(
+    factory: Any, owner: asyncpg.Connection, monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
+    today = today_ist()
+    monday, tuesday = today - timedelta(days=2), today - timedelta(days=1)
+    loads = [schedule.Load("nse", monday, 1, False), schedule.Load("nse", tuesday, 1, False),
+             schedule.Load("amfi", tuesday, 1, False)]  # fmt: skip
+    monkeypatch.setattr(schedule, "due", lambda *_: loads)
+    for source in ("nse", "amfi"):  # loaded already, by hand or by an earlier time
+        await owner.execute(
+            "INSERT INTO ib_market_data_runs (source, for_date, status) VALUES ($1, $2, 'ok')",
+            source, monday if source == "nse" else tuesday,
+        )  # fmt: skip
+    keys = "SELECT payload->>'key' FROM ib_jobs WHERE payload ? 'key' ORDER BY 1"
+    await upkeep(factory)
+    assert await owner.fetch(keys) == []  # downloads are off
+    await upkeep(factory, downloads=True)
+    assert await schedule.queue_due(factory) == 0
+    # AMFI is always loaded again in the morning, NSE only while the day is missing.
+    assert [r[0] for r in await owner.fetch(keys)] == [f"amfi:{tuesday}:1", f"nse:{tuesday}:1"]
+    loads[1] = schedule.Load("nse", tuesday, 3, True)
+    assert await schedule.queue_due(factory) == 1
+
+    def refuses(source: str, day: date) -> bytes:
+        raise MarketFileError("The website answered 403.")
+
+    monkeypatch.setattr(service, "fetch", refuses)
+    handler = build_handlers(make_settings(tmp_path, market_downloads=True))["load_market_data"]
+    mails = "SELECT count(*) FROM ib_jobs WHERE payload->>'notice' = 'market_data_failed'"
+    before = await owner.fetchval(mails)
+    payload = {"source": "nse", "date": tuesday.isoformat(), "key": f"nse:{tuesday}:3"}
+    await handler(factory, {**payload, "tell": False})
+    assert await owner.fetchval(mails) == before  # there is another time today
+    await handler(factory, {**payload, "tell": True})
+    assert await owner.fetchval(mails) > before
+
+    # What waited in the queue is looked at again when its turn comes.
+    count = "SELECT count(*) FROM ib_market_data_runs"
+    runs = await owner.fetchval(count)
+    off = build_handlers(make_settings(tmp_path, market_downloads=False))["load_market_data"]
+    await off(factory, {**payload, "tell": True})
+    old = {"source": "amfi", "date": monday.isoformat(), "key": f"amfi:{monday}:1"}
+    await handler(factory, old)
+    await handler(factory, {"source": "nse", "date": monday.isoformat(), "key": "loaded"})
+    assert await owner.fetchval(count) == runs
+    assert await schedule.queue_due(factory) == 1  # the time that was skipped comes back
+
+
+async def test_catching_up_sends_one_email_per_source(
+    factory: Any, owner: asyncpg.Connection, monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
+    today = today_ist()
+    days = [today - timedelta(days=n) for n in (40, 39, 38)]  # no other test loads these
+    loads = [schedule.Load("bse", d, 3, d != days[-1]) for d in days]
+    monkeypatch.setattr(schedule, "due", lambda *_: loads)
+    assert await schedule.queue_due(factory) == 3
+    tell = (
+        "SELECT payload->>'date' FROM ib_jobs WHERE payload->>'key' LIKE 'bse:%' "
+        "AND payload->>'tell' = 'true'"
+    )
+    assert len(await owner.fetch(tell)) == 2
+
+    def refuses(source: str, day: date) -> bytes:
+        raise MarketFileError("The website answered 403.")
+
+    monkeypatch.setattr(service, "fetch", refuses)
+    handler = build_handlers(make_settings(tmp_path, market_downloads=True))["load_market_data"]
+    for d in days[:2]:
+        await handler(factory, {"source": "bse", "date": d.isoformat(), "key": "k", "tell": True})
+    told = await owner.fetch(
+        "SELECT DISTINCT payload->>'date' FROM ib_jobs "
+        "WHERE payload->>'notice' = 'market_data_failed' AND payload->>'source' = 'bse'"
+    )
+    assert [r[0] for r in told] == [days[0].isoformat()]
+
+
+async def test_a_load_whose_job_died_is_reported_once(
+    factory: Any, owner: asyncpg.Connection
+) -> None:
+    mails = "SELECT count(*) FROM ib_jobs WHERE payload->>'notice' = 'market_data_failed'"
+    before = await owner.fetchval(mails)
+    # An earlier test has told about nse already; a day long ago does not count as told.
+    await owner.execute("UPDATE ib_jobs SET created_at = now() - interval '4 hours'")
+    for day, tell in (("2026-10-01", "true"), ("2026-10-02", "false"), ("2026-12-24", "true")):
+        await owner.execute(
+            "INSERT INTO ib_jobs (id, job_type, status, payload) VALUES (gen_random_uuid(), "
+            "'load_market_data', 'failed', $1::jsonb)",
+            f'{{"source": "nse", "date": "{day}", "tell": {tell}}}',
+        )
+    await upkeep(factory)
+    after = await owner.fetchval(mails)
+    assert after > before
+    told = "SELECT DISTINCT payload->>'date' FROM ib_jobs WHERE payload->>'reason' = $1"
+    # Not for 24 December: an earlier test loaded it.
+    assert [r[0] for r in await owner.fetch(told, service.CUT_OFF)] == ["2026-10-01"]
+    assert await service.tell_lost(factory) == 0
+    assert await owner.fetchval(mails) == after
 
 
 async def test_the_benchmark_list_is_there(owner: asyncpg.Connection) -> None:

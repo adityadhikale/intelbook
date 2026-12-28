@@ -6,6 +6,7 @@ import asyncio
 import contextlib
 import signal
 import sys
+from functools import partial
 
 from sqlalchemy.ext.asyncio import create_async_engine
 
@@ -39,7 +40,7 @@ async def main() -> int:
             loop.add_signal_handler(sig, stop.set)
     try:
         await run_forever(session_factory(engine), build_handlers(settings), stop=stop,
-                          upkeep=upkeep)  # fmt: skip
+                          upkeep=partial(upkeep, downloads=settings.market_downloads))  # fmt: skip
     finally:
         await engine.dispose()
     return 0

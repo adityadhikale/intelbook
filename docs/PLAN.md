@@ -1,4 +1,4 @@
-# IntelBook — Product Requirements & Technical Plan (v1.11)
+# IntelBook — Product Requirements & Technical Plan (v1.12)
 
 Internal portfolio data platform for CREST. Single source of truth for the development team: product scope, data model, template, flows, architecture, security, testing and delivery plan.
 
@@ -22,6 +22,7 @@ Internal portfolio data platform for CREST. Single source of truth for the devel
 | **1.9** | **25-Dec-2026** | **CREST** | **The upload review reports what the commit would refuse: E-216 to E-219 and E-241. The codes D-105, E-299, W-299 and I-299 are written down (§11).** |
 | **1.10** | **26-Dec-2026** | **CREST** | **More of what the commit would refuse is reported by the upload review: E-221 to E-224 and E-242, for Products & Fees. Two products whose names differ only in capitals or spacing are no longer allowed (M8).** |
 | **1.11** | **26-Dec-2026** | **CREST** | **Returns rules made precise: "partial" is for FYTD only, a period with a missing part has no result, no net return with catch-up until its formula is agreed, and where the high-water mark starts. Also: estimated withdrawals at market value, flows recorded before their holdings, fee days without a valuation, fee changes during a year, old exchange rates (§12.1, §12.3, §12.4).** |
+| **1.12** | **28-Dec-2026** | **CREST** | **Until Stage 2 the daily price loads run in `ib-worker`, not in a separate `ib-marketdata` cron job (§21.0). Their times and retries, the catch-up after an outage and when Admins are emailed are written down; automatic downloads stay off until the publishers' terms are confirmed, and rates, benchmark values and holidays are loaded from files (M12, §13).** |
 
 ### 0.2 How to read this document
 
@@ -443,6 +444,12 @@ Each module states what it does, why, who uses it, its requirements, and success
 ### M12 — Market Data (Phase 2)
 
 Daily job at **19:30 IST** on NSE trading days, retry at 21:30 and 07:00 next day. Sources in §13. All sources implement a pluggable `PriceSource` interface (`fetch(date) → list[PriceRow]`). Results go to `ib_prices`, `ib_fx_rates`, `ib_benchmark_values`; each run is recorded in `ib_market_data_runs`. After loading, the job revalues current holdings (`ib_valuation_daily`) and refreshes `ib_performance_cache`. Failure of any source emails Admins and shows in Admin → Market data.
+
+- NSE and BSE are tried again at 21:30 and 07:00 only while the day has not been loaded. AMFI runs every day at 23:00 and always again at 07:00, because some fund houses publish late.
+- After an outage, and when downloads are first switched on, the worker loads the NSE and BSE days missing in the last 7 days, and the newest AMFI file.
+- Admins are emailed when the last time of a day fails, or when a load an Admin asked for fails. When several days are caught up at once, that is one email per source; the page shows every day.
+- The holiday list must be loaded before downloads are switched on, and every year after; otherwise each market holiday counts as a failed day.
+- The schedule runs only while `IB_MARKET_DOWNLOADS` is true, which waits for the publishers' terms (§31 item 3). Until then files are loaded with `load-market-data`. Exchange rates, benchmark values and the yearly holiday list are always loaded that way until their sources are settled.
 
 ---
 
@@ -1040,8 +1047,8 @@ Annualising:      R_ann = (1 + R_period)^(365 / days) − 1     only if days > 3
 |---|---|---|---|---|---|
 | 1 | NSE equity, ETF, REIT, InvIT closes | NSE CM bhavcopy (UDiFF) | CSV in ZIP | Trading days, 19:30 IST | ib_prices |
 | 2 | BSE closes (BSE-only scrips) | BSE equity bhavcopy | CSV | Trading days, 19:30 IST | ib_prices |
-| 3 | Mutual fund NAVs | AMFI `NAVAll.txt` | Text (`;` separated, with ISINs) | Daily, 23:00 IST (NAVs published late evening); retry 07:00 | ib_prices |
-| 4 | USD/INR (and other used currencies) | FBIL reference rate | Web/CSV | Business days, ~13:30 IST; job runs 19:30 | ib_fx_rates |
+| 3 | Mutual fund NAVs | AMFI `NAVAll.txt` | Text (`;` separated, with ISINs) | Daily, 23:00 IST (NAVs published late evening), and again at 07:00 | ib_prices |
+| 4 | USD/INR (and other used currencies) | FBIL reference rate | Web/CSV | Business days, ~13:30 IST; loaded from files for now (M12) | ib_fx_rates |
 | 5 | Benchmarks | Nifty Indices (Nifty 50 TRI, Nifty 500 TRI, Nifty Midcap 150 TRI, Nifty Smallcap 250 TRI), BSE (BSE 500 TRI), gold (domestic gold price in INR), S&P 500 Total Return (USD) | CSV / vendor | Trading days | ib_benchmark_values |
 | 6 | US stock closes | Vendor API to be chosen (§31 item 3) | JSON | US trading days, 07:00 IST next day | ib_prices |
 | 7 | Offshore fund / PMS NAVs | Product statements via template or portal | — | Monthly | ib_product_navs |
@@ -1980,8 +1987,8 @@ Phase 1 implementations: `AppJWTVerifier`, `SupabaseFileStore` (private buckets,
 
 - A separate container (`ib-worker`) runs the same image with `python -m app.worker`.
 - Queue = `ib_jobs` table, claimed with `SELECT … FOR UPDATE SKIP LOCKED`; retries with backoff (3 attempts); jobs are idempotent.
-- Job types: `process_upload`, `recompute_client`, `generate_report`, `expire_uploads`, `send_email`, `verify_audit`, `purge_sessions`.
-- Scheduled jobs run as Azure Container Apps Jobs (cron): market data (19:30, 21:30, 07:00 IST), AMFI NAV (23:00 IST), weekly master refresh, nightly audit hash-chain verification, nightly backup export.
+- Job types: `process_upload`, `recompute_client`, `generate_report`, `expire_uploads`, `send_email`, `verify_audit`, `purge_sessions`, `load_market_data`.
+- In Stage 2 scheduled jobs run as Azure Container Apps Jobs (cron), in Stage 1 in `ib-worker` (§21.0): market data (19:30, 21:30, 07:00 IST), AMFI NAV (23:00 IST), weekly master refresh, nightly audit hash-chain verification, nightly backup export.
 - FastAPI `BackgroundTasks` are not used for business work (they are lost on restart).
 
 ### 20.6 Upload processing pipeline (code view)
@@ -2037,11 +2044,11 @@ IntelBook runs in two stages. **Stage 1** (Phase 0 to the onboarding of 2–3 cl
 | Login | In-house (M1), unchanged. Supabase Auth is not used (no sign-ups, no users in `auth.users`) | Same |
 | File storage | Supabase Storage **private** buckets `ib-uploads`, `ib-reports`, `ib-backups`; `SupabaseStorageFileStore` implements `FileStore` using the service-role key **on the backend only**; signed URLs 60 min | Azure Blob (`AzureBlobFileStore`) |
 | Frontend hosting | **Vercel** (Pro), Next.js, function region **bom1 (Mumbai)**, custom domain `intelbook.<crest-domain>` | Container App `ib-web` |
-| Backend hosting | **Render** (Docker): web service `ib-api`, background worker `ib-worker` (also runs the nightly audit check, session clean-up and upload expiry), cron job `ib-marketdata`; **Singapore** region (Render has no India region); `alembic upgrade head` as the pre-deploy command | Container Apps |
+| Backend hosting | **Render** (Docker): web service `ib-api`, background worker `ib-worker` (also runs the nightly audit check, session clean-up, upload expiry and the daily price loads); **Singapore** region (Render has no India region); `alembic upgrade head` as the pre-deploy command | Container Apps |
 | Same-origin API | Vercel rewrite `/api/*` → Render `ib-api`, so cookies and CSP stay same-origin | Same-domain routing |
 | Secrets | Render and Vercel encrypted environment variables (`IB_JWT_SECRET`, `IB_FIELD_ENCRYPTION_KEY`, database URLs, Supabase service-role key, email API key, Sentry DSN); field-encryption key also in an offline sealed copy held by two Admins | Azure Key Vault |
 | Email | Transactional email provider (e.g. Resend or SendGrid) behind an `EmailSender` interface; CREST sender domain with SPF/DKIM/DMARC | Azure Communication Services |
-| Scheduled jobs | Render Cron Jobs | Container Apps Jobs |
+| Scheduled jobs | `ib-worker` | Container Apps Jobs |
 | Monitoring | Sentry (web + api), Render and Vercel logs, Supabase logs and reports, external uptime check on `/health` every 5 min | Application Insights |
 | Backups | Supabase daily backups (Pro) + **PITR add-on on prod before the first real client's data**; nightly encrypted `pg_dump` to `ib-backups` and to a second, CREST-controlled location | Flexible Server PITR + geo-redundant backup |
 | Local development | Docker Compose: PostgreSQL (same major version as Supabase), MailHog; `LocalFileStore` on disk (Supabase CLI local stack optional) | Same |
@@ -2099,7 +2106,7 @@ No real PAN, account numbers or client names exist outside production. No produc
 | Supabase Pro, 2 projects (incl. base compute; prod on Small compute) | 50–75 |
 | Supabase PITR add-on (prod, 7 days), from the first real client | ~100 |
 | Vercel Pro (per developer seat) | 20–60 |
-| Render: api + worker + cron, staging and prod | 50–110 |
+| Render: api + worker, staging and prod | 50–110 |
 | Email provider, uptime check | 0–30 |
 | Sentry (Team) | ~26 |
 | **Total** | **≈ 150–400** (≈ 50–250 before PITR is switched on) |

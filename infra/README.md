@@ -10,7 +10,7 @@ client's data, compliance must accept that the API processes data in Singapore (
 
 | File | Purpose |
 |---|---|
-| `infra/render.yaml` | Render Blueprint for staging: the API and its worker (two paid Docker services, Starter). The market-data cron job comes with Phase 2. |
+| `infra/render.yaml` | Render Blueprint for staging: the API and its worker (two paid Docker services, Starter). The worker also loads the daily prices, once `IB_MARKET_DOWNLOADS` is true. |
 | `infra/render-prod.yaml` | The same for prod. |
 | `apps/api/Dockerfile` | API image, built from the repository root (it also copies the template spec). |
 | `apps/web/vercel.json` | Vercel project settings (function region `bom1`). Vercel reads it from the project root, `apps/web`. |
@@ -126,6 +126,11 @@ Decisions and approvals only CREST can give:
 - [ ] Compliance accepts that the API and worker process data in Singapore (§21.0).
 - [ ] The disclaimer wording for reports. Until it is in, every report is marked DRAFT.
 - [ ] The sender domain, and the web addresses for staging and prod.
+- [ ] NSE, BSE and AMFI allow automatic downloads. Then, on prod: load one real file of each with
+      `python -m app.cli load-market-data`, load the year's market holidays (`--source holidays`;
+      without them every holiday sends a failure email), set `IB_MARKET_DOWNLOADS` to `"true"` in
+      `infra/render-prod.yaml`, sync the Blueprint, deploy both services, and check the value on the
+      worker.
 - [ ] Retention period and the template sign-off.
 
 Technical, on prod:
