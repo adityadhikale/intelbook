@@ -65,6 +65,7 @@ def test_every_seeded_setting_is_listed_with_its_meaning(
         "value_move_warning_pct", "account_move_warning_pct", "max_snapshot_age_days",
         "fuzzy_auto_threshold", "fuzzy_candidate_threshold", "stale_account_days",
         "stale_price_days", "upload_max_mb", "idle_timeout_minutes", "upload_review_expiry_days",
+        "boundary_tolerance_days",
     }  # fmt: skip
     for row in rows:
         assert row["value"] == row["default"], row["key"]

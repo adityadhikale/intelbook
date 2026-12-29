@@ -12,7 +12,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings
-from app.services import daily_values, nightly, reports
+from app.services import daily_values, nightly, reports, totals
 from app.services.email import email_sender
 from app.services.marketdata import schedule
 from app.services.marketdata import service as marketdata
@@ -79,6 +79,15 @@ def build_handlers(settings: Settings) -> dict[str, Handler]:
         factory: async_sessionmaker[AsyncSession], payload: dict[str, Any]
     ) -> None:
         await daily_values.run_job(factory, payload)
+        if payload.get("client_id"):
+            async with factory() as db:
+                await totals.queue(db)
+                await db.commit()
+
+    async def _performance_totals(
+        factory: async_sessionmaker[AsyncSession], payload: dict[str, Any]
+    ) -> None:
+        await totals.recompute(factory)
 
     return {
         "process_upload": _process_upload,
@@ -89,6 +98,7 @@ def build_handlers(settings: Settings) -> dict[str, Handler]:
         "purge_sessions": _purge_sessions,
         "load_market_data": _load_market_data,
         "recompute_client": _recompute_client,
+        "performance_totals": _performance_totals,
     }
 
 

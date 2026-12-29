@@ -85,7 +85,9 @@ SPECS: dict[str, Spec] = {
     "stale_price_days": Spec(
         "Price is stale after", RETURNS, "trading days", 5, Decimal(1), Decimal(30)
     ),
-    "boundary_tolerance_days": Spec("Period boundary tolerance", RETURNS, "days", 7, note=PHASE_2),
+    "boundary_tolerance_days": Spec(
+        "Period boundary tolerance", RETURNS, "days", 7, Decimal(0), Decimal(31)
+    ),
 }  # fmt: skip
 
 

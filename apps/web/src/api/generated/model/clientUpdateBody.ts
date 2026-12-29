@@ -16,6 +16,7 @@ import type { ClientUpdateBodyStatus } from './clientUpdateBodyStatus';
 export interface ClientUpdateBody {
   businessLines?: BusinessLineIn[] | null;
   clientType?: ClientUpdateBodyClientType;
+  defaultBenchmarkId?: string | null;
   name?: string | null;
   notes?: string | null;
   onboardingDate?: string | null;

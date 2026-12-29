@@ -52,8 +52,10 @@ import type {
   EnvelopeAdminUserOut,
   EnvelopeAuditOptionsOut,
   EnvelopeClientOut,
+  EnvelopeClientPerformanceOut,
   EnvelopeClientViewOut,
   EnvelopeConsolidatedOut,
+  EnvelopeDashboardOut,
   EnvelopeDataRequestOut,
   EnvelopeEnrollmentConfirmedOut,
   EnvelopeEnrollmentOut,
@@ -67,6 +69,7 @@ import type {
   EnvelopeListActionItemOut,
   EnvelopeListAdminUserOut,
   EnvelopeListAuditEntryOut,
+  EnvelopeListBenchmarkOut,
   EnvelopeListClientOut,
   EnvelopeListClientViewOut,
   EnvelopeListDataRequestOut,
@@ -95,6 +98,7 @@ import type {
   EnvelopePanOut,
   EnvelopePlanOut,
   EnvelopeProductOut,
+  EnvelopeProductPerformanceOut,
   EnvelopeReconciliationNoteOut,
   EnvelopeReportLinkOut,
   EnvelopeReportOut,
@@ -132,6 +136,8 @@ import type {
   MarketDataRunIn,
   MergeBody,
   MfaVerifyBody,
+  PerformanceClientPerformanceParams,
+  PerformanceProductPerformanceParams,
   PlanCreate,
   PlanUpdate,
   PortfolioClientConsolidatedParams,
@@ -3089,6 +3095,99 @@ export const useAuthToken = <TError = ErrorType<HTTPValidationError>,
     }
 
 /**
+ * @summary List Benchmarks
+ */
+export const performanceListBenchmarks = (
+
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListBenchmarkOut>(
+      {url: `/api/v1/intelbook/benchmarks`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getPerformanceListBenchmarksQueryKey = () => {
+    return [
+    `/api/v1/intelbook/benchmarks`
+    ] as const;
+    }
+
+
+export const getPerformanceListBenchmarksQueryOptions = <TData = Awaited<ReturnType<typeof performanceListBenchmarks>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof performanceListBenchmarks>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPerformanceListBenchmarksQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof performanceListBenchmarks>>> = ({ signal }) => performanceListBenchmarks(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof performanceListBenchmarks>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type PerformanceListBenchmarksQueryResult = NonNullable<Awaited<ReturnType<typeof performanceListBenchmarks>>>
+export type PerformanceListBenchmarksQueryError = ErrorType<unknown>
+
+
+/** @summary List Benchmarks */
+export function usePerformanceListBenchmarks<TData = Awaited<ReturnType<typeof performanceListBenchmarks>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof performanceListBenchmarks>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof performanceListBenchmarks>>,
+          TError,
+          Awaited<ReturnType<typeof performanceListBenchmarks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Benchmarks */
+export function usePerformanceListBenchmarks<TData = Awaited<ReturnType<typeof performanceListBenchmarks>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof performanceListBenchmarks>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof performanceListBenchmarks>>,
+          TError,
+          Awaited<ReturnType<typeof performanceListBenchmarks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Benchmarks */
+export function usePerformanceListBenchmarks<TData = Awaited<ReturnType<typeof performanceListBenchmarks>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof performanceListBenchmarks>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Benchmarks */
+export function usePerformanceListBenchmarks<TData = Awaited<ReturnType<typeof performanceListBenchmarks>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof performanceListBenchmarks>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getPerformanceListBenchmarksQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
  * @summary List Clients
  */
 export const clientsListClients = (
@@ -5330,6 +5429,166 @@ export const useAdvisoryUpdateDataRequest = <TError = ErrorType<HTTPValidationEr
     }
 
 /**
+ * @summary List Client Fees
+ */
+export const productsListClientFees = (
+    clientId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListFeeScheduleOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/fee-schedules`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getProductsListClientFeesQueryKey = (clientId: string,) => {
+    return [
+    `/api/v1/intelbook/clients/${clientId}/fee-schedules`
+    ] as const;
+    }
+
+
+export const getProductsListClientFeesQueryOptions = <TData = Awaited<ReturnType<typeof productsListClientFees>>, TError = ErrorType<HTTPValidationError>>(clientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsListClientFees>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getProductsListClientFeesQueryKey(clientId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof productsListClientFees>>> = ({ signal }) => productsListClientFees(clientId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: clientId !== null && clientId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof productsListClientFees>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ProductsListClientFeesQueryResult = NonNullable<Awaited<ReturnType<typeof productsListClientFees>>>
+export type ProductsListClientFeesQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary List Client Fees */
+export function useProductsListClientFees<TData = Awaited<ReturnType<typeof productsListClientFees>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsListClientFees>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof productsListClientFees>>,
+          TError,
+          Awaited<ReturnType<typeof productsListClientFees>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Client Fees */
+export function useProductsListClientFees<TData = Awaited<ReturnType<typeof productsListClientFees>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsListClientFees>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof productsListClientFees>>,
+          TError,
+          Awaited<ReturnType<typeof productsListClientFees>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Client Fees */
+export function useProductsListClientFees<TData = Awaited<ReturnType<typeof productsListClientFees>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsListClientFees>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Client Fees */
+export function useProductsListClientFees<TData = Awaited<ReturnType<typeof productsListClientFees>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsListClientFees>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getProductsListClientFeesQueryOptions(clientId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Add Client Fees
+ */
+export const productsAddClientFees = (
+    clientId: string,
+    feeBody: BodyType<FeeBody>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeFeeScheduleOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/fee-schedules`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: feeBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getProductsAddClientFeesMutationKey = () => ['productsAddClientFees'] as const;
+
+export const getProductsAddClientFeesMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof productsAddClientFees>>, TError,ProductsAddClientFeesMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof productsAddClientFees>>, TError,ProductsAddClientFeesMutationVariables, TContext> => {
+
+const mutationKey = getProductsAddClientFeesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof productsAddClientFees>>, ProductsAddClientFeesMutationVariables> = (props) => {
+          const {clientId,data} = props ?? {};
+
+          return  productsAddClientFees(clientId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ProductsAddClientFeesMutationResult = NonNullable<Awaited<ReturnType<typeof productsAddClientFees>>>
+    export type ProductsAddClientFeesMutationBody = BodyType<FeeBody>
+    export type ProductsAddClientFeesMutationError = ErrorType<HTTPValidationError>
+    export type ProductsAddClientFeesMutationVariables = {clientId: string;data: BodyType<FeeBody>}
+
+    /** @summary Add Client Fees */
+export const useProductsAddClientFees = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof productsAddClientFees>>, TError,ProductsAddClientFeesMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof productsAddClientFees>>,
+        TError,
+        ProductsAddClientFeesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getProductsAddClientFeesMutationOptions(options), queryClient);
+    }
+
+/**
  * @summary List Holders
  */
 export const holdersListHolders = (
@@ -5488,6 +5747,107 @@ export const useHoldersCreateHolder = <TError = ErrorType<HTTPValidationError>,
       > => {
       return useMutation(getHoldersCreateHolderMutationOptions(options), queryClient);
     }
+
+/**
+ * @summary Client Performance
+ */
+export const performanceClientPerformance = (
+    clientId: string,
+    params?: PerformanceClientPerformanceParams,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeClientPerformanceOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/performance`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getPerformanceClientPerformanceQueryKey = (clientId: string,
+    params?: PerformanceClientPerformanceParams,) => {
+    return [
+    `/api/v1/intelbook/clients/${clientId}/performance`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getPerformanceClientPerformanceQueryOptions = <TData = Awaited<ReturnType<typeof performanceClientPerformance>>, TError = ErrorType<HTTPValidationError>>(clientId: string,
+    params?: PerformanceClientPerformanceParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof performanceClientPerformance>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPerformanceClientPerformanceQueryKey(clientId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof performanceClientPerformance>>> = ({ signal }) => performanceClientPerformance(clientId,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: clientId !== null && clientId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof performanceClientPerformance>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type PerformanceClientPerformanceQueryResult = NonNullable<Awaited<ReturnType<typeof performanceClientPerformance>>>
+export type PerformanceClientPerformanceQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary Client Performance */
+export function usePerformanceClientPerformance<TData = Awaited<ReturnType<typeof performanceClientPerformance>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    params: undefined |  PerformanceClientPerformanceParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof performanceClientPerformance>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof performanceClientPerformance>>,
+          TError,
+          Awaited<ReturnType<typeof performanceClientPerformance>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Client Performance */
+export function usePerformanceClientPerformance<TData = Awaited<ReturnType<typeof performanceClientPerformance>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    params?: PerformanceClientPerformanceParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof performanceClientPerformance>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof performanceClientPerformance>>,
+          TError,
+          Awaited<ReturnType<typeof performanceClientPerformance>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Client Performance */
+export function usePerformanceClientPerformance<TData = Awaited<ReturnType<typeof performanceClientPerformance>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    params?: PerformanceClientPerformanceParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof performanceClientPerformance>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Client Performance */
+export function usePerformanceClientPerformance<TData = Awaited<ReturnType<typeof performanceClientPerformance>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    params?: PerformanceClientPerformanceParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof performanceClientPerformance>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getPerformanceClientPerformanceQueryOptions(clientId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 /**
  * @summary List Reconciliation Notes
@@ -6741,6 +7101,99 @@ export function useFilesSignedFile<TData = Awaited<ReturnType<typeof filesSigned
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getFilesSignedFileQueryOptions(path,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Firm Dashboard
+ */
+export const performanceFirmDashboard = (
+
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeDashboardOut>(
+      {url: `/api/v1/intelbook/firm/dashboard`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getPerformanceFirmDashboardQueryKey = () => {
+    return [
+    `/api/v1/intelbook/firm/dashboard`
+    ] as const;
+    }
+
+
+export const getPerformanceFirmDashboardQueryOptions = <TData = Awaited<ReturnType<typeof performanceFirmDashboard>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof performanceFirmDashboard>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPerformanceFirmDashboardQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof performanceFirmDashboard>>> = ({ signal }) => performanceFirmDashboard(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof performanceFirmDashboard>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type PerformanceFirmDashboardQueryResult = NonNullable<Awaited<ReturnType<typeof performanceFirmDashboard>>>
+export type PerformanceFirmDashboardQueryError = ErrorType<unknown>
+
+
+/** @summary Firm Dashboard */
+export function usePerformanceFirmDashboard<TData = Awaited<ReturnType<typeof performanceFirmDashboard>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof performanceFirmDashboard>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof performanceFirmDashboard>>,
+          TError,
+          Awaited<ReturnType<typeof performanceFirmDashboard>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Firm Dashboard */
+export function usePerformanceFirmDashboard<TData = Awaited<ReturnType<typeof performanceFirmDashboard>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof performanceFirmDashboard>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof performanceFirmDashboard>>,
+          TError,
+          Awaited<ReturnType<typeof performanceFirmDashboard>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Firm Dashboard */
+export function usePerformanceFirmDashboard<TData = Awaited<ReturnType<typeof performanceFirmDashboard>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof performanceFirmDashboard>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Firm Dashboard */
+export function usePerformanceFirmDashboard<TData = Awaited<ReturnType<typeof performanceFirmDashboard>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof performanceFirmDashboard>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getPerformanceFirmDashboardQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -8659,6 +9112,107 @@ export const useProductsAddProductFees = <TError = ErrorType<HTTPValidationError
       > => {
       return useMutation(getProductsAddProductFeesMutationOptions(options), queryClient);
     }
+
+/**
+ * @summary Product Performance
+ */
+export const performanceProductPerformance = (
+    productId: string,
+    params?: PerformanceProductPerformanceParams,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeProductPerformanceOut>(
+      {url: `/api/v1/intelbook/products/${productId}/performance`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getPerformanceProductPerformanceQueryKey = (productId: string,
+    params?: PerformanceProductPerformanceParams,) => {
+    return [
+    `/api/v1/intelbook/products/${productId}/performance`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getPerformanceProductPerformanceQueryOptions = <TData = Awaited<ReturnType<typeof performanceProductPerformance>>, TError = ErrorType<HTTPValidationError>>(productId: string,
+    params?: PerformanceProductPerformanceParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof performanceProductPerformance>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPerformanceProductPerformanceQueryKey(productId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof performanceProductPerformance>>> = ({ signal }) => performanceProductPerformance(productId,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: productId !== null && productId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof performanceProductPerformance>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type PerformanceProductPerformanceQueryResult = NonNullable<Awaited<ReturnType<typeof performanceProductPerformance>>>
+export type PerformanceProductPerformanceQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary Product Performance */
+export function usePerformanceProductPerformance<TData = Awaited<ReturnType<typeof performanceProductPerformance>>, TError = ErrorType<HTTPValidationError>>(
+ productId: string,
+    params: undefined |  PerformanceProductPerformanceParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof performanceProductPerformance>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof performanceProductPerformance>>,
+          TError,
+          Awaited<ReturnType<typeof performanceProductPerformance>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Product Performance */
+export function usePerformanceProductPerformance<TData = Awaited<ReturnType<typeof performanceProductPerformance>>, TError = ErrorType<HTTPValidationError>>(
+ productId: string,
+    params?: PerformanceProductPerformanceParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof performanceProductPerformance>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof performanceProductPerformance>>,
+          TError,
+          Awaited<ReturnType<typeof performanceProductPerformance>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Product Performance */
+export function usePerformanceProductPerformance<TData = Awaited<ReturnType<typeof performanceProductPerformance>>, TError = ErrorType<HTTPValidationError>>(
+ productId: string,
+    params?: PerformanceProductPerformanceParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof performanceProductPerformance>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Product Performance */
+export function usePerformanceProductPerformance<TData = Awaited<ReturnType<typeof performanceProductPerformance>>, TError = ErrorType<HTTPValidationError>>(
+ productId: string,
+    params?: PerformanceProductPerformanceParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof performanceProductPerformance>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getPerformanceProductPerformanceQueryOptions(productId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 /**
  * The archive across clients, newest first.

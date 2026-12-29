@@ -26,19 +26,19 @@ from app.models.account import Account
 from app.models.product import ClientInvestment, Product
 from app.services.audit import AuditEvent, write_audit
 from app.services.auth import AuthContext, RequestInfo
-from app.services.clients import _constraint, _lock_user
+from app.services.clients import _constraint, _lock_user, check_benchmark
 from app.template.validate import product_key, written_cleanly
 
 logger = logging.getLogger("intelbook.products")
 
 EDITABLE = (
     "name", "business_line", "product_type", "manager", "mandate", "currency",
-    "inception_date", "status",
+    "inception_date", "benchmark_id", "status",
 )  # fmt: skip
 REQUIRED = frozenset({"name", "business_line", "product_type", "currency", "status"})
 API_FIELD = {
     "business_line": "businessLine", "product_type": "productType",
-    "inception_date": "inceptionDate",
+    "inception_date": "inceptionDate", "benchmark_id": "benchmarkId",
 }  # fmt: skip
 NAME_CONSTRAINT = "uq_ib_products_name_live"
 
@@ -60,6 +60,7 @@ def product_summary(product: Product) -> dict[str, Any]:
         "mandate": product.mandate,
         "currency": product.currency,
         "inception_date": product.inception_date,
+        "benchmark_id": product.benchmark_id,
         "status": product.status,
         "data_version": product.data_version,
     }
@@ -239,6 +240,7 @@ async def update_product(
     await _lock_user(db, auth.user.id)
     product = await _load_for_change(db, product_id)
     _check_version(product, expected_version)
+    await check_benchmark(db, changes.get("benchmark_id"), "benchmarkId")
     before = product_summary(product)
     changed = {k: v for k, v in changes.items() if getattr(product, k) != v}
     if "name" in changed and (taken := await same_name(db, changed["name"], but=product.id)):
@@ -352,6 +354,7 @@ def product_view(product: Product, use: ProductUse | None = None) -> dict[str, A
         "mandate": product.mandate,
         "currency": product.currency,
         "inceptionDate": product.inception_date.isoformat() if product.inception_date else None,
+        "benchmarkId": str(product.benchmark_id) if product.benchmark_id else None,
         "status": product.status,
         "accountCount": use.accounts if use else 0,
         "investmentCount": use.investments if use else 0,

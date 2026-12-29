@@ -29,6 +29,7 @@ logger = logging.getLogger("intelbook.jobs")
 JOB_TYPES = (
     "process_upload",
     "recompute_client",
+    "performance_totals",
     "generate_report",
     "expire_uploads",
     "send_email",
@@ -88,8 +89,14 @@ async def claim_next(db: AsyncSession, worker_id: str) -> Claimed | None:
         await db.execute(
             select(Job)
             .where(Job.status == "queued", Job.run_after <= func.now())
-            # Recalculations come in dozens after a price load: nobody waits for them.
-            .order_by(Job.job_type == "recompute_client", Job.run_after, Job.created_at)
+            # Recalculations come in dozens after a price load: nobody waits for them. The
+            # firm's returns are made from all of them, so they come last.
+            .order_by(
+                Job.job_type == "performance_totals",
+                Job.job_type == "recompute_client",
+                Job.run_after,
+                Job.created_at,
+            )
             .limit(1)
             .with_for_update(skip_locked=True)
             .execution_options(populate_existing=True)

@@ -26,7 +26,7 @@ from app.core.errors import AppError
 from app.models.account import Account
 from app.models.client import Client
 from app.models.product import ClientInvestment, Product
-from app.services import fees
+from app.services import fees, totals
 from app.services.audit import AuditEvent, write_audit
 from app.services.auth import AuthContext, RequestInfo
 from app.services.clients import _constraint, _lock_user
@@ -39,7 +39,7 @@ EDITABLE = ("start_date", "end_date", "committed_amount", "subscribed_amount", "
 REQUIRED = frozenset({"start_date", "currency", "status"})
 API_FIELD = {
     "start_date": "startDate", "end_date": "endDate", "committed_amount": "committedAmount",
-    "subscribed_amount": "subscribedAmount", "product_id": "productId",
+    "subscribed_amount": "subscribedAmount", "product_id": "productId", "fee_party": "feeParty",
 }  # fmt: skip
 KEY_CONSTRAINT = "uq_ib_client_investments_account_product_start_live"
 
@@ -236,6 +236,7 @@ async def create_investment(
     await write_audit(
         db, _event(ctx, auth, "CREATE", inv, client_id, after=investment_summary(inv))
     )
+    await totals.queue(db)
     if commit:
         await db.commit()
     return await get_investment(db, inv.id)
@@ -306,6 +307,7 @@ async def update_investment(
             _event(ctx, auth, "UPDATE", inv, client_id, before=before,
                    after=investment_summary(inv)),
         )  # fmt: skip
+        await totals.queue(db)
     if commit:
         await db.commit()
     return await get_investment(db, investment_id)
@@ -353,6 +355,7 @@ async def delete_investment(
         db,
         _event(ctx, auth, "DELETE", inv, client_id, before=before, after=investment_summary(inv)),
     )
+    await totals.queue(db)
     await db.commit()
 
 
@@ -386,9 +389,38 @@ async def add_investment_fees(
     ).scalar_one_or_none()
     if inv is None:
         raise _err("Investment not found on this account.", "investment_id", "NOT_FOUND")
+    await totals.queue(db)
     return await fees.add_fee_schedule(
         db, ctx, auth, scope="client_investment", scope_id=inv.id, client_id=client_id,
         approved=approved, commit=commit, **terms,
+    )  # fmt: skip
+
+
+async def list_client_fees(db: AsyncSession, client_id: uuid.UUID) -> list[Any]:
+    """CREST's own advisory fee terms for the client as a whole (M8, scope crest_client)."""
+    await _live_client(db, client_id, lock=False, missing="Client not found.")
+    return await fees.list_fees(db, "crest_client", [client_id])
+
+
+async def add_client_fees(
+    db: AsyncSession,
+    ctx: RequestInfo,
+    auth: AuthContext,
+    client_id: uuid.UUID,
+    *,
+    approved: bool,
+    **terms: Any,
+) -> Any:
+    """New CREST fee terms for a client. They apply to every account that has no CREST fee of
+    its own on an investment."""
+    if terms["fee_party"] != "crest":
+        raise _err("Only CREST's own fee is set for a client.", "fee_party")
+    await _lock_user(db, auth.user.id)
+    await _live_client(db, client_id, lock=True, missing="Client not found.")
+    await totals.queue(db)
+    return await fees.add_fee_schedule(
+        db, ctx, auth, scope="crest_client", scope_id=client_id, client_id=client_id,
+        approved=approved, **terms,
     )  # fmt: skip
 
 

@@ -7,6 +7,7 @@
 
 export interface ProductOut {
   accountCount: number;
+  benchmarkId?: string | null;
   businessLine: string;
   createdAt: string;
   currency: string;

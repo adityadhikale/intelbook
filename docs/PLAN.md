@@ -1,4 +1,4 @@
-# IntelBook — Product Requirements & Technical Plan (v1.14)
+# IntelBook — Product Requirements & Technical Plan (v1.15)
 
 Internal portfolio data platform for CREST. Single source of truth for the development team: product scope, data model, template, flows, architecture, security, testing and delivery plan.
 
@@ -25,6 +25,7 @@ Internal portfolio data platform for CREST. Single source of truth for the devel
 | **1.12** | **28-Dec-2026** | **CREST** | **Until Stage 2 the daily price loads run in `ib-worker`, not in a separate `ib-marketdata` cron job (§21.0). Their times and retries, the catch-up after an outage and when Admins are emailed are written down; automatic downloads stay off until the publishers' terms are confirmed, and rates, benchmark values and holidays are loaded from files (M12, §13).** |
 | **1.13** | **28-Dec-2026** | **CREST** | **Holdings are shown at market prices where there are any. A price fall of more than 20% keeps the entered value and asks to check for a split or a bonus issue (§12.1). `ib_app` may delete rows in the two calculated tables only (§8).** |
 | **1.14** | **28-Dec-2026** | **CREST** | **`ib_valuation_daily` also holds the advised value and the advised invested amount, so that returns leave out holdings outside CREST advice inside an advised account. `ib_prices` marks sharp falls when prices are loaded, so that pages open fast (§18.6, §18.9). The worker keeps the daily values current. The application may delete rows in the two calculated tables only (§22.5).** |
+| **1.15** | **29-Dec-2026** | **CREST** | **Returns of clients, products and the firm: the manager's fees are already in PMS and fund values and the return after fees takes off CREST's fee; a new account is new money at its first value; how returns add up over accounts, holdings and asset classes; which account belongs to which product; `ib_performance_cache` also holds the dates covered and the cautions (§12.6, §18.9).** |
 
 ### 0.2 How to read this document
 
@@ -1045,6 +1046,22 @@ Annualising:      R_ann = (1 + R_period)^(365 / days) − 1     only if days > 3
 - Internal maths in `Decimal` (28-digit context); stored as NUMERIC; percentages stored as fractions (0.1234 = 12.34%).
 - `ib_performance_cache` key: (entity_type, entity_id, period_code, as_of_date, method, basis). Invalidated for affected entities on commit, edit, price load or fee change; recomputed by the worker.
 
+### 12.6 Returns across accounts, holdings, products and the firm
+
+**Fees.** PMS and offshore fund values are already after the manager's fees, which are never taken off again; AIF and mutual fund values are treated the same way. The return before fees is therefore after the manager's fees, and the return after fees also takes off CREST's fee: the CREST terms of the account's investment where it has any, else the client's `crest_client` terms. A client's return after fees shows only when every account has terms. CREST's fee may be entered for a client on the performance page (Analyst+).
+
+**Adding up.** For each sub-period the gain and the base of every part (account, or holding) are added, then the sub-periods are chain-linked. A part counts only when it has a value at both ends, so a new one is new money at its first value and not a profit. If one part that counts has no result, the whole period has none. The period ends where the open account with the oldest values ends. In an account with both advised and other holdings, money put in and taken out is estimated from the advised invested amount, not from the recorded flows.
+
+**Holdings and asset classes.** A holding is one instrument across the client's advised accounts. Money in and out is estimated from the change in its invested amount, so dividends and interest are not part of these returns, and there is no return after fees. Cash and payables are left out.
+
+**Products and the firm.** An account belongs to the product in its Product field, else to its only running investment, and counts once. A product takes the whole of each of its accounts. The firm takes the advised holdings. Client and product returns are worked out when the page is read; the firm's are stored in `ib_performance_cache` by the worker job `performance_totals`.
+
+**Top movers.** The holdings whose price change over the last month moved advised assets most, up and down.
+
+**Benchmark.** The one chosen on the client or product, else Nifty 500 TRI.
+
+XIRR is not built yet.
+
 ---
 
 ## 13. Market Data (Phase 2)
@@ -1714,6 +1731,7 @@ ib_valuation_daily      account_id FK, val_date DATE, market_value_inr, invested
 ib_performance_cache    entity_type TEXT, entity_id UUID, period_code TEXT, as_of_date DATE, method TEXT,
                         basis TEXT CHECK IN ('gross','net'), value NUMERIC(12,8), benchmark_value NUMERIC(12,8),
                         data_quality TEXT CHECK IN ('exact','estimated','insufficient'), computed_at TIMESTAMPTZ,
+                        start_date DATE, end_date DATE, partial BOOL, large_flow BOOL, guessed_flows BOOL,
                         PK (entity_type, entity_id, period_code, as_of_date, method, basis)
 ```
 

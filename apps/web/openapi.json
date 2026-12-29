@@ -1476,6 +1476,24 @@
         "title": "AuditOptionsOut",
         "type": "object"
       },
+      "BenchmarkOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "BenchmarkOut",
+        "type": "object"
+      },
       "BreakdownRowOut": {
         "properties": {
           "advised": {
@@ -1750,6 +1768,17 @@
             "title": "Dataversion",
             "type": "integer"
           },
+          "defaultBenchmarkId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Defaultbenchmarkid"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -1837,6 +1866,106 @@
         "title": "ClientOut",
         "type": "object"
       },
+      "ClientPerformanceOut": {
+        "properties": {
+          "accountsWaitingForHoldings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Accountswaitingforholdings",
+            "type": "array"
+          },
+          "accountsWithEstimatedFlows": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Accountswithestimatedflows",
+            "type": "array"
+          },
+          "accountsWithoutFeeTerms": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Accountswithoutfeeterms",
+            "type": "array"
+          },
+          "asOfDate": {
+            "title": "Asofdate",
+            "type": "string"
+          },
+          "benchmarkId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benchmarkid"
+          },
+          "benchmarkLoaded": {
+            "title": "Benchmarkloaded",
+            "type": "boolean"
+          },
+          "benchmarkName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benchmarkname"
+          },
+          "clientId": {
+            "title": "Clientid",
+            "type": "string"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryPointOut"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "periods": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Periods",
+            "type": "array"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ReturnRowOut"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "updating": {
+            "title": "Updating",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "clientId",
+          "asOfDate",
+          "benchmarkId",
+          "benchmarkName",
+          "benchmarkLoaded",
+          "updating",
+          "accountsWithoutFeeTerms",
+          "accountsWithEstimatedFlows",
+          "accountsWaitingForHoldings",
+          "periods",
+          "rows",
+          "history"
+        ],
+        "title": "ClientPerformanceOut",
+        "type": "object"
+      },
       "ClientUpdateBody": {
         "additionalProperties": false,
         "description": "Only the fields sent change; send null to clear an optional field. `businessLines`,\nwhen sent, is the client's whole set of lines.",
@@ -1873,6 +2002,18 @@
               }
             ],
             "title": "Clienttype"
+          },
+          "defaultBenchmarkId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Defaultbenchmarkid"
           },
           "name": {
             "anyOf": [
@@ -2343,6 +2484,303 @@
           "concentration"
         ],
         "title": "ConsolidatedOut",
+        "type": "object"
+      },
+      "DashboardAccountOut": {
+        "properties": {
+          "accountCode": {
+            "title": "Accountcode",
+            "type": "string"
+          },
+          "accountId": {
+            "title": "Accountid",
+            "type": "string"
+          },
+          "ageDays": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agedays"
+          },
+          "asOfDate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asofdate"
+          },
+          "clientCode": {
+            "title": "Clientcode",
+            "type": "string"
+          },
+          "clientId": {
+            "title": "Clientid",
+            "type": "string"
+          },
+          "clientName": {
+            "title": "Clientname",
+            "type": "string"
+          }
+        },
+        "required": [
+          "clientId",
+          "clientCode",
+          "clientName",
+          "accountId",
+          "accountCode",
+          "asOfDate",
+          "ageDays"
+        ],
+        "title": "DashboardAccountOut",
+        "type": "object"
+      },
+      "DashboardActionOut": {
+        "properties": {
+          "clientId": {
+            "title": "Clientid",
+            "type": "string"
+          },
+          "clientName": {
+            "title": "Clientname",
+            "type": "string"
+          },
+          "dueDate": {
+            "title": "Duedate",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "dueDate",
+          "overdue",
+          "clientId",
+          "clientName"
+        ],
+        "title": "DashboardActionOut",
+        "type": "object"
+      },
+      "DashboardClassOut": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "value"
+        ],
+        "title": "DashboardClassOut",
+        "type": "object"
+      },
+      "DashboardOut": {
+        "properties": {
+          "accountsWaitingForHoldings": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardAccountOut"
+            },
+            "title": "Accountswaitingforholdings",
+            "type": "array"
+          },
+          "accountsWithoutFeeTerms": {
+            "title": "Accountswithoutfeeterms",
+            "type": "integer"
+          },
+          "actionsDue": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardActionOut"
+            },
+            "title": "Actionsdue",
+            "type": "array"
+          },
+          "activeClients": {
+            "title": "Activeclients",
+            "type": "integer"
+          },
+          "advisedAum": {
+            "title": "Advisedaum",
+            "type": "string"
+          },
+          "advisedInvested": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Advisedinvested"
+          },
+          "asOfDate": {
+            "title": "Asofdate",
+            "type": "string"
+          },
+          "benchmarkName": {
+            "title": "Benchmarkname",
+            "type": "string"
+          },
+          "byAssetClass": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardClassOut"
+            },
+            "title": "Byassetclass",
+            "type": "array"
+          },
+          "byProduct": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardProductOut"
+            },
+            "title": "Byproduct",
+            "type": "array"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryPointOut"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "returns": {
+            "items": {
+              "$ref": "#/components/schemas/ReturnOut"
+            },
+            "title": "Returns",
+            "type": "array"
+          },
+          "returnsAsOf": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Returnsasof"
+          },
+          "returnsComputedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Returnscomputedat"
+          },
+          "staleAccounts": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardAccountOut"
+            },
+            "title": "Staleaccounts",
+            "type": "array"
+          },
+          "staleCount": {
+            "title": "Stalecount",
+            "type": "integer"
+          },
+          "topMovers": {
+            "$ref": "#/components/schemas/TopMoversOut"
+          },
+          "unverifiedInstruments": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unverifiedinstruments"
+          },
+          "uploadsAwaitingReview": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uploadsawaitingreview"
+          }
+        },
+        "required": [
+          "asOfDate",
+          "advisedAum",
+          "advisedInvested",
+          "activeClients",
+          "byAssetClass",
+          "byProduct",
+          "returns",
+          "returnsAsOf",
+          "returnsComputedAt",
+          "accountsWithoutFeeTerms",
+          "accountsWaitingForHoldings",
+          "history",
+          "topMovers",
+          "benchmarkName",
+          "staleCount",
+          "staleAccounts",
+          "actionsDue"
+        ],
+        "title": "DashboardOut",
+        "type": "object"
+      },
+      "DashboardProductOut": {
+        "properties": {
+          "clients": {
+            "title": "Clients",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "productId": {
+            "title": "Productid",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "productId",
+          "name",
+          "value",
+          "clients"
+        ],
+        "title": "DashboardProductOut",
         "type": "object"
       },
       "DataRequestCreate": {
@@ -2957,6 +3395,40 @@
         "title": "Envelope[ClientOut]",
         "type": "object"
       },
+      "Envelope_ClientPerformanceOut_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ClientPerformanceOut"
+          },
+          "isSuccess": {
+            "title": "Issuccess",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "required": [
+          "isSuccess",
+          "message",
+          "data"
+        ],
+        "title": "Envelope[ClientPerformanceOut]",
+        "type": "object"
+      },
       "Envelope_ClientViewOut_": {
         "properties": {
           "data": {
@@ -3023,6 +3495,40 @@
           "data"
         ],
         "title": "Envelope[ConsolidatedOut]",
+        "type": "object"
+      },
+      "Envelope_DashboardOut_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DashboardOut"
+          },
+          "isSuccess": {
+            "title": "Issuccess",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "required": [
+          "isSuccess",
+          "message",
+          "data"
+        ],
+        "title": "Envelope[DashboardOut]",
         "type": "object"
       },
       "Envelope_DataRequestOut_": {
@@ -3534,6 +4040,40 @@
           "data"
         ],
         "title": "Envelope[ProductOut]",
+        "type": "object"
+      },
+      "Envelope_ProductPerformanceOut_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ProductPerformanceOut"
+          },
+          "isSuccess": {
+            "title": "Issuccess",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "required": [
+          "isSuccess",
+          "message",
+          "data"
+        ],
+        "title": "Envelope[ProductPerformanceOut]",
         "type": "object"
       },
       "Envelope_ReconciliationNoteOut_": {
@@ -4271,6 +4811,44 @@
           "data"
         ],
         "title": "Envelope[list[AuditEntryOut]]",
+        "type": "object"
+      },
+      "Envelope_list_BenchmarkOut__": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/BenchmarkOut"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "isSuccess": {
+            "title": "Issuccess",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "required": [
+          "isSuccess",
+          "message",
+          "data"
+        ],
+        "title": "Envelope[list[BenchmarkOut]]",
         "type": "object"
       },
       "Envelope_list_ClientOut__": {
@@ -5391,6 +5969,36 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HistoryPointOut": {
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "invested": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invested"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "value",
+          "invested"
+        ],
+        "title": "HistoryPointOut",
         "type": "object"
       },
       "HolderCreateBody": {
@@ -8066,6 +8674,41 @@
         "title": "MfaVerifyBody",
         "type": "object"
       },
+      "MoverOut": {
+        "properties": {
+          "changePct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changepct"
+          },
+          "effect": {
+            "title": "Effect",
+            "type": "string"
+          },
+          "instrumentId": {
+            "title": "Instrumentid",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "instrumentId",
+          "name",
+          "changePct",
+          "effect"
+        ],
+        "title": "MoverOut",
+        "type": "object"
+      },
       "OwnSessionOut": {
         "properties": {
           "createdAt": {
@@ -9015,11 +9658,111 @@
         "title": "ProductDeleteBody",
         "type": "object"
       },
+      "ProductInvestorOut": {
+        "properties": {
+          "accounts": {
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "clientCode": {
+            "title": "Clientcode",
+            "type": "string"
+          },
+          "clientId": {
+            "title": "Clientid",
+            "type": "string"
+          },
+          "clientName": {
+            "title": "Clientname",
+            "type": "string"
+          },
+          "committed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Committed"
+          },
+          "crestFeePct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crestfeepct"
+          },
+          "crestPerformancePct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crestperformancepct"
+          },
+          "returns": {
+            "items": {
+              "$ref": "#/components/schemas/ReturnOut"
+            },
+            "title": "Returns",
+            "type": "array"
+          },
+          "subscribed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subscribed"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "clientId",
+          "clientCode",
+          "clientName",
+          "accounts",
+          "value",
+          "committed",
+          "subscribed",
+          "crestFeePct",
+          "crestPerformancePct",
+          "returns"
+        ],
+        "title": "ProductInvestorOut",
+        "type": "object"
+      },
       "ProductOut": {
         "properties": {
           "accountCount": {
             "title": "Accountcount",
             "type": "integer"
+          },
+          "benchmarkId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benchmarkid"
           },
           "businessLine": {
             "title": "Businessline",
@@ -9124,10 +9867,108 @@
         "title": "ProductOut",
         "type": "object"
       },
+      "ProductPerformanceOut": {
+        "properties": {
+          "accountCount": {
+            "title": "Accountcount",
+            "type": "integer"
+          },
+          "asOfDate": {
+            "title": "Asofdate",
+            "type": "string"
+          },
+          "aum": {
+            "title": "Aum",
+            "type": "string"
+          },
+          "benchmarkId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benchmarkid"
+          },
+          "benchmarkLoaded": {
+            "title": "Benchmarkloaded",
+            "type": "boolean"
+          },
+          "benchmarkName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benchmarkname"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryPointOut"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "investors": {
+            "items": {
+              "$ref": "#/components/schemas/ProductInvestorOut"
+            },
+            "title": "Investors",
+            "type": "array"
+          },
+          "productId": {
+            "title": "Productid",
+            "type": "string"
+          },
+          "returns": {
+            "items": {
+              "$ref": "#/components/schemas/ReturnOut"
+            },
+            "title": "Returns",
+            "type": "array"
+          },
+          "updating": {
+            "title": "Updating",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "productId",
+          "asOfDate",
+          "benchmarkId",
+          "benchmarkName",
+          "benchmarkLoaded",
+          "aum",
+          "accountCount",
+          "returns",
+          "investors",
+          "history",
+          "updating"
+        ],
+        "title": "ProductPerformanceOut",
+        "type": "object"
+      },
       "ProductUpdateBody": {
         "additionalProperties": false,
         "description": "Only the fields sent change; send null to clear an optional field.",
         "properties": {
+          "benchmarkId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benchmarkid"
+          },
           "businessLine": {
             "anyOf": [
               {
@@ -9805,6 +10646,143 @@
           "reason"
         ],
         "title": "RestoreRecordBody",
+        "type": "object"
+      },
+      "ReturnOut": {
+        "description": "One period. Returns are percentage points; per year from 1Y over more than a year.",
+        "properties": {
+          "benchmark": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benchmark"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "estimatedFlows": {
+            "title": "Estimatedflows",
+            "type": "boolean"
+          },
+          "largeFlow": {
+            "title": "Largeflow",
+            "type": "boolean"
+          },
+          "net": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net"
+          },
+          "partial": {
+            "title": "Partial",
+            "type": "boolean"
+          },
+          "period": {
+            "title": "Period",
+            "type": "string"
+          },
+          "quality": {
+            "title": "Quality",
+            "type": "string"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "period",
+          "value",
+          "net",
+          "benchmark",
+          "quality",
+          "start",
+          "end",
+          "partial",
+          "largeFlow",
+          "estimatedFlows"
+        ],
+        "title": "ReturnOut",
+        "type": "object"
+      },
+      "ReturnRowOut": {
+        "properties": {
+          "isAdvised": {
+            "title": "Isadvised",
+            "type": "boolean"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "level": {
+            "title": "Level",
+            "type": "string"
+          },
+          "returns": {
+            "items": {
+              "$ref": "#/components/schemas/ReturnOut"
+            },
+            "title": "Returns",
+            "type": "array"
+          }
+        },
+        "required": [
+          "level",
+          "key",
+          "label",
+          "isAdvised",
+          "returns"
+        ],
+        "title": "ReturnRowOut",
         "type": "object"
       },
       "ReviewNoteCreate": {
@@ -11270,6 +12248,30 @@
           "weightPct"
         ],
         "title": "TopHoldingOut",
+        "type": "object"
+      },
+      "TopMoversOut": {
+        "properties": {
+          "down": {
+            "items": {
+              "$ref": "#/components/schemas/MoverOut"
+            },
+            "title": "Down",
+            "type": "array"
+          },
+          "up": {
+            "items": {
+              "$ref": "#/components/schemas/MoverOut"
+            },
+            "title": "Up",
+            "type": "array"
+          }
+        },
+        "required": [
+          "up",
+          "down"
+        ],
+        "title": "TopMoversOut",
         "type": "object"
       },
       "TotalsOut": {
@@ -14237,6 +15239,27 @@
         ]
       }
     },
+    "/api/v1/intelbook/benchmarks": {
+      "get": {
+        "operationId": "performance_list_benchmarks",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_list_BenchmarkOut__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Benchmarks",
+        "tags": [
+          "performance"
+        ]
+      }
+    },
     "/api/v1/intelbook/clients": {
       "get": {
         "operationId": "clients_list_clients",
@@ -15833,6 +16856,100 @@
         ]
       }
     },
+    "/api/v1/intelbook/clients/{client_id}/fee-schedules": {
+      "get": {
+        "operationId": "products_list_client_fees",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_list_FeeScheduleOut__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Client Fees",
+        "tags": [
+          "products"
+        ]
+      },
+      "post": {
+        "operationId": "products_add_client_fees",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeeBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_FeeScheduleOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Client Fees",
+        "tags": [
+          "products"
+        ]
+      }
+    },
     "/api/v1/intelbook/clients/{client_id}/holders": {
       "get": {
         "operationId": "holders_list_holders",
@@ -15924,6 +17041,90 @@
         "summary": "Create Holder",
         "tags": [
           "holders"
+        ]
+      }
+    },
+    "/api/v1/intelbook/clients/{client_id}/performance": {
+      "get": {
+        "operationId": "performance_client_performance",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "As-of date; default today",
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "As-of date; default today",
+              "title": "Date"
+            }
+          },
+          {
+            "description": "Rows of this level only; default the client, holders, sleeves, accounts",
+            "in": "query",
+            "name": "level",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "holding",
+                    "asset_class"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Rows of this level only; default the client, holders, sleeves, accounts",
+              "title": "Level"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_ClientPerformanceOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Client Performance",
+        "tags": [
+          "performance"
         ]
       }
     },
@@ -16764,6 +17965,27 @@
         "summary": "Signed File",
         "tags": [
           "files"
+        ]
+      }
+    },
+    "/api/v1/intelbook/firm/dashboard": {
+      "get": {
+        "operationId": "performance_firm_dashboard",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_DashboardOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Firm Dashboard",
+        "tags": [
+          "performance"
         ]
       }
     },
@@ -18092,6 +19314,68 @@
         "summary": "Add Product Fees",
         "tags": [
           "products"
+        ]
+      }
+    },
+    "/api/v1/intelbook/products/{product_id}/performance": {
+      "get": {
+        "operationId": "performance_product_performance",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Product Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "As-of date; default today",
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "As-of date; default today",
+              "title": "Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_ProductPerformanceOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Product Performance",
+        "tags": [
+          "performance"
         ]
       }
     },

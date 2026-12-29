@@ -2,7 +2,7 @@
 
 // Client Overview (PLAN.md §15 screen 5), first version: the client's details and business
 // lines and holders, with the portfolio figures from the valuation endpoint.
-import { ArrowLeft, ClipboardList, FileText, Layers } from "lucide-react";
+import { ArrowLeft, ClipboardList, FileText, Layers, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -68,6 +68,12 @@ export function ClientOverview({ id }: { id: string }) {
             <ClientStatusBadge status={c.status} />
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <Button asChild size="sm" variant="outline">
+              <Link href={`/clients/${c.id}/performance`}>
+                <TrendingUp className="size-4" />
+                Performance
+              </Link>
+            </Button>
             <Button asChild size="sm" variant="outline">
               <Link href={`/clients/${c.id}/consolidated`}>
                 <Layers className="size-4" />

@@ -38,13 +38,12 @@ def _dietz(opening: Decimal, closing: Decimal, net: Decimal, weighted: Decimal) 
     return SubReturn((closing - opening - net) / base, abs(net) > LARGE_FLOW * opening)
 
 
-def modified_dietz(
+def recorded_flow(
     start: date, end: date, opening: Decimal, closing: Decimal, flows: Iterable[Flow]
-) -> SubReturn:
-    """The return between two valuations. The opening value already holds the start day's flows,
-    so only flows after the start day and up to the end day count."""
-    if end <= start:
-        raise ValueError("The end must be after the start")
+) -> tuple[Decimal, Decimal] | None:
+    """(net, weighted by the days each was there) of the recorded flows between two valuations.
+    The opening value already holds the start day's flows, so only later ones count. None when
+    everything is gone but the payment out is not recorded, or only a small part of it."""
     days = Decimal((end - start).days)
     net = weighted = ZERO
     for flow in flows:
@@ -52,28 +51,44 @@ def modified_dietz(
             net += flow.amount
             weighted += flow.amount * (end - flow.day).days / days
     if closing == 0 and -net < opening * HALF:
-        # Everything is gone, but the payment out is not recorded, or only a small part of it.
-        return SubReturn(None)
-    return _dietz(opening, closing, net, weighted)
+        return None
+    return net, weighted
 
 
-def estimated_dietz(
-    opening: Decimal, closing: Decimal, invested_before: Decimal, invested_after: Decimal
+def modified_dietz(
+    start: date, end: date, opening: Decimal, closing: Decimal, flows: Iterable[Flow]
 ) -> SubReturn:
-    """Without a Cash Flows sheet: the change in invested money, taken at the mid-point. The
-    result is always labelled `estimated`.
+    """The return between two valuations."""
+    if end <= start:
+        raise ValueError("The end must be after the start")
+    found = recorded_flow(start, end, opening, closing, flows)
+    return SubReturn(None) if found is None else _dietz(opening, closing, *found)
+
+
+def estimated_flow(
+    opening: Decimal, closing: Decimal, invested_before: Decimal, invested_after: Decimal
+) -> tuple[Decimal, Decimal] | None:
+    """(net, weighted) from the change in invested money, taken at the mid-point.
 
     Invested money falls by what the sold part had cost, but what left was its market value:
     a withdrawal is therefore scaled by opening value over cost. A full exit (nothing invested
     any more) takes out the whole value; a value of 0 with the money still invested is a loss."""
     net = invested_after - invested_before
     if closing == 0 and net < 0 < invested_after:
-        return SubReturn(None)  # partly sold and partly lost: the two cannot be told apart
+        return None  # partly sold and partly lost: the two cannot be told apart
     if net < 0:
         if invested_before <= 0:
-            return SubReturn(None)
+            return None
         net = net * opening / invested_before
-    return _dietz(opening, closing, net, net * HALF)
+    return net, net * HALF
+
+
+def estimated_dietz(
+    opening: Decimal, closing: Decimal, invested_before: Decimal, invested_after: Decimal
+) -> SubReturn:
+    """Without a Cash Flows sheet: the result is always labelled `estimated`."""
+    found = estimated_flow(opening, closing, invested_before, invested_after)
+    return SubReturn(None) if found is None else _dietz(opening, closing, *found)
 
 
 def chain(returns: Sequence[Decimal]) -> Decimal:

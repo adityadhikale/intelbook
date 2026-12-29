@@ -81,7 +81,7 @@ class Calendar:
         return self._known[day]
 
 
-def _marks(
+def marks(
     line: DailyLine, since: date, until: date, closes: Sequence[Close], calendar: Calendar
 ) -> list[tuple[date, Marked]]:
     """How the line is valued, as (from this day on, value), in the order of the days."""
@@ -119,9 +119,9 @@ def _steps(
     changed before `begin` counts on that day."""
     steps: dict[date, list[Decimal]] = defaultdict(lambda: [Decimal(0)] * 4)
     for line in span.lines:
-        marks = _marks(line, span.since, span.until, closes.get(line.instrument, ()), calendar)
+        found_marks = marks(line, span.since, span.until, closes.get(line.instrument, ()), calendar)
         states: list[tuple[date, list[Decimal]]] = []
-        for n, (day, found) in enumerate(marks):
+        for n, (day, found) in enumerate(found_marks):
             worth = found.value
             state = [
                 worth, worth if line.advised else Decimal(0),
@@ -130,7 +130,7 @@ def _steps(
             states.append((day, [*state, Decimal(0)]))
             if found.priced:
                 old = calendar.old_from(day)
-                if old <= span.until and (n + 1 == len(marks) or old < marks[n + 1][0]):
+                if old <= span.until and (n + 1 == len(found_marks) or old < found_marks[n + 1][0]):
                     states.append((old, [*state, Decimal(1)]))
         now = [Decimal(0)] * 4
         for day, state in states:

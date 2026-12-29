@@ -13,6 +13,7 @@ export interface ClientOut {
   clientType: string;
   createdAt: string;
   dataVersion: number;
+  defaultBenchmarkId?: string | null;
   id: string;
   name: string;
   notes: string | null;

@@ -67,6 +67,7 @@ class ClientUpdateBody(ApiModel):
     onboarding_date: date | None = None
     relationship_manager_id: uuid.UUID | None = None
     risk_profile: RiskProfile | None = None
+    default_benchmark_id: uuid.UUID | None = None
     notes: Notes | None = None
     business_lines: BusinessLines | None = None
 
@@ -96,6 +97,7 @@ def client_view(row: service.ClientRow) -> dict[str, Any]:
         "onboardingDate": c.onboarding_date.isoformat() if c.onboarding_date else None,
         "relationshipManager": {"id": str(rm.id), "fullName": rm.full_name} if rm else None,
         "riskProfile": c.risk_profile,
+        "defaultBenchmarkId": str(c.default_benchmark_id) if c.default_benchmark_id else None,
         "notes": c.notes,
         "businessLines": [
             {"businessLine": line.business_line, "category": line.category} for line in row.lines

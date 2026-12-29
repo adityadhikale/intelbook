@@ -12,6 +12,7 @@ import type { ProductUpdateBodyStatus } from './productUpdateBodyStatus';
  * Only the fields sent change; send null to clear an optional field.
  */
 export interface ProductUpdateBody {
+  benchmarkId?: string | null;
   businessLine?: ProductUpdateBodyBusinessLine;
   currency?: string | null;
   inceptionDate?: string | null;

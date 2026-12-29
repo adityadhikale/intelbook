@@ -149,6 +149,7 @@ class ClientOut(OutModel):
     onboarding_date: date | None
     relationship_manager: PersonOut | None
     risk_profile: str | None
+    default_benchmark_id: str | None = None
     notes: str | None
     business_lines: list[BusinessLineOut]
     # Send back as If-Match on the next change (PLAN.md §17.1).
@@ -218,6 +219,7 @@ class ProductOut(OutModel):
     mandate: str | None
     currency: str
     inception_date: date | None
+    benchmark_id: str | None = None
     status: str
     account_count: int
     investment_count: int
@@ -787,3 +789,144 @@ class ReportLinkOut(OutModel):
     url: str
     filename: str
     expires_at: str
+
+
+class ReturnOut(OutModel):
+    """One period. Returns are percentage points; per year from 1Y over more than a year."""
+
+    period: str
+    value: str | None  # before CREST's fee
+    net: str | None  # after CREST's fee
+    benchmark: str | None
+    quality: str
+    start: str | None
+    end: str | None
+    partial: bool
+    large_flow: bool
+    estimated_flows: bool
+
+
+class ReturnRowOut(OutModel):
+    level: str
+    key: str | None
+    label: str
+    is_advised: bool
+    returns: list[ReturnOut]
+
+
+class HistoryPointOut(OutModel):
+    date: str
+    value: str
+    invested: str | None
+
+
+class ClientPerformanceOut(OutModel):
+    client_id: str
+    as_of_date: str
+    benchmark_id: str | None
+    benchmark_name: str | None
+    benchmark_loaded: bool
+    updating: bool
+    accounts_without_fee_terms: list[str]
+    accounts_with_estimated_flows: list[str]
+    accounts_waiting_for_holdings: list[str]
+    periods: list[str]
+    rows: list[ReturnRowOut]
+    history: list[HistoryPointOut]
+
+
+class ProductInvestorOut(OutModel):
+    client_id: str
+    client_code: str
+    client_name: str
+    accounts: int
+    value: str
+    committed: str | None
+    subscribed: str | None
+    crest_fee_pct: str | None  # only when every account has the same terms
+    crest_performance_pct: str | None
+    returns: list[ReturnOut]
+
+
+class ProductPerformanceOut(OutModel):
+    product_id: str
+    as_of_date: str
+    benchmark_id: str | None
+    benchmark_name: str | None
+    benchmark_loaded: bool
+    aum: str
+    account_count: int
+    returns: list[ReturnOut]
+    investors: list[ProductInvestorOut]
+    history: list[HistoryPointOut]
+    updating: bool
+
+
+class DashboardClassOut(OutModel):
+    key: str
+    value: str
+
+
+class DashboardProductOut(OutModel):
+    product_id: str
+    name: str
+    value: str
+    clients: int
+
+
+class DashboardAccountOut(OutModel):
+    client_id: str
+    client_code: str
+    client_name: str
+    account_id: str
+    account_code: str
+    as_of_date: str | None
+    age_days: int | None
+
+
+class DashboardActionOut(OutModel):
+    id: str
+    title: str
+    due_date: str
+    overdue: bool
+    client_id: str
+    client_name: str
+
+
+class MoverOut(OutModel):
+    instrument_id: str
+    name: str
+    change_pct: str | None
+    effect: str
+
+
+class TopMoversOut(OutModel):
+    up: list[MoverOut]
+    down: list[MoverOut]
+
+
+class DashboardOut(OutModel):
+    as_of_date: str
+    advised_aum: str
+    advised_invested: str | None  # None: some holdings have no cost
+    active_clients: int
+    by_asset_class: list[DashboardClassOut]
+    by_product: list[DashboardProductOut]
+    returns: list[ReturnOut]  # empty until the worker has worked them out once
+    returns_as_of: str | None
+    returns_computed_at: str | None
+    accounts_without_fee_terms: int
+    accounts_waiting_for_holdings: list[DashboardAccountOut]
+    history: list[HistoryPointOut]
+    top_movers: TopMoversOut
+    benchmark_name: str
+    stale_count: int
+    stale_accounts: list[DashboardAccountOut]
+    actions_due: list[DashboardActionOut]
+    uploads_awaiting_review: int | None = None  # Analyst and Admin
+    unverified_instruments: int | None = None  # Admin
+
+
+class BenchmarkOut(OutModel):
+    id: str
+    name: str

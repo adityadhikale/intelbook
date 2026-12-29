@@ -64,6 +64,7 @@ class ProductUpdateBody(ApiModel):
     mandate: Text | None = None
     currency: Currency | None = None
     inception_date: date | None = None
+    benchmark_id: uuid.UUID | None = None
     status: ProductStatus | None = None
 
 
@@ -328,5 +329,32 @@ async def add_account_fees(
         investment_id=body.investment_id,
         approved=auth.role == Role.ADMIN,
         **_terms(body),
+    )  # fmt: skip
+    return ok(fees.fee_view(row), "Fee terms added.")
+
+
+# --- CREST's fee for a client -----------------------------------------------------------------
+
+
+@router.get(
+    "/clients/{client_id}/fee-schedules", response_model=Envelope[list[FeeScheduleOut]], **OUT
+)
+async def list_client_fees(client_id: uuid.UUID, auth: Reader, db: DbSession) -> Any:
+    rows = await investments.list_client_fees(db, client_id)
+    return ok([fees.fee_view(r) for r in rows])
+
+
+@router.post(
+    "/clients/{client_id}/fee-schedules",
+    status_code=201,
+    response_model=Envelope[FeeScheduleOut],
+    **OUT,
+)
+async def add_client_fees(
+    client_id: uuid.UUID, body: FeeBody, auth: Writer, request: Request, db: DbSession
+) -> Any:
+    row = await investments.add_client_fees(
+        db, request_info(request), auth, client_id,
+        approved=auth.role == Role.ADMIN, **_terms(body),
     )  # fmt: skip
     return ok(fees.fee_view(row), "Fee terms added.")

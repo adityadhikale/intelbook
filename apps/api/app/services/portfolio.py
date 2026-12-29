@@ -96,14 +96,21 @@ async def client_accounts(
         # A closed account has no holdings once its closing date has passed.
         if account.closed_on is None or account.closed_on > day
     ]
-    # The current version of each account's latest snapshot on or before the date.
-    snaps = {
+    snaps = await latest_snapshots(db, [a.id for a, _ in live], day)
+    return client, day, [AccountFacts(a, h, snaps.get(a.id)) for a, h in live]
+
+
+async def latest_snapshots(
+    db: AsyncSession, account_ids: list[uuid.UUID], day: date
+) -> dict[uuid.UUID, Snapshot]:
+    """The current version of each account's latest snapshot on or before the date."""
+    return {
         s.account_id: s
         for s in (
             await db.execute(
                 select(Snapshot)
                 .where(
-                    Snapshot.account_id.in_([a.id for a, _ in live]),
+                    Snapshot.account_id.in_(account_ids),
                     Snapshot.status == "current",
                     Snapshot.is_deleted.is_(False),
                     Snapshot.as_of_date <= day,
@@ -113,7 +120,6 @@ async def client_accounts(
             )
         ).scalars()
     }
-    return client, day, [AccountFacts(a, h, snaps.get(a.id)) for a, h in live]
 
 
 async def load(db: AsyncSession, client_id: uuid.UUID, as_of: date | None) -> Book:
@@ -220,7 +226,7 @@ async def _gains(
     return added, marks
 
 
-async def _groups(
+async def group_totals(
     db: AsyncSession, facts: list[AccountFacts], day: date
 ) -> tuple[list[val.Group], val.Pricing]:
     """The holdings added up by the database: the overview needs totals, not lines. Only lines
@@ -313,7 +319,7 @@ def _breakdown(lines: list[val.Group], key: Any, label: Any) -> list[dict[str, A
 
 async def valuation(db: AsyncSession, client_id: uuid.UUID, as_of: date | None) -> dict[str, Any]:
     client, day, facts = await client_accounts(db, client_id, as_of)
-    groups, priced = await _groups(db, facts, day)
+    groups, priced = await group_totals(db, facts, day)
     stale_days = await app_settings.whole_number(db, "stale_account_days")
     by_account = val.group_by(groups, lambda x: x.account_id)
     accounts = []

@@ -18,6 +18,7 @@ from app.api.endpoints import (
     holders,
     holding_lines,
     instruments,
+    performance,
     portfolio,
     products,
     reports,
@@ -44,6 +45,7 @@ api_router.include_router(accounts.router)
 api_router.include_router(products.router)
 api_router.include_router(snapshots.router)
 api_router.include_router(portfolio.router)
+api_router.include_router(performance.router)
 api_router.include_router(advisory.router)
 api_router.include_router(client_views.router)
 api_router.include_router(holding_lines.router)

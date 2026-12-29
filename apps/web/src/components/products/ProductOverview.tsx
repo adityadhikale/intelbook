@@ -16,6 +16,7 @@ import {
 import { FeeDialog } from "@/components/fees/FeeDialog";
 import { FeeTerms } from "@/components/fees/FeeTerms";
 import { ProductDialog } from "@/components/products/ProductDialog";
+import { ProductPerformance } from "@/components/products/ProductPerformance";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -94,6 +95,8 @@ export function ProductOverview({ productId }: { productId: string }) {
           <Detail term="Mandate" className="col-span-2 md:col-span-4">{p.mandate ?? "—"}</Detail>
         </dl>
       </section>
+
+      <ProductPerformance productId={p.id} canEdit={can("manage_users")} />
 
       <section className="grid gap-2" aria-label="Default fee terms">
         <div className="flex items-center justify-between gap-3">

@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
 from app.models.client import LINE_CATEGORIES, Client, ClientBusinessLine
+from app.models.market import Benchmark
 from app.models.user import User
 from app.services.audit import AuditEvent, write_audit
 from app.services.auth import AuthContext, RequestInfo
@@ -40,7 +41,7 @@ LINE_ORDER = tuple(LINE_CATEGORIES)  # ria, pms, outer_pms
 # Fields a portal edit may change (the Client ID never changes once given).
 EDITABLE = (
     "name", "client_type", "status", "onboarding_date", "relationship_manager_id",
-    "risk_profile", "notes", "business_lines",
+    "risk_profile", "default_benchmark_id", "notes", "business_lines",
 )  # fmt: skip
 REQUIRED = frozenset({"name", "client_type", "status", "business_lines"})
 
@@ -129,6 +130,7 @@ def client_summary(client: Client, lines: Mapping[str, str | None]) -> dict[str,
         "onboarding_date": client.onboarding_date,
         "relationship_manager_id": client.relationship_manager_id,
         "risk_profile": client.risk_profile,
+        "default_benchmark_id": client.default_benchmark_id,
         "notes": client.notes,
         "business_lines": {k: lines[k] for k in LINE_ORDER if k in lines},
         "data_version": client.data_version,
@@ -445,6 +447,17 @@ def _check_version(client: Client, expected: int | None) -> None:
         )
 
 
+async def check_benchmark(db: AsyncSession, benchmark_id: uuid.UUID | None, field: str) -> None:
+    if benchmark_id is None:
+        return
+    found = await db.execute(
+        select(Benchmark.id).where(Benchmark.id == benchmark_id, Benchmark.is_deleted.is_(False))
+    )
+    if found.first() is None:
+        error = [{"code": "INVALID", "field": field}]
+        raise AppError(400, "Choose a benchmark from the list.", error)
+
+
 def _retire(line: ClientBusinessLine, auth: AuthContext, now: datetime, reason: str) -> None:
     line.is_deleted = True
     line.deleted_at = now
@@ -507,6 +520,7 @@ async def update_client(
     _check_version(client, expected_version)
     if new_manager_id and new_manager_id != client.relationship_manager_id:
         _require_active_manager(new_manager)
+    await check_benchmark(db, changes.get("default_benchmark_id"), "defaultBenchmarkId")
     current_lines = (await _live_lines(db, [client_id]))[client_id]
     before = client_summary(client, _lines_state(current_lines))
     wanted_lines: Lines | None = changes.pop("business_lines", None)

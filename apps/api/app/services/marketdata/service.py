@@ -37,7 +37,7 @@ from app.models.market import (
     Price,
 )
 from app.models.user import User
-from app.services import app_settings, jobs
+from app.services import app_settings, jobs, totals
 from app.services.audit import AuditEvent, write_audit
 from app.services.auth import AuthContext
 from app.services.daily_values import queue_all
@@ -289,6 +289,8 @@ async def load_file(
             rows, first = await _load(db, source, day, data)
             if first is not None:
                 await queue_all(db, first)
+            if source == "benchmarks":
+                await totals.queue(db)
             await db.commit()
     except MarketFileError as exc:
         error = str(exc)
