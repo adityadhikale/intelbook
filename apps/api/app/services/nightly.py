@@ -2,7 +2,8 @@
 
 - expire_uploads: uploads left in review for `upload_review_expiry_days` are discarded;
 - verify_audit: the audit chain is checked and the result recorded; a break emails Admins;
-- purge_sessions: sign-in sessions go 30 days after they expired.
+- purge_sessions: sign-in sessions go 30 days after they expired;
+- recompute_client: the daily account values (services/daily_values.py).
 
 queue_nightly() is called about once a minute and adds each job once per night. A worker that
 was off at 01:00 catches up when it starts.
@@ -25,7 +26,7 @@ from app.services.notices import AUDIT_BROKEN, queue_admin_notice
 
 logger = logging.getLogger("intelbook.nightly")
 
-NIGHTLY_JOBS = ("expire_uploads", "verify_audit", "purge_sessions")
+NIGHTLY_JOBS = ("expire_uploads", "verify_audit", "purge_sessions", "recompute_client")
 START_HOUR = 1  # IST
 LOCK = 0x69626E6967687400  # "ibnight": two workers never queue the same night twice
 EXPIRED = "expired"

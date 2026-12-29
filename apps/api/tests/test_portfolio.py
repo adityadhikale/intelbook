@@ -5,15 +5,20 @@ from __future__ import annotations
 
 import uuid
 from datetime import date
+from decimal import Decimal
 from io import BytesIO
 from typing import Any
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 from openpyxl import load_workbook
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.db.bootstrap import connect, params_from_url
-from tests.db_support import OWNER_URL
+from app.db.session import session_factory
+from app.services.daily_values import recompute
+from app.services.prices import mark_falls
+from tests.db_support import APP_URL, OWNER_URL
 from tests.test_upload_apply import _bytes, _commit, _fill
 from tests.test_uploads import (  # noqa: F401  (fixtures and helpers)
     BASE,
@@ -46,12 +51,34 @@ async def _check_market_prices(
     """Alpha: 16 advised and 4 memo, entered at 120 or more on 1 December. Beta: 5 at 160."""
     db = await connect(params_from_url(OWNER_URL))
 
+    engine = create_async_engine(APP_URL)
+    factory = session_factory(engine)
+
     async def price(instrument: str, day: date, close: int, source: str = "nse") -> None:
         await db.execute(
             "INSERT INTO ib_prices (instrument_id, price_date, source, close) "
             "VALUES ($1, $2, $3, $4)",
             uuid.UUID(instrument), day, source, close,
         )  # fmt: skip
+        async with factory() as session:
+            await mark_falls(session, source, [(uuid.UUID(instrument), day)])
+            await session.commit()
+
+    async def stored_days_equal_the_page() -> None:
+        with patch("app.services.daily_values.today_ist", return_value=date(2027, 1, 10)):
+            await recompute(factory, uuid.UUID(cid))
+        rows = await db.fetch(
+            "SELECT val_date, sum(market_value_inr) AS value, sum(advised_value_inr) AS advised, "
+            "sum(stale_price_count) AS stale FROM ib_valuation_daily v "
+            "JOIN ib_accounts a ON a.id = v.account_id WHERE a.client_id = $1 "
+            "AND val_date >= '2026-12-27' GROUP BY 1 ORDER BY 1", uuid.UUID(cid),
+        )  # fmt: skip
+        assert len(rows) == 15
+        for row in rows:
+            v = _get(client, tokens, cid, "valuation", row["val_date"].isoformat()).json()["data"]
+            total = Decimal(v["advised"]["value"]) + Decimal(v["memo"]["value"])
+            assert (row["value"], row["stale"]) == (total, v["pricing"]["staleLines"])
+            assert row["advised"] == Decimal(v["advised"]["value"])
 
     def seen(on: str) -> tuple[Any, Any]:
         v = _get(client, tokens, cid, "valuation", on).json()["data"]
@@ -86,11 +113,14 @@ async def _check_market_prices(
         assert seen("2026-12-31")[0]["pricing"]["pricedLines"] == 0
         await db.execute(sheet, uuid.UUID(alpha), "Equity")
 
+        await stored_days_equal_the_page()
+
         # A price that halves: a split, until the account's next snapshot.
         await price(alpha, date(2026, 12, 31), 75)
         v, c = seen("2026-12-31")
         assert v["advised"]["value"] == "1920.0000" and v["pricing"]["linesToCheck"] == 3
         assert c["positions"][0]["priceToCheck"] is True
+        await stored_days_equal_the_page()
 
         # Prices follow a merge, and those loaded before it are kept.
         await db.execute(
@@ -99,12 +129,14 @@ async def _check_market_prices(
         )  # fmt: skip
         v, _ = seen("2026-12-30")
         assert v["memo"]["value"] == "1350.0000"  # 4 x 150 and 5 x 150
+        await stored_days_equal_the_page()
     finally:
         await db.execute(
             "UPDATE ib_instruments SET status = 'active', merged_into_id = NULL WHERE id = $1",
             uuid.UUID(beta),
         )
         await db.close()
+        await engine.dispose()
 
 
 async def test_valuation_and_consolidated_holdings_from_the_current_snapshots(

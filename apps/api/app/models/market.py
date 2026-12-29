@@ -54,6 +54,12 @@ class Price(Base):
     __table_args__ = (
         CheckConstraint(_in("source", PRICE_SOURCES), name="source"),
         CheckConstraint("close > 0", name="close"),
+        Index(
+            "ix_ib_prices_fell",
+            "instrument_id",
+            "price_date",
+            postgresql_where=text("fell_from IS NOT NULL"),
+        ),
     )
 
     instrument_id: Mapped[uuid.UUID] = mapped_column(
@@ -62,6 +68,8 @@ class Price(Base):
     price_date: Mapped[date] = mapped_column(Date, primary_key=True)
     source: Mapped[str] = mapped_column(Text, primary_key=True)
     close: Mapped[Decimal] = mapped_column(Numeric(20, 8))
+    # The day of the price before, when this one is more than 20% below it (same source).
+    fell_from: Mapped[date | None] = mapped_column(Date)
     loaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

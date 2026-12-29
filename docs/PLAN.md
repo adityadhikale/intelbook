@@ -1,4 +1,4 @@
-# IntelBook — Product Requirements & Technical Plan (v1.13)
+# IntelBook — Product Requirements & Technical Plan (v1.14)
 
 Internal portfolio data platform for CREST. Single source of truth for the development team: product scope, data model, template, flows, architecture, security, testing and delivery plan.
 
@@ -24,6 +24,7 @@ Internal portfolio data platform for CREST. Single source of truth for the devel
 | **1.11** | **26-Dec-2026** | **CREST** | **Returns rules made precise: "partial" is for FYTD only, a period with a missing part has no result, no net return with catch-up until its formula is agreed, and where the high-water mark starts. Also: estimated withdrawals at market value, flows recorded before their holdings, fee days without a valuation, fee changes during a year, old exchange rates (§12.1, §12.3, §12.4).** |
 | **1.12** | **28-Dec-2026** | **CREST** | **Until Stage 2 the daily price loads run in `ib-worker`, not in a separate `ib-marketdata` cron job (§21.0). Their times and retries, the catch-up after an outage and when Admins are emailed are written down; automatic downloads stay off until the publishers' terms are confirmed, and rates, benchmark values and holidays are loaded from files (M12, §13).** |
 | **1.13** | **28-Dec-2026** | **CREST** | **Holdings are shown at market prices where there are any. A price fall of more than 20% keeps the entered value and asks to check for a split or a bonus issue (§12.1). `ib_app` may delete rows in the two calculated tables only (§8).** |
+| **1.14** | **28-Dec-2026** | **CREST** | **`ib_valuation_daily` also holds the advised value and the advised invested amount, so that returns leave out holdings outside CREST advice inside an advised account. `ib_prices` marks sharp falls when prices are loaded, so that pages open fast (§18.6, §18.9). The worker keeps the daily values current. The application may delete rows in the two calculated tables only (§22.5).** |
 
 ### 0.2 How to read this document
 
@@ -967,8 +968,8 @@ E-216 to E-219, E-221 to E-224 and E-242 are reported only for rows that add or 
 - **Entered value** (from the template) is always kept on the line.
 - **Marked value** (Phase 2) = quantity × close price (or NAV) on the latest price date ≤ D × FX (INR per unit, latest ≤ D). A rate older than the snapshot is not used: the entered value stays. A rate older than `stale_price_days` is flagged like a price. Used where a price exists and the price date is ≥ the snapshot date; otherwise the entered value is used. Price older than `stale_price_days` (5 trading days) → "stale price" flag.
 - Lines of the sheet Cash & Others carry no quantity and keep the entered value. AMFI values are used for mutual funds only, not for listed funds.
-- **Splits and bonus issues.** Quantities change only with an upload, so a price fall of more than 20% may be a split or a bonus issue rather than a loss. When a price is more than 20% below the price before it, or the first price from the snapshot date on is more than 20% below the entered value, the entered value stays and the holding is marked "check for split or bonus" until the next snapshot of that account. A real fall of that size shows too high a value until then; a small bonus issue (1 share for 4 or fewer) may not be noticed, nor a split before the first loaded price when the price had risen a lot since the snapshot. A rise is not checked.
-- Until `ib_valuation_daily` is built, marked values are worked out when a page is read. That takes about 1.1 s for a client with 5,000 priced holdings and a month of prices, above the 500 ms of §25.1; `ib_valuation_daily` is to bring it down.
+- **Splits and bonus issues.** Quantities change only with an upload, so a price fall of more than 20% may be a split or a bonus issue rather than a loss. When a price is more than 20% below the price before it from the same source (any source of that day), or the first price from the snapshot date on is more than 20% below the entered value, the entered value stays and the holding is marked "check for split or bonus" until the next snapshot of that account. A real fall of that size shows too high a value until then; a small bonus issue (1 share for 4 or fewer) may not be noticed, nor a split before the first loaded price when the price had risen a lot since the snapshot. A rise is not checked.
+- Marked values are worked out when a page is read; `ib_valuation_daily` serves returns and charts. Measured with a year of prices: about 0.3 s for a client with 950 holdings, 0.8 to 1.1 s with 4,700, which is above the 500 ms of §25.1 for such a large client only.
 - The account page and the snapshot history show the values as entered; the overview, consolidated holdings and reports show marked values and say how many holdings have a market price.
 - Instruments without public prices (offshore funds, unlisted, PMS cash, FDs, bonds) use the entered value, or the product NAV × units for offshore funds once product NAVs are loaded, with a "price as of <date>" badge.
 - Client totals show each account's as-of date. Advised total = sum over advised accounts of advised lines; everything else is memo.
@@ -1376,7 +1377,7 @@ Failure: {"isSuccess": false, "message": "Readable summary", "data": null,
 ### 18.1 Conventions
 
 - PostgreSQL on Supabase in Stage 1 and Azure Flexible Server (PostgreSQL 16) in Stage 2; the same major version is used locally and on both platforms where possible, and nothing depends on version-specific features. One database, schema `public`, every table prefixed `ib_`. **Alembic owns the schema**; no DDL outside migrations.
-- Two database roles: `ib_owner` (owns tables, used only by migrations) and `ib_app` (used by API and worker; `SELECT/INSERT/UPDATE` on business tables, **no `DELETE` anywhere** (permanent user delete goes through the `ib_delete_user()` function, §22.5), only `INSERT/SELECT` on `ib_audit_log`).
+- Two database roles: `ib_owner` (owns tables, used only by migrations) and `ib_app` (used by API and worker; `SELECT/INSERT/UPDATE` on business tables, **no `DELETE`** except on the two calculated tables `ib_valuation_daily` and `ib_performance_cache` (permanent user delete goes through the `ib_delete_user()` function, §22.5), only `INSERT/SELECT` on `ib_audit_log`).
 - Types: ids `UUID DEFAULT gen_random_uuid()`; money `NUMERIC(20,4)`; quantity `NUMERIC(24,8)`; price/NAV `NUMERIC(20,8)`; FX `NUMERIC(12,6)`; percentages and rates `NUMERIC(9,6)` stored as fractions; timestamps `TIMESTAMPTZ`. **No floats.**
 - Enumerations as `TEXT` with `CHECK` constraints (values in §9.4 and below), lowercase.
 - **Standard columns** on every mutable business table (written `[std]` below): `created_at TIMESTAMPTZ NOT NULL DEFAULT now()`, `created_by UUID`, `updated_at TIMESTAMPTZ`, `updated_by UUID`, `is_deleted BOOLEAN NOT NULL DEFAULT false`, `deleted_at TIMESTAMPTZ`, `deleted_by UUID`, `deleted_reason TEXT`. All `*_by` columns reference `ib_users(id)`.
@@ -1588,6 +1589,7 @@ ib_instrument_aliases
   [std]
 
 ib_prices            instrument_id FK, price_date DATE, close NUMERIC(20,8), source TEXT, loaded_at
+                     fell_from DATE      -- day of the price before, when this one is more than 20% below it
                      PK (instrument_id, price_date, source)
 ib_fx_rates          rate_date DATE, base CHAR(3), quote CHAR(3) DEFAULT 'INR', rate NUMERIC(12,6), source TEXT
                      PK (rate_date, base, quote, source)
@@ -1706,6 +1708,7 @@ ib_reports
   generated_by FK, generated_at TIMESTAMPTZ, [std]
 
 ib_valuation_daily      account_id FK, val_date DATE, market_value_inr, invested_inr, net_flow_inr NUMERIC(20,4),
+                        advised_value_inr, advised_invested_inr NUMERIC(20,4),      -- advised lines of advised accounts
                         priced_value_inr, entered_value_inr NUMERIC(20,4), stale_price_count INT,
                         PK (account_id, val_date)
 ib_performance_cache    entity_type TEXT, entity_id UUID, period_code TEXT, as_of_date DATE, method TEXT,
@@ -1994,6 +1997,8 @@ Phase 1 implementations: `AppJWTVerifier`, `SupabaseFileStore` (private buckets,
 - Queue = `ib_jobs` table, claimed with `SELECT … FOR UPDATE SKIP LOCKED`; retries with backoff (3 attempts); jobs are idempotent.
 - Job types: `process_upload`, `recompute_client`, `generate_report`, `expire_uploads`, `send_email`, `verify_audit`, `purge_sessions`, `load_market_data`.
 - In Stage 2 scheduled jobs run as Azure Container Apps Jobs (cron), in Stage 1 in `ib-worker` (§21.0): market data (19:30, 21:30, 07:00 IST), AMFI NAV (23:00 IST), weekly master refresh, nightly audit hash-chain verification, nightly backup export.
+- `recompute_client` keeps `ib_valuation_daily` current: after each commit, edit, restore, merge and price load, and every night for the last 7 days (early on Sunday from the start). It runs after all other waiting jobs.
+- A release with a migration is put live in this order: stop `ib-worker`, migrate, deploy the API, deploy and start `ib-worker`.
 - FastAPI `BackgroundTasks` are not used for business work (they are lost on restart).
 
 ### 20.6 Upload processing pipeline (code view)
@@ -2173,7 +2178,7 @@ Default-deny route dependencies (§16); Viewer masking in serializers; per-clien
 - Losing the key loses PANs: key is backed up in Key Vault with purge protection and in an offline sealed copy held by two named Admins.
 
 ### 22.5 Soft delete
-No hard deletes from the application (`ib_app` has no DELETE privilege). The only exception is permanent user delete (§5.1), done by the `SECURITY DEFINER` function `ib_delete_user()` owned by `ib_owner`, which applies the rules itself; `ib_app` may only execute it. Removal sets `is_deleted`, `deleted_at`, `deleted_by`, `deleted_reason`; Admin restore for every entity type.
+No hard deletes from the application (`ib_app` has no DELETE privilege, except on `ib_valuation_daily` and `ib_performance_cache`, which hold only figures that can be worked out again). The only exception for entered data is permanent user delete (§5.1), done by the `SECURITY DEFINER` function `ib_delete_user()` owned by `ib_owner`, which applies the rules itself; `ib_app` may only execute it. Removal sets `is_deleted`, `deleted_at`, `deleted_by`, `deleted_reason`; Admin restore for every entity type.
 
 ### 22.6 Audit log integrity
 - `ib_app` has only INSERT and SELECT on `ib_audit_log`; a trigger `deny_audit_mutation()` raises on UPDATE/DELETE for all roles.
@@ -2362,7 +2367,7 @@ Retention periods to be confirmed by compliance (§31 item 5).
 - Concurrent commit → second gets 409 and nothing is written.
 - Audit: each auditable action produces the right event; UPDATE/DELETE on `ib_audit_log` raises; hash chain verifies.
 - Role enforcement: every Analyst/Admin route called with a Viewer token → 403; a route without a role dependency fails the startup check.
-- `ib_app` cannot DELETE from any table; it can only execute `ib_delete_user()`, which refuses the acting user, a non-Admin actor, the last usable Admin, users other records point at and, in production, users who accepted their invitation.
+- `ib_app` cannot DELETE from any table except `ib_valuation_daily` and `ib_performance_cache`; for users it can only execute `ib_delete_user()`, which refuses the acting user, a non-Admin actor, the last usable Admin, users other records point at and, in production, users who accepted their invitation.
 - Soft delete and restore for clients, holders, accounts, holding lines, advisory items.
 
 ### 26.3 Golden tests

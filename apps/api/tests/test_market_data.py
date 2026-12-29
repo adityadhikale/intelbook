@@ -13,9 +13,14 @@ import asyncpg
 import pytest
 from fastapi.testclient import TestClient
 
+from app.analytics.daily import Calendar, DailyLine, Span
+from app.analytics.daily import daily_values as daily
+from app.models.market import Price
+from app.services import daily_values, jobs
 from app.services.marketdata import schedule, service
 from app.services.marketdata.readers import MarketFileError
 from app.services.portfolio import today_ist
+from app.services.prices import closes_for, mark_falls, prices_for
 from app.worker.handlers import build_handlers, upkeep
 from tests.conftest import make_settings
 from tests.test_market_readers import DAY, ONE, TWO, bhav
@@ -343,3 +348,204 @@ async def test_a_load_whose_job_died_is_reported_once(
 async def test_the_benchmark_list_is_there(owner: asyncpg.Connection) -> None:
     names = [r["name"] for r in await owner.fetch("SELECT name FROM ib_benchmarks")]
     assert len(names) == 7 and "Nifty 500 TRI" in names
+
+
+async def _daily(owner: asyncpg.Connection, account: Any) -> dict[date, tuple[int, int]]:
+    rows = await owner.fetch(
+        "SELECT val_date, market_value_inr AS value, net_flow_inr AS flow "
+        "FROM ib_valuation_daily WHERE account_id = $1",
+        account,
+    )
+    return {r["val_date"]: (int(r["value"]), int(r["flow"])) for r in rows}
+
+
+async def test_daily_values_are_kept_current(factory: Any, owner: asyncpg.Connection) -> None:
+    today = today_ist()
+
+    def ago(n: int) -> date:
+        return today - timedelta(days=n)
+
+    client_id = await owner.fetchval(
+        "INSERT INTO ib_clients (client_code, name, client_type, status) "
+        "VALUES ('CCL-900077', 'Daily', 'individual', 'active') RETURNING id"
+    )
+    holder = await owner.fetchval(
+        "INSERT INTO ib_holders (client_id, holder_code, name, holder_type) "
+        "VALUES ($1, 'H1', 'Daily', 'individual') RETURNING id", client_id,
+    )  # fmt: skip
+    account = await owner.fetchval(
+        "INSERT INTO ib_accounts (client_id, holder_id, account_code, account_type, provider, "
+        "is_advised) VALUES ($1, $2, 'A1', 'demat', 'Broker', true) RETURNING id",
+        client_id, holder,
+    )  # fmt: skip
+    share = await _instrument(owner, "Daily Share", isin="INE009A01021")
+    by = await owner.fetchval("SELECT id FROM ib_users LIMIT 1")
+    for days, quantity in ((40, 10), (20, 20)):
+        snapshot = await owner.fetchval(
+            "INSERT INTO ib_snapshots (account_id, as_of_date, version_num, status, source, "
+            "committed_by, committed_at) VALUES ($1, $2, 1, 'current', 'portal', $3, now()) "
+            "RETURNING id", account, ago(days), by,
+        )  # fmt: skip
+        await owner.execute(
+            "INSERT INTO ib_holding_lines (snapshot_id, instrument_id, source_sheet, quantity, "
+            "currency, market_value_native, market_value_inr, is_advised) "
+            "VALUES ($1, $2, 'Equity', $3, 'INR', $4, $4, true)",
+            snapshot, share, quantity, quantity * 100,
+        )  # fmt: skip
+    for kind, amount in (("deposit", 500), ("withdrawal", 200)):
+        await owner.execute(
+            "INSERT INTO ib_cash_flows (account_id, flow_date, flow_type, amount, amount_inr, "
+            "is_external, source) VALUES ($1, $2, $3, $4, $4, true, 'template')",
+            account, ago(5), kind, amount,
+        )  # fmt: skip
+    await daily_values.recompute(factory, client_id)
+    rows = await _daily(owner, account)
+    assert len(rows) == 41 and min(rows) == ago(40) and max(rows) == today
+    assert (rows[ago(21)], rows[ago(20)]) == ((1000, 0), (2000, 0))
+    assert rows[ago(5)] == (2000, 300)
+
+    # A price is loaded: each client with holdings is worked out again from that day on, once.
+    await owner.execute("DELETE FROM ib_jobs")
+    day = ago(3)
+    while day.weekday() > 4:
+        day -= timedelta(days=1)
+    await owner.execute(
+        "INSERT INTO ib_prices (instrument_id, price_date, source, close) VALUES ($1, $2, "
+        "'nse', 90)",
+        share, day,
+    )  # fmt: skip
+
+    async def queue(since: date) -> int:
+        async with factory() as db:
+            added = await daily_values.queue_all(db, since)
+            await db.commit()
+            return added
+
+    clients = await queue(day)
+    assert clients >= 1 and await queue(day) == 0
+    assert await queue(day - timedelta(days=1)) == clients  # an earlier day is not covered
+    payload = {"client_id": str(client_id), "since": day.isoformat()}
+    await daily_values.run_job(factory, payload)
+    rows = await _daily(owner, account)
+    assert rows[day - timedelta(days=1)][0] == 2000 and rows[day][0] == rows[today][0] == 1800
+
+    # Anything else in the queue goes first.
+    async with factory() as db:
+        await jobs.enqueue(db, "send_email", {})
+        claimed = await jobs.claim_next(db, "test")
+    assert claimed is not None and claimed.job_type == "send_email"
+    await owner.execute("DELETE FROM ib_jobs")
+
+    # A closed account ends with nothing on its closing day; a deleted client has no rows.
+    await owner.execute(
+        "UPDATE ib_accounts SET closed_on = $2, status = 'closed' WHERE id = $1", account, ago(10)
+    )
+    await daily_values.recompute(factory, client_id)
+    rows = await _daily(owner, account)
+    assert max(rows) == ago(10) and rows[ago(10)] == (0, 0) and rows[ago(11)][0] == 2000
+    await owner.execute("UPDATE ib_clients SET is_deleted = true WHERE id = $1", client_id)
+    await daily_values.recompute(factory, client_id)
+    assert await _daily(owner, account) == {}
+
+
+async def test_only_changed_prices_are_worked_out_again(
+    factory: Any, owner: asyncpg.Connection
+) -> None:
+    client_id = await owner.fetchval(
+        "INSERT INTO ib_clients (client_code, name, client_type, status) "
+        "VALUES ('CCL-900078', 'Merged', 'individual', 'active') RETURNING id"
+    )
+    holder = await owner.fetchval(
+        "INSERT INTO ib_holders (client_id, holder_code, name, holder_type) "
+        "VALUES ($1, 'H1', 'Merged', 'individual') RETURNING id", client_id,
+    )  # fmt: skip
+    account = await owner.fetchval(
+        "INSERT INTO ib_accounts (client_id, holder_id, account_code, account_type, provider, "
+        "is_advised) VALUES ($1, $2, 'A1', 'demat', 'Broker', true) RETURNING id",
+        client_id, holder,
+    )  # fmt: skip
+    snapshot = await owner.fetchval(
+        "INSERT INTO ib_snapshots (account_id, as_of_date, version_num, status, source, "
+        "committed_at) VALUES ($1, '2025-02-03', 1, 'current', 'portal', now()) RETURNING id",
+        account,
+    )
+    last = await _instrument(owner, "Third Name", isin="INE030A01027")
+    second = await _instrument(owner, "Second Name", status="merged", merged_into_id=last)
+    oldest = await _instrument(owner, "First Name", status="merged", merged_into_id=second)
+    await owner.execute(
+        "INSERT INTO ib_holding_lines (snapshot_id, instrument_id, source_sheet, quantity, "
+        "currency, market_value_native, market_value_inr, is_advised) "
+        "VALUES ($1, $2, 'Equity', 10, 'INR', 1000, 1000, true)", snapshot, oldest,
+    )  # fmt: skip
+    waiting = (
+        "SELECT payload->>'since' FROM ib_jobs WHERE job_type = 'recompute_client' "
+        "AND payload->>'client_id' = $1"
+    )
+    day = date(2025, 2, 4)
+
+    async def load(close: str) -> list[Any]:
+        await owner.execute("DELETE FROM ib_jobs")
+        row = ("1", "INE030A01027", "THIRD", "EQ", close, "1")
+        data = bhav(row, day=day.isoformat()).encode()
+        assert (await service.load_file(factory, "nse", day, data))[0]
+        return [r[0] for r in await owner.fetch(waiting, str(client_id))]
+
+    assert await load("100") == ["2025-02-04"]
+    assert await load("100") == []  # nothing new
+    assert await load("99") == ["2025-02-04"]
+    # An edit of the last name reaches a line entered under the first.
+    await owner.execute("DELETE FROM ib_jobs")
+    async with factory() as db:
+        await daily_values.queue_holders_of(db, [last])
+        await db.commit()
+    assert [r[0] for r in await owner.fetch(waiting, str(client_id))] == [None]
+
+
+async def test_a_split_shows_when_the_exchange_changes(
+    factory: Any, owner: asyncpg.Connection
+) -> None:
+    """NSE is missing on the day before the split: its fall is from before the holdings."""
+    share = await _instrument(owner, "Split Share", isin="INE081A01020")
+    for source, day, close, fell in (
+        ("nse", 2, 100, None), ("bse", 3, 100, None), ("nse", 4, 50, 2), ("bse", 4, 50, 3),
+    ):  # fmt: skip
+        await owner.execute(
+            "INSERT INTO ib_prices (instrument_id, price_date, source, close, fell_from) "
+            "VALUES ($1, $2, $3, $4, $5)",
+            share, date(2025, 4, day), source, close, fell and date(2025, 4, fell),
+        )  # fmt: skip
+    since, until = date(2025, 4, 3), date(2025, 4, 4)
+    async with factory() as db:
+        found = await prices_for(db, [(share, since)], until)
+        page = found.mark((share, since), "Equity", "INR", Decimal(10), Decimal(1000))
+        closes = await closes_for(db, {share}, since, until, {})
+    assert page.check and page.value == 1000
+    held = DailyLine(share, "INR", Decimal(10), Decimal(1000), None, True, True)
+    rows = daily([Span(since, until, [held])], closes, since, Calendar(frozenset(), 5))
+    assert [r.value for r in rows] == [1000, 1000]
+
+
+async def test_falls_are_marked_when_prices_arrive_late(
+    factory: Any, owner: asyncpg.Connection
+) -> None:
+    share = await _instrument(owner, "Late Share", isin="INE062A01020")
+
+    async def load(day: int, close: int) -> dict[int, int | None]:
+        async with factory() as db:
+            await service._upsert(db, Price, [{
+                "instrument_id": share, "price_date": date(2025, 3, day), "source": "nse",
+                "close": close,
+            }])  # fmt: skip
+            await mark_falls(db, "nse", [(share, date(2025, 3, day))])
+            await db.commit()
+        rows = await owner.fetch(
+            "SELECT price_date, fell_from FROM ib_prices WHERE instrument_id = $1", share
+        )
+        return {r["price_date"].day: r["fell_from"] and r["fell_from"].day for r in rows}
+
+    assert await load(3, 100) == {3: None}
+    assert await load(5, 60) == {3: None, 5: 3}
+    # The day between arrives later: the fall was from that day.
+    assert await load(4, 90) == {3: None, 4: None, 5: 4}
+    assert await load(4, 70) == {3: None, 4: 3, 5: None}
+    assert await load(4, 80) == {3: None, 4: None, 5: 4}  # exactly 20% is no fall

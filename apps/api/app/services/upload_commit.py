@@ -34,6 +34,7 @@ from app.models.upload import Upload, UploadBatch, UploadChange, UploadIssue
 from app.services.audit import AuditEvent, write_audits
 from app.services.auth import AuthContext, RequestInfo
 from app.services.client_views import apply_upload_views
+from app.services.daily_values import queue_client
 from app.services.instrument_matching import ended_in
 from app.services.instruments import normalise_name
 from app.services.upload_apply import Applier, apply_records, apply_structure
@@ -314,6 +315,7 @@ async def commit(
         _event("UPLOAD_COMMITTED", "upload", upload.id, upload, ctx, auth, written)
     )
     await write_audits(db, applier.trail)
+    await queue_client(db, client.id)
     await db.commit()
     return upload
 

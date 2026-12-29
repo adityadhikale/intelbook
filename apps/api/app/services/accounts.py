@@ -34,6 +34,7 @@ from app.models.product import ClientInvestment, Product
 from app.services.audit import AuditEvent, write_audit
 from app.services.auth import AuthContext, RequestInfo
 from app.services.clients import IST, _constraint, _lock_user
+from app.services.daily_values import queue_client
 from app.services.holders import _live_client
 from app.services.products import get_product
 
@@ -44,6 +45,8 @@ EDITABLE = (
     "depository", "dp_id", "currency", "is_advised", "sleeve", "status", "opened_on",
     "closed_on", "notes",
 )  # fmt: skip
+# What the daily values of an account depend on, besides its holdings.
+VALUED_BY = frozenset({"is_advised", "status", "closed_on"})
 REQUIRED = frozenset({"holder_id", "account_type", "provider", "currency", "is_advised", "status"})
 API_FIELD = {
     "account_code": "accountCode", "holder_id": "holderId", "product_id": "productId",
@@ -412,6 +415,8 @@ async def update_account(
             if key in changed and old != changed[key]:
                 after[f"{key}_changed"] = True
         await write_audit(db, _event(ctx, auth, "UPDATE", account, before=before, after=after))
+        if VALUED_BY & set(changed):
+            await queue_client(db, client_id)
     if commit:
         await db.commit()
     return await get_account(db, account_id)
@@ -476,6 +481,7 @@ async def delete_account(
         _event(ctx, auth, "DELETE", account, before=before, after=account_summary(account),
                reason=reason),
     )  # fmt: skip
+    await queue_client(db, account.client_id)
     await db.commit()
 
 

@@ -24,6 +24,7 @@ from app.models.instrument import Instrument
 from app.models.user import User
 from app.services.audit import AuditEvent, write_audit
 from app.services.auth import AuthContext, RequestInfo
+from app.services.daily_values import queue_client
 from app.template.changeset import DIGITS
 
 COMPARED = (
@@ -357,6 +358,7 @@ async def restore(
             request_id=ctx.request_id,
         ),
     )
+    await queue_client(db, account.client_id)
     await db.commit()
     who = auth.user.full_name
     return snapshot_view(restored, who)

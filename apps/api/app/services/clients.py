@@ -27,6 +27,7 @@ from app.models.client import LINE_CATEGORIES, Client, ClientBusinessLine
 from app.models.user import User
 from app.services.audit import AuditEvent, write_audit
 from app.services.auth import AuthContext, RequestInfo
+from app.services.daily_values import queue_client
 
 # pg_advisory_xact_lock key that serialises picking the next free Client ID ("ibclient").
 CLIENT_CODE_LOCK = 0x6962636C69656E74
@@ -563,4 +564,5 @@ async def delete_client(
         _event(ctx, auth, "DELETE", client, before=before, after=client_summary(client, lines),
                reason=reason),
     )  # fmt: skip
+    await queue_client(db, client.id)
     await db.commit()

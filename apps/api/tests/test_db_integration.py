@@ -61,6 +61,8 @@ IB_TABLES = (
     "ib_benchmark_values",
     "ib_market_data_runs",
     "ib_market_holidays",
+    "ib_valuation_daily",
+    "ib_performance_cache",
     "ib_alembic_version",
 )
 
@@ -180,7 +182,11 @@ async def test_only_ib_roles_hold_table_grants(owner_db: asyncpg.Connection) -> 
     grantees = {r["grantee"] for r in rows}
     assert grantees <= {"ib_owner", "ib_app"}
     app_grants = {(r["table_name"], r["privilege_type"]) for r in rows if r["grantee"] == "ib_app"}
-    assert not any(priv in {"DELETE", "TRUNCATE"} for _, priv in app_grants)
+    assert not any(priv == "TRUNCATE" for _, priv in app_grants)
+    # Only what is calculated may be deleted (PLAN.md §8).
+    assert {table for table, priv in app_grants if priv == "DELETE"} == {
+        "ib_valuation_daily", "ib_performance_cache",
+    }  # fmt: skip
     assert not any(table == "ib_alembic_version" for table, _ in app_grants)
 
 

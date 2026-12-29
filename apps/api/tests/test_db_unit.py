@@ -68,9 +68,12 @@ def test_baseline_migration_renders_expected_sql() -> None:
     assert "BEFORE UPDATE OR DELETE ON ib_audit_log" in sql
     assert "BEFORE TRUNCATE ON ib_audit_log" in sql
     assert "GRANT SELECT, INSERT ON ib_audit_log TO ib_app" in sql
-    # ib_app never gets DELETE on anything.
+    # ib_app gets DELETE on the two calculated tables only (PLAN.md §8).
     grants = [line for line in sql.splitlines() if line.startswith("GRANT") and "ib_app" in line]
-    assert grants and not any("DELETE" in line for line in grants)
+    assert [line for line in grants if "DELETE" in line] == [
+        f"GRANT SELECT, INSERT, UPDATE, DELETE ON {table} TO ib_app;"
+        for table in ("ib_valuation_daily", "ib_performance_cache")
+    ]
     assert "qty_price_tolerance_pct" in sql
 
 

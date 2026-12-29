@@ -25,6 +25,7 @@ from app.services.advisory_crud import _bump
 from app.services.audit import AuditEvent, write_audit
 from app.services.auth import AuthContext, RequestInfo
 from app.services.clients import IST
+from app.services.daily_values import queue_client
 from app.services.snapshots import _account, _lines, _money, snapshot_view
 from app.template.holdingline import INR_SHEETS, LIMITS
 
@@ -223,6 +224,7 @@ async def _write(
             request_id=ctx.request_id,
         ),
     )  # fmt: skip
+    await queue_client(db, client.id)
     await db.commit()
     return snap, target_id
 

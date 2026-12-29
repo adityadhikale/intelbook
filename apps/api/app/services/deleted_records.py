@@ -46,6 +46,7 @@ from app.services.allocation_plans import _versions
 from app.services.audit import AuditEvent, write_audit
 from app.services.auth import AuthContext, RequestInfo, require_recent_mfa
 from app.services.clients import _constraint, _lock_user
+from app.services.daily_values import queue_client
 from app.services.holders import PAN_CONSTRAINT
 from app.services.products import same_name
 
@@ -398,5 +399,7 @@ async def restore(
             user_agent=ctx.user_agent, request_id=ctx.request_id,
         ),
     )  # fmt: skip
+    if entity_type in ("client", "account", "holder") and client_id is not None:
+        await queue_client(db, client_id)
     await db.commit()
     return kind.name

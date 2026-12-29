@@ -12,6 +12,7 @@ from app.models.advisory import (
 )
 from app.models.audit import AuditLog
 from app.models.client import Client, ClientBusinessLine
+from app.models.derived import DailyValue, PerformanceCache
 from app.models.holder import Holder
 from app.models.holdings import CashFlow, HoldingLine, PmsStatementSummary, Snapshot
 from app.models.instrument import Instrument, InstrumentAlias
@@ -44,6 +45,7 @@ __all__ = [
     "ClientBusinessLine",
     "ClientInvestment",
     "ClientView",
+    "DailyValue",
     "DataRequest",
     "FeeSchedule",
     "FxRate",
@@ -54,6 +56,7 @@ __all__ = [
     "Job",
     "MarketDataRun",
     "MarketHoliday",
+    "PerformanceCache",
     "PmsStatementSummary",
     "Price",
     "Product",

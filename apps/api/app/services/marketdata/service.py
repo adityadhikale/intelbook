@@ -40,12 +40,13 @@ from app.models.user import User
 from app.services import app_settings, jobs
 from app.services.audit import AuditEvent, write_audit
 from app.services.auth import AuthContext
+from app.services.daily_values import queue_all
 from app.services.marketdata import readers
 from app.services.marketdata.download import URLS, fetch
 from app.services.marketdata.readers import MarketFileError, PriceRow
 from app.services.notices import MARKET_DATA_FAILED, queue_admin_notice
 from app.services.portfolio import today_ist
-from app.services.prices import PRICED_CLASSES, merges, survivor
+from app.services.prices import PRICED_CLASSES, mark_falls, merges, survivor
 
 logger = logging.getLogger("intelbook.marketdata")
 
@@ -128,7 +129,9 @@ def match_prices(
     return out
 
 
-async def _load_prices(db: AsyncSession, source: str, found: list[PriceRow]) -> int:
+async def _load_prices(
+    db: AsyncSession, source: str, found: list[PriceRow]
+) -> tuple[int, date | None]:
     known = await db.execute(
         select(
             Instrument.id, Instrument.isin, getattr(Instrument, CODE_COLUMN[source]),
@@ -136,16 +139,32 @@ async def _load_prices(db: AsyncSession, source: str, found: list[PriceRow]) -> 
         ).where(Instrument.is_deleted.is_(False))
     )  # fmt: skip
     prices = match_prices([Known(*row) for row in known.tuples()], found)
+    stored = await db.execute(
+        select(Price.instrument_id, Price.price_date, Price.close).where(
+            Price.source == source, Price.price_date.in_({day for _, day in prices})
+        )
+    )
+    before = {(key, day): close for key, day, close in stored.tuples()}
+    # AMFI repeats the old value of a closed scheme every day: that changes nothing.
+    # Compared as the column keeps it, with 8 decimals.
+    changed = sorted(key for key, close in prices.items() if before.get(key) != round(close, 8))
     now = datetime.now(UTC)
     rows = [
         {"instrument_id": key, "price_date": day, "source": source, "close": close,
          "loaded_at": now}
         for (key, day), close in sorted(prices.items())
     ]  # fmt: skip
-    return await _upsert(db, Price, rows)
+    count = await _upsert(db, Price, rows)
+    if not changed:
+        return count, None
+    await mark_falls(db, source, changed)
+    return count, min(day for _, day in changed)
 
 
-async def _load(db: AsyncSession, source: str, day: date | None, data: bytes) -> int:
+async def _load(
+    db: AsyncSession, source: str, day: date | None, data: bytes
+) -> tuple[int, date | None]:
+    """(rows stored, the first day whose account values change, if any do)."""
     text = readers.file_text(data)
     if source in CODE_COLUMN:
         read = readers.read_amfi if source == "amfi" else readers.read_bhavcopy
@@ -158,19 +177,21 @@ async def _load(db: AsyncSession, source: str, day: date | None, data: bytes) ->
         rates = readers.read_rates(text)
         _not_empty(rates)
         _check_days({r.day for r in rates}, None)
-        return await _upsert(
+        count = await _upsert(
             db, FxRate,
             [{"rate_date": r.day, "base": r.name, "quote": "INR", "source": "fbil",
               "rate": r.value} for r in rates],
         )  # fmt: skip
+        return count, None
     if source == "holidays":
         holidays = readers.read_holidays(text)
         _not_empty(holidays)
-        return await _upsert(
+        count = await _upsert(
             db, MarketHoliday,
             [{"holiday_date": h.day, "exchange": "NSE", "description": h.description or None}
              for h in holidays],
         )  # fmt: skip
+        return count, min(h.day for h in holidays)  # which prices are old
     values = readers.read_benchmark_values(text)
     _not_empty(values)
     _check_days({v.day for v in values}, None)
@@ -187,7 +208,7 @@ async def _load(db: AsyncSession, source: str, day: date | None, data: bytes) ->
         }
         for v in values
     }  # fmt: skip
-    return await _upsert(db, BenchmarkValue, list(rows.values()))
+    return await _upsert(db, BenchmarkValue, list(rows.values())), None
 
 
 def _not_empty(rows: list[Any]) -> None:
@@ -265,7 +286,9 @@ async def load_file(
             assert day is not None  # noqa: S101 - downloads always name a day
             data = await asyncio.to_thread(fetch, source, day)
         async with factory() as db:
-            rows = await _load(db, source, day, data)
+            rows, first = await _load(db, source, day, data)
+            if first is not None:
+                await queue_all(db, first)
             await db.commit()
     except MarketFileError as exc:
         error = str(exc)

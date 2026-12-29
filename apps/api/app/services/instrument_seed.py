@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.instrument import Instrument, InstrumentAlias
 from app.services.audit import AuditEvent, write_audit
+from app.services.daily_values import queue_holders_of
 from app.services.instruments import normalise_name
 
 logger = logging.getLogger("intelbook.instrument_seed")
@@ -193,6 +194,7 @@ async def load_records(
 ) -> LoadReport:
     """Write the records (commits every batch, then writes one audit row for the run)."""
     report = LoadReport(source=source, read=len(records))
+    other_class: list[uuid.UUID] = []  # their daily values change
     existing: dict[str, Instrument] = {
         i.isin: i
         for i in (
@@ -271,12 +273,15 @@ async def load_records(
                 if getattr(row, name) is None and getattr(rec, name) is not None:
                     setattr(row, name, getattr(rec, name))
                     changed = True
+            kind = row.asset_class
             if row.source == rec.source and row.verified_by is None:
                 for name in OWNED:
                     new = getattr(rec, name)
                     if new is not None and getattr(row, name) != new:
                         setattr(row, name, new)
                         changed = True
+            if row.asset_class != kind:
+                other_class.append(row.id)
             if changed:
                 row.data_version += 1
                 row.updated_by = user_id
@@ -285,8 +290,10 @@ async def load_records(
                 report.unchanged += 1
         pending += 1
         if pending >= BATCH:
+            await queue_holders_of(db, other_class)
             await db.commit()
-            pending = 0
+            other_class, pending = [], 0
+    await queue_holders_of(db, other_class)
     await db.commit()
     await write_audit(
         db,

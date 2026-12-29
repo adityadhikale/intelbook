@@ -312,11 +312,12 @@ async def test_ib_app_may_only_execute_the_function(owner: asyncpg.Connection) -
     assert not await owner.fetchval(
         f"SELECT has_function_privilege('public', '{signature}', 'EXECUTE')"
     )
-    # Still no DELETE on any table for the app (PLAN.md §22.5).
-    assert not await owner.fetchval(
-        "SELECT bool_or(has_table_privilege('ib_app', c.oid, 'DELETE')) FROM pg_class c "
-        "WHERE c.relkind = 'r' AND c.relname LIKE 'ib\\_%'"
+    # Still no DELETE for the app, except on the two calculated tables (PLAN.md §22.5).
+    may_delete = await owner.fetch(
+        "SELECT c.relname FROM pg_class c WHERE c.relkind = 'r' AND c.relname LIKE 'ib\\_%' "
+        "AND has_table_privilege('ib_app', c.oid, 'DELETE') ORDER BY 1"
     )
+    assert [r[0] for r in may_delete] == ["ib_performance_cache", "ib_valuation_daily"]
     config = await owner.fetchval("SELECT proconfig FROM pg_proc WHERE proname = 'ib_delete_user'")
     assert config == ['search_path=""']
     assert await owner.fetchval("SELECT prosecdef FROM pg_proc WHERE proname = 'ib_delete_user'")

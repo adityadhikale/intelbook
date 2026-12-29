@@ -1,7 +1,7 @@
 """Job handlers by job type (PLAN.md §20.5). Each is idempotent. They join with their
 features: process_upload (M4), generate_report (M10), send_email (Admin notices), the nightly
 expire_uploads, verify_audit and purge_sessions, load_market_data (M12), recompute_client
-(Phase 2)."""
+(daily account values)."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings
-from app.services import nightly, reports
+from app.services import daily_values, nightly, reports
 from app.services.email import email_sender
 from app.services.marketdata import schedule
 from app.services.marketdata import service as marketdata
@@ -75,6 +75,11 @@ def build_handlers(settings: Settings) -> dict[str, Handler]:
     ) -> None:
         await marketdata.run_job(factory, payload, settings.market_downloads)
 
+    async def _recompute_client(
+        factory: async_sessionmaker[AsyncSession], payload: dict[str, Any]
+    ) -> None:
+        await daily_values.run_job(factory, payload)
+
     return {
         "process_upload": _process_upload,
         "generate_report": _generate_report,
@@ -83,6 +88,7 @@ def build_handlers(settings: Settings) -> dict[str, Handler]:
         "verify_audit": _verify_audit,
         "purge_sessions": _purge_sessions,
         "load_market_data": _load_market_data,
+        "recompute_client": _recompute_client,
     }
 
 

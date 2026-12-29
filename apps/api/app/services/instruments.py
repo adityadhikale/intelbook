@@ -34,6 +34,7 @@ from app.models.instrument import Instrument, InstrumentAlias
 from app.services.audit import AuditEvent, write_audit
 from app.services.auth import AuthContext, RequestInfo
 from app.services.clients import _constraint, _escape_like, _lock_user
+from app.services.daily_values import queue_holders_of
 
 logger = logging.getLogger("intelbook.instruments")
 
@@ -424,6 +425,8 @@ async def update_instrument(
             _event(ctx, auth, "UPDATE", "instrument", instrument.id, before=before,
                    after=instrument_summary(instrument)),
         )  # fmt: skip
+        if {"asset_class", "currency"} & set(changed):
+            await queue_holders_of(db, [instrument.id])
     await db.commit()
     return instrument
 
@@ -602,6 +605,7 @@ async def merge_instruments(
                       "views_dropped": views_dropped},
                reason=reason),
     )  # fmt: skip
+    await queue_holders_of(db, [source.id, target.id])
     await db.commit()
     return target
 
