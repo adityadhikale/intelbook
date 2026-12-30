@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/dialog";
 import { label } from "@/lib/clients";
 import { ASSET_CLASS_LABEL } from "@/lib/instruments";
+import { refreshViewsAndConcentration } from "@/lib/refresh";
 import { toApiError } from "@/services/api";
 
 export function MergeDialog({
@@ -72,6 +73,7 @@ export function MergeDialog({
       void queryClient.invalidateQueries({ queryKey: ["/api/v1/intelbook/instruments"] });
       void queryClient.invalidateQueries({ queryKey: getInstrumentsGetInstrumentQueryKey(instrument.id) });
       void queryClient.invalidateQueries({ queryKey: getInstrumentsGetInstrumentQueryKey(r.data.id) });
+      void refreshViewsAndConcentration(queryClient);
     },
   });
 

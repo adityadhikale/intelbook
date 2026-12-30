@@ -28,7 +28,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
-from app.models.advisory import ClientView
+from app.models.advisory import ClientView, FirmView
 from app.models.client import Client
 from app.models.instrument import Instrument, InstrumentAlias
 from app.services.audit import AuditEvent, write_audit
@@ -41,14 +41,15 @@ logger = logging.getLogger("intelbook.instruments")
 EDITABLE = (
     "isin", "name", "short_name", "asset_class", "sub_class", "nse_symbol", "bse_code",
     "amfi_code", "ticker", "exchange", "country", "currency", "sector", "crest_sector",
-    "mf_category", "plan", "option", "expense_ratio", "status",
+    "mf_category", "fund_house", "plan", "option", "expense_ratio", "status",
 )  # fmt: skip
 REQUIRED = frozenset({"name", "asset_class", "country", "currency", "status"})
 UPPER = frozenset({"isin", "country", "currency", "nse_symbol", "bse_code", "ticker"})
 API_FIELD = {
     "short_name": "shortName", "asset_class": "assetClass", "sub_class": "subClass",
     "nse_symbol": "nseSymbol", "bse_code": "bseCode", "amfi_code": "amfiCode",
-    "crest_sector": "crestSector", "mf_category": "mfCategory", "expense_ratio": "expenseRatio",
+    "crest_sector": "crestSector", "mf_category": "mfCategory", "fund_house": "fundHouse",
+    "expense_ratio": "expenseRatio",
 }  # fmt: skip
 ISIN_CONSTRAINT = "uq_ib_instruments_isin"
 ALIAS_CONSTRAINT = "uq_ib_instrument_aliases_alias_live"
@@ -89,6 +90,7 @@ def instrument_summary(i: Instrument) -> dict[str, Any]:
         "sector": i.sector,
         "crest_sector": i.crest_sector,
         "mf_category": i.mf_category,
+        "fund_house": i.fund_house,
         "plan": i.plan,
         "option": i.option,
         "expense_ratio": i.expense_ratio,
@@ -501,6 +503,36 @@ async def delete_alias(
     await db.commit()
 
 
+async def _repoint_firm_views(
+    db: AsyncSession, auth: AuthContext, source: Instrument, target: Instrument
+) -> tuple[int, int]:
+    """The firm views on the source move to the target (history included). A current firm view
+    on the target stays, and the source's one is archived."""
+    rows = list(
+        (await db.execute(select(FirmView).where(FirmView.instrument_id == source.id))).scalars()
+    )
+    kept = await db.scalar(
+        select(FirmView.id).where(
+            FirmView.instrument_id == target.id,
+            FirmView.is_deleted.is_(False),
+            FirmView.superseded_by.is_(None),
+        )
+    )
+    now = _now()
+    dropped = 0
+    for row in rows:
+        if kept is not None and not row.is_deleted and row.superseded_by is None:
+            row.is_deleted, row.deleted_at, row.deleted_by = True, now, auth.user.id
+            row.deleted_reason = f"Merged into {target.name}; the view on that instrument is kept."
+            dropped += 1
+    await db.flush()  # the archived one leaves the one-current-view index first
+    for row in rows:
+        row.instrument_id = target.id
+        row.updated_at, row.updated_by = now, auth.user.id
+    await db.flush()
+    return len(rows), dropped
+
+
 async def _repoint_views(
     db: AsyncSession, auth: AuthContext, source: Instrument, target: Instrument
 ) -> tuple[int, int]:
@@ -561,8 +593,8 @@ async def merge_instruments(
     reason: str,
 ) -> Instrument:
     """Merge A (the source) into B (the target) in one transaction: A's aliases move to B, A's
-    names become aliases of B, A's client views move to B, and A becomes `merged` pointing at B.
-    Where a client already has a current view on B, that one stays and A's is archived. Holding
+    names become aliases of B, A's client and firm views move to B, and A becomes `merged`
+    pointing at B. Where B already has a current view, that one stays and A's is archived. Holding
     lines resolve to the survivor when they are read; prices will follow. Returns B."""
     if source_id == target_id:
         raise AppError(400, "Choose a different instrument to merge into.", [{"code": "INVALID"}])
@@ -590,6 +622,7 @@ async def merge_instruments(
             moved += 1
     await db.flush()
     views_moved, views_dropped = await _repoint_views(db, auth, source, target)
+    firm_moved, firm_dropped = await _repoint_firm_views(db, auth, source, target)
     await _add_alias(db, target.id, source.name, "old_name", auth.user.id)
     source.status = "merged"
     source.merged_into_id = target.id
@@ -602,7 +635,8 @@ async def merge_instruments(
         _event(ctx, auth, "INSTRUMENT_MERGE", "instrument", source.id, before=before,
                after={"source": instrument_summary(source), "target": instrument_summary(target),
                       "aliases_moved": moved, "views_moved": views_moved,
-                      "views_dropped": views_dropped},
+                      "views_dropped": views_dropped, "firm_views_moved": firm_moved,
+                      "firm_views_dropped": firm_dropped},
                reason=reason),
     )  # fmt: skip
     await queue_holders_of(db, [source.id, target.id])
@@ -632,6 +666,7 @@ def instrument_view(i: Instrument, merged_into: Instrument | None = None) -> dic
         "sector": i.sector,
         "crestSector": i.crest_sector,
         "mfCategory": i.mf_category,
+        "fundHouse": i.fund_house,
         "plan": i.plan,
         "option": i.option,
         "expenseRatio": num(i.expense_ratio),

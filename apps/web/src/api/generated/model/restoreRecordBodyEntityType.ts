@@ -22,4 +22,5 @@ export const RestoreRecordBodyEntityType = {
   reconciliation_note: 'reconciliation_note',
   allocation_plan: 'allocation_plan',
   client_view: 'client_view',
+  firm_view: 'firm_view',
 } as const;

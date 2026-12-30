@@ -34,6 +34,8 @@ import type {
   AdminRestoreListDeletedParams,
   AdvisoryListAllocationPlansParams,
   AliasBody,
+  BoardsActivePlansVsActualParams,
+  BoardsPlanVsActualParams,
   ChangePasswordBody,
   ClientCreateBody,
   ClientDeleteBody,
@@ -60,10 +62,13 @@ import type {
   EnvelopeEnrollmentConfirmedOut,
   EnvelopeEnrollmentOut,
   EnvelopeFeeScheduleOut,
+  EnvelopeFirmConcentrationOut,
+  EnvelopeFirmViewOut,
   EnvelopeHolderOut,
   EnvelopeHoldingEditOut,
   EnvelopeInstrumentAliasOut,
   EnvelopeInstrumentDetailOut,
+  EnvelopeInstrumentHoldersOut,
   EnvelopeInvestmentOut,
   EnvelopeListAccountOut,
   EnvelopeListActionItemOut,
@@ -74,13 +79,18 @@ import type {
   EnvelopeListClientViewOut,
   EnvelopeListDataRequestOut,
   EnvelopeListDeletedRecordOut,
+  EnvelopeListEffectiveViewOut,
   EnvelopeListFeeScheduleOut,
+  EnvelopeListFirmActionOut,
+  EnvelopeListFirmRequestOut,
+  EnvelopeListFirmViewOut,
   EnvelopeListHolderOut,
   EnvelopeListInstrumentAliasOut,
   EnvelopeListInstrumentOut,
   EnvelopeListInvestmentOut,
   EnvelopeListOwnSessionOut,
   EnvelopeListPersonOut,
+  EnvelopeListPlanActualOut,
   EnvelopeListPlanOut,
   EnvelopeListProductNavOut,
   EnvelopeListProductOut,
@@ -89,6 +99,7 @@ import type {
   EnvelopeListReviewNoteOut,
   EnvelopeListSettingOut,
   EnvelopeListSnapshotOut,
+  EnvelopeListStatusEventOut,
   EnvelopeListTemplateVersionOut,
   EnvelopeListUploadChangeOut,
   EnvelopeListUploadIssueOut,
@@ -97,6 +108,7 @@ import type {
   EnvelopeMeOut,
   EnvelopeNoneType,
   EnvelopePanOut,
+  EnvelopePlanActualOut,
   EnvelopePlanOut,
   EnvelopeProductNavOut,
   EnvelopeProductOut,
@@ -120,6 +132,9 @@ import type {
   EnvelopeValuationOut,
   FeeBody,
   FilesSignedFileParams,
+  FirmViewCreate,
+  FirmViewUpdate,
+  FirmViewsListFirmViewsParams,
   HTTPValidationError,
   HolderCreateBody,
   HolderDeleteBody,
@@ -4227,6 +4242,106 @@ export const useAdvisoryUpdateActionItem = <TError = ErrorType<HTTPValidationErr
     }
 
 /**
+ * @summary Action Item History
+ */
+export const boardsActionItemHistory = (
+    clientId: string,
+    itemId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListStatusEventOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/action-items/${itemId}/history`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getBoardsActionItemHistoryQueryKey = (clientId: string,
+    itemId: string,) => {
+    return [
+    `/api/v1/intelbook/clients/${clientId}/action-items/${itemId}/history`
+    ] as const;
+    }
+
+
+export const getBoardsActionItemHistoryQueryOptions = <TData = Awaited<ReturnType<typeof boardsActionItemHistory>>, TError = ErrorType<HTTPValidationError>>(clientId: string,
+    itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsActionItemHistory>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getBoardsActionItemHistoryQueryKey(clientId,itemId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof boardsActionItemHistory>>> = ({ signal }) => boardsActionItemHistory(clientId,itemId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: clientId !== null && clientId !== undefined && itemId !== null && itemId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof boardsActionItemHistory>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type BoardsActionItemHistoryQueryResult = NonNullable<Awaited<ReturnType<typeof boardsActionItemHistory>>>
+export type BoardsActionItemHistoryQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary Action Item History */
+export function useBoardsActionItemHistory<TData = Awaited<ReturnType<typeof boardsActionItemHistory>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    itemId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsActionItemHistory>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof boardsActionItemHistory>>,
+          TError,
+          Awaited<ReturnType<typeof boardsActionItemHistory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Action Item History */
+export function useBoardsActionItemHistory<TData = Awaited<ReturnType<typeof boardsActionItemHistory>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsActionItemHistory>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof boardsActionItemHistory>>,
+          TError,
+          Awaited<ReturnType<typeof boardsActionItemHistory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Action Item History */
+export function useBoardsActionItemHistory<TData = Awaited<ReturnType<typeof boardsActionItemHistory>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsActionItemHistory>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Action Item History */
+export function useBoardsActionItemHistory<TData = Awaited<ReturnType<typeof boardsActionItemHistory>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsActionItemHistory>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getBoardsActionItemHistoryQueryOptions(clientId,itemId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
  * @summary List Allocation Plans
  */
 export const advisoryListAllocationPlans = (
@@ -4629,6 +4744,214 @@ export const useAdvisoryUpdateAllocationPlan = <TError = ErrorType<HTTPValidatio
       > => {
       return useMutation(getAdvisoryUpdateAllocationPlanMutationOptions(options), queryClient);
     }
+
+/**
+ * @summary Allocation Plan History
+ */
+export const boardsAllocationPlanHistory = (
+    clientId: string,
+    planId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListStatusEventOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/allocation-plans/${planId}/history`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getBoardsAllocationPlanHistoryQueryKey = (clientId: string,
+    planId: string,) => {
+    return [
+    `/api/v1/intelbook/clients/${clientId}/allocation-plans/${planId}/history`
+    ] as const;
+    }
+
+
+export const getBoardsAllocationPlanHistoryQueryOptions = <TData = Awaited<ReturnType<typeof boardsAllocationPlanHistory>>, TError = ErrorType<HTTPValidationError>>(clientId: string,
+    planId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsAllocationPlanHistory>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getBoardsAllocationPlanHistoryQueryKey(clientId,planId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof boardsAllocationPlanHistory>>> = ({ signal }) => boardsAllocationPlanHistory(clientId,planId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: clientId !== null && clientId !== undefined && planId !== null && planId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof boardsAllocationPlanHistory>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type BoardsAllocationPlanHistoryQueryResult = NonNullable<Awaited<ReturnType<typeof boardsAllocationPlanHistory>>>
+export type BoardsAllocationPlanHistoryQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary Allocation Plan History */
+export function useBoardsAllocationPlanHistory<TData = Awaited<ReturnType<typeof boardsAllocationPlanHistory>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    planId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsAllocationPlanHistory>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof boardsAllocationPlanHistory>>,
+          TError,
+          Awaited<ReturnType<typeof boardsAllocationPlanHistory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Allocation Plan History */
+export function useBoardsAllocationPlanHistory<TData = Awaited<ReturnType<typeof boardsAllocationPlanHistory>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    planId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsAllocationPlanHistory>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof boardsAllocationPlanHistory>>,
+          TError,
+          Awaited<ReturnType<typeof boardsAllocationPlanHistory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Allocation Plan History */
+export function useBoardsAllocationPlanHistory<TData = Awaited<ReturnType<typeof boardsAllocationPlanHistory>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    planId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsAllocationPlanHistory>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Allocation Plan History */
+export function useBoardsAllocationPlanHistory<TData = Awaited<ReturnType<typeof boardsAllocationPlanHistory>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    planId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsAllocationPlanHistory>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getBoardsAllocationPlanHistoryQueryOptions(clientId,planId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Plan Vs Actual
+ */
+export const boardsPlanVsActual = (
+    clientId: string,
+    planId: string,
+    params?: BoardsPlanVsActualParams,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopePlanActualOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/allocation-plans/${planId}/vs-actual`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getBoardsPlanVsActualQueryKey = (clientId: string,
+    planId: string,
+    params?: BoardsPlanVsActualParams,) => {
+    return [
+    `/api/v1/intelbook/clients/${clientId}/allocation-plans/${planId}/vs-actual`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getBoardsPlanVsActualQueryOptions = <TData = Awaited<ReturnType<typeof boardsPlanVsActual>>, TError = ErrorType<HTTPValidationError>>(clientId: string,
+    planId: string,
+    params?: BoardsPlanVsActualParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsPlanVsActual>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getBoardsPlanVsActualQueryKey(clientId,planId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof boardsPlanVsActual>>> = ({ signal }) => boardsPlanVsActual(clientId,planId,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: clientId !== null && clientId !== undefined && planId !== null && planId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof boardsPlanVsActual>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type BoardsPlanVsActualQueryResult = NonNullable<Awaited<ReturnType<typeof boardsPlanVsActual>>>
+export type BoardsPlanVsActualQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary Plan Vs Actual */
+export function useBoardsPlanVsActual<TData = Awaited<ReturnType<typeof boardsPlanVsActual>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    planId: string,
+    params: undefined |  BoardsPlanVsActualParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsPlanVsActual>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof boardsPlanVsActual>>,
+          TError,
+          Awaited<ReturnType<typeof boardsPlanVsActual>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Plan Vs Actual */
+export function useBoardsPlanVsActual<TData = Awaited<ReturnType<typeof boardsPlanVsActual>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    planId: string,
+    params?: BoardsPlanVsActualParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsPlanVsActual>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof boardsPlanVsActual>>,
+          TError,
+          Awaited<ReturnType<typeof boardsPlanVsActual>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Plan Vs Actual */
+export function useBoardsPlanVsActual<TData = Awaited<ReturnType<typeof boardsPlanVsActual>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    planId: string,
+    params?: BoardsPlanVsActualParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsPlanVsActual>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Plan Vs Actual */
+export function useBoardsPlanVsActual<TData = Awaited<ReturnType<typeof boardsPlanVsActual>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    planId: string,
+    params?: BoardsPlanVsActualParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsPlanVsActual>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getBoardsPlanVsActualQueryOptions(clientId,planId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 /**
  * @summary List Client Views
@@ -5432,6 +5755,106 @@ export const useAdvisoryUpdateDataRequest = <TError = ErrorType<HTTPValidationEr
     }
 
 /**
+ * @summary Data Request History
+ */
+export const boardsDataRequestHistory = (
+    clientId: string,
+    itemId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListStatusEventOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/data-requests/${itemId}/history`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getBoardsDataRequestHistoryQueryKey = (clientId: string,
+    itemId: string,) => {
+    return [
+    `/api/v1/intelbook/clients/${clientId}/data-requests/${itemId}/history`
+    ] as const;
+    }
+
+
+export const getBoardsDataRequestHistoryQueryOptions = <TData = Awaited<ReturnType<typeof boardsDataRequestHistory>>, TError = ErrorType<HTTPValidationError>>(clientId: string,
+    itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsDataRequestHistory>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getBoardsDataRequestHistoryQueryKey(clientId,itemId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof boardsDataRequestHistory>>> = ({ signal }) => boardsDataRequestHistory(clientId,itemId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: clientId !== null && clientId !== undefined && itemId !== null && itemId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof boardsDataRequestHistory>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type BoardsDataRequestHistoryQueryResult = NonNullable<Awaited<ReturnType<typeof boardsDataRequestHistory>>>
+export type BoardsDataRequestHistoryQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary Data Request History */
+export function useBoardsDataRequestHistory<TData = Awaited<ReturnType<typeof boardsDataRequestHistory>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    itemId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsDataRequestHistory>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof boardsDataRequestHistory>>,
+          TError,
+          Awaited<ReturnType<typeof boardsDataRequestHistory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Data Request History */
+export function useBoardsDataRequestHistory<TData = Awaited<ReturnType<typeof boardsDataRequestHistory>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsDataRequestHistory>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof boardsDataRequestHistory>>,
+          TError,
+          Awaited<ReturnType<typeof boardsDataRequestHistory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Data Request History */
+export function useBoardsDataRequestHistory<TData = Awaited<ReturnType<typeof boardsDataRequestHistory>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsDataRequestHistory>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Data Request History */
+export function useBoardsDataRequestHistory<TData = Awaited<ReturnType<typeof boardsDataRequestHistory>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsDataRequestHistory>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getBoardsDataRequestHistoryQueryOptions(clientId,itemId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
  * @summary List Client Fees
  */
 export const productsListClientFees = (
@@ -5840,6 +6263,107 @@ export function usePerformanceClientPerformance<TData = Awaited<ReturnType<typeo
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getPerformanceClientPerformanceQueryOptions(clientId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Active Plans Vs Actual
+ */
+export const boardsActivePlansVsActual = (
+    clientId: string,
+    params?: BoardsActivePlansVsActualParams,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListPlanActualOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/plans-vs-actual`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getBoardsActivePlansVsActualQueryKey = (clientId: string,
+    params?: BoardsActivePlansVsActualParams,) => {
+    return [
+    `/api/v1/intelbook/clients/${clientId}/plans-vs-actual`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getBoardsActivePlansVsActualQueryOptions = <TData = Awaited<ReturnType<typeof boardsActivePlansVsActual>>, TError = ErrorType<HTTPValidationError>>(clientId: string,
+    params?: BoardsActivePlansVsActualParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsActivePlansVsActual>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getBoardsActivePlansVsActualQueryKey(clientId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof boardsActivePlansVsActual>>> = ({ signal }) => boardsActivePlansVsActual(clientId,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: clientId !== null && clientId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof boardsActivePlansVsActual>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type BoardsActivePlansVsActualQueryResult = NonNullable<Awaited<ReturnType<typeof boardsActivePlansVsActual>>>
+export type BoardsActivePlansVsActualQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary Active Plans Vs Actual */
+export function useBoardsActivePlansVsActual<TData = Awaited<ReturnType<typeof boardsActivePlansVsActual>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    params: undefined |  BoardsActivePlansVsActualParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsActivePlansVsActual>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof boardsActivePlansVsActual>>,
+          TError,
+          Awaited<ReturnType<typeof boardsActivePlansVsActual>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Active Plans Vs Actual */
+export function useBoardsActivePlansVsActual<TData = Awaited<ReturnType<typeof boardsActivePlansVsActual>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    params?: BoardsActivePlansVsActualParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsActivePlansVsActual>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof boardsActivePlansVsActual>>,
+          TError,
+          Awaited<ReturnType<typeof boardsActivePlansVsActual>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Active Plans Vs Actual */
+export function useBoardsActivePlansVsActual<TData = Awaited<ReturnType<typeof boardsActivePlansVsActual>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    params?: BoardsActivePlansVsActualParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsActivePlansVsActual>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Active Plans Vs Actual */
+export function useBoardsActivePlansVsActual<TData = Awaited<ReturnType<typeof boardsActivePlansVsActual>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    params?: BoardsActivePlansVsActualParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsActivePlansVsActual>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getBoardsActivePlansVsActualQueryOptions(clientId,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -6813,6 +7337,106 @@ export const useAdvisoryUpdateReviewNote = <TError = ErrorType<HTTPValidationErr
     }
 
 /**
+ * @summary Review Note History
+ */
+export const boardsReviewNoteHistory = (
+    clientId: string,
+    itemId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListStatusEventOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/review-notes/${itemId}/history`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getBoardsReviewNoteHistoryQueryKey = (clientId: string,
+    itemId: string,) => {
+    return [
+    `/api/v1/intelbook/clients/${clientId}/review-notes/${itemId}/history`
+    ] as const;
+    }
+
+
+export const getBoardsReviewNoteHistoryQueryOptions = <TData = Awaited<ReturnType<typeof boardsReviewNoteHistory>>, TError = ErrorType<HTTPValidationError>>(clientId: string,
+    itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsReviewNoteHistory>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getBoardsReviewNoteHistoryQueryKey(clientId,itemId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof boardsReviewNoteHistory>>> = ({ signal }) => boardsReviewNoteHistory(clientId,itemId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: clientId !== null && clientId !== undefined && itemId !== null && itemId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof boardsReviewNoteHistory>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type BoardsReviewNoteHistoryQueryResult = NonNullable<Awaited<ReturnType<typeof boardsReviewNoteHistory>>>
+export type BoardsReviewNoteHistoryQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary Review Note History */
+export function useBoardsReviewNoteHistory<TData = Awaited<ReturnType<typeof boardsReviewNoteHistory>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    itemId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsReviewNoteHistory>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof boardsReviewNoteHistory>>,
+          TError,
+          Awaited<ReturnType<typeof boardsReviewNoteHistory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Review Note History */
+export function useBoardsReviewNoteHistory<TData = Awaited<ReturnType<typeof boardsReviewNoteHistory>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsReviewNoteHistory>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof boardsReviewNoteHistory>>,
+          TError,
+          Awaited<ReturnType<typeof boardsReviewNoteHistory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Review Note History */
+export function useBoardsReviewNoteHistory<TData = Awaited<ReturnType<typeof boardsReviewNoteHistory>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsReviewNoteHistory>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Review Note History */
+export function useBoardsReviewNoteHistory<TData = Awaited<ReturnType<typeof boardsReviewNoteHistory>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string,
+    itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsReviewNoteHistory>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getBoardsReviewNoteHistoryQueryOptions(clientId,itemId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
  * @summary Download For Client
  */
 export const templatesDownloadForClient = (
@@ -7015,6 +7639,99 @@ export function usePortfolioClientValuation<TData = Awaited<ReturnType<typeof po
 
 
 /**
+ * @summary List Effective Views
+ */
+export const firmViewsListEffectiveViews = (
+    clientId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListEffectiveViewOut>(
+      {url: `/api/v1/intelbook/clients/${clientId}/views`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getFirmViewsListEffectiveViewsQueryKey = (clientId: string,) => {
+    return [
+    `/api/v1/intelbook/clients/${clientId}/views`
+    ] as const;
+    }
+
+
+export const getFirmViewsListEffectiveViewsQueryOptions = <TData = Awaited<ReturnType<typeof firmViewsListEffectiveViews>>, TError = ErrorType<HTTPValidationError>>(clientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof firmViewsListEffectiveViews>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getFirmViewsListEffectiveViewsQueryKey(clientId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof firmViewsListEffectiveViews>>> = ({ signal }) => firmViewsListEffectiveViews(clientId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: clientId !== null && clientId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof firmViewsListEffectiveViews>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type FirmViewsListEffectiveViewsQueryResult = NonNullable<Awaited<ReturnType<typeof firmViewsListEffectiveViews>>>
+export type FirmViewsListEffectiveViewsQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary List Effective Views */
+export function useFirmViewsListEffectiveViews<TData = Awaited<ReturnType<typeof firmViewsListEffectiveViews>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof firmViewsListEffectiveViews>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof firmViewsListEffectiveViews>>,
+          TError,
+          Awaited<ReturnType<typeof firmViewsListEffectiveViews>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Effective Views */
+export function useFirmViewsListEffectiveViews<TData = Awaited<ReturnType<typeof firmViewsListEffectiveViews>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof firmViewsListEffectiveViews>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof firmViewsListEffectiveViews>>,
+          TError,
+          Awaited<ReturnType<typeof firmViewsListEffectiveViews>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Effective Views */
+export function useFirmViewsListEffectiveViews<TData = Awaited<ReturnType<typeof firmViewsListEffectiveViews>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof firmViewsListEffectiveViews>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Effective Views */
+export function useFirmViewsListEffectiveViews<TData = Awaited<ReturnType<typeof firmViewsListEffectiveViews>>, TError = ErrorType<HTTPValidationError>>(
+ clientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof firmViewsListEffectiveViews>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getFirmViewsListEffectiveViewsQueryOptions(clientId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
  * @summary Signed File
  */
 export const filesSignedFile = (
@@ -7117,6 +7834,192 @@ export function useFilesSignedFile<TData = Awaited<ReturnType<typeof filesSigned
 
 
 /**
+ * @summary Firm Action Items
+ */
+export const boardsFirmActionItems = (
+
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListFirmActionOut>(
+      {url: `/api/v1/intelbook/firm/action-items`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getBoardsFirmActionItemsQueryKey = () => {
+    return [
+    `/api/v1/intelbook/firm/action-items`
+    ] as const;
+    }
+
+
+export const getBoardsFirmActionItemsQueryOptions = <TData = Awaited<ReturnType<typeof boardsFirmActionItems>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsFirmActionItems>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getBoardsFirmActionItemsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof boardsFirmActionItems>>> = ({ signal }) => boardsFirmActionItems(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof boardsFirmActionItems>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type BoardsFirmActionItemsQueryResult = NonNullable<Awaited<ReturnType<typeof boardsFirmActionItems>>>
+export type BoardsFirmActionItemsQueryError = ErrorType<unknown>
+
+
+/** @summary Firm Action Items */
+export function useBoardsFirmActionItems<TData = Awaited<ReturnType<typeof boardsFirmActionItems>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsFirmActionItems>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof boardsFirmActionItems>>,
+          TError,
+          Awaited<ReturnType<typeof boardsFirmActionItems>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Firm Action Items */
+export function useBoardsFirmActionItems<TData = Awaited<ReturnType<typeof boardsFirmActionItems>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsFirmActionItems>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof boardsFirmActionItems>>,
+          TError,
+          Awaited<ReturnType<typeof boardsFirmActionItems>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Firm Action Items */
+export function useBoardsFirmActionItems<TData = Awaited<ReturnType<typeof boardsFirmActionItems>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsFirmActionItems>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Firm Action Items */
+export function useBoardsFirmActionItems<TData = Awaited<ReturnType<typeof boardsFirmActionItems>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsFirmActionItems>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getBoardsFirmActionItemsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Firm Concentration
+ */
+export const portfolioFirmConcentration = (
+
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeFirmConcentrationOut>(
+      {url: `/api/v1/intelbook/firm/concentration`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getPortfolioFirmConcentrationQueryKey = () => {
+    return [
+    `/api/v1/intelbook/firm/concentration`
+    ] as const;
+    }
+
+
+export const getPortfolioFirmConcentrationQueryOptions = <TData = Awaited<ReturnType<typeof portfolioFirmConcentration>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof portfolioFirmConcentration>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPortfolioFirmConcentrationQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof portfolioFirmConcentration>>> = ({ signal }) => portfolioFirmConcentration(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof portfolioFirmConcentration>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type PortfolioFirmConcentrationQueryResult = NonNullable<Awaited<ReturnType<typeof portfolioFirmConcentration>>>
+export type PortfolioFirmConcentrationQueryError = ErrorType<unknown>
+
+
+/** @summary Firm Concentration */
+export function usePortfolioFirmConcentration<TData = Awaited<ReturnType<typeof portfolioFirmConcentration>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof portfolioFirmConcentration>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof portfolioFirmConcentration>>,
+          TError,
+          Awaited<ReturnType<typeof portfolioFirmConcentration>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Firm Concentration */
+export function usePortfolioFirmConcentration<TData = Awaited<ReturnType<typeof portfolioFirmConcentration>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof portfolioFirmConcentration>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof portfolioFirmConcentration>>,
+          TError,
+          Awaited<ReturnType<typeof portfolioFirmConcentration>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Firm Concentration */
+export function usePortfolioFirmConcentration<TData = Awaited<ReturnType<typeof portfolioFirmConcentration>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof portfolioFirmConcentration>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Firm Concentration */
+export function usePortfolioFirmConcentration<TData = Awaited<ReturnType<typeof portfolioFirmConcentration>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof portfolioFirmConcentration>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getPortfolioFirmConcentrationQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
  * @summary Firm Dashboard
  */
 export const performanceFirmDashboard = (
@@ -7197,6 +8100,99 @@ export function usePerformanceFirmDashboard<TData = Awaited<ReturnType<typeof pe
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getPerformanceFirmDashboardQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Firm Data Requests
+ */
+export const boardsFirmDataRequests = (
+
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListFirmRequestOut>(
+      {url: `/api/v1/intelbook/firm/data-requests`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getBoardsFirmDataRequestsQueryKey = () => {
+    return [
+    `/api/v1/intelbook/firm/data-requests`
+    ] as const;
+    }
+
+
+export const getBoardsFirmDataRequestsQueryOptions = <TData = Awaited<ReturnType<typeof boardsFirmDataRequests>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsFirmDataRequests>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getBoardsFirmDataRequestsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof boardsFirmDataRequests>>> = ({ signal }) => boardsFirmDataRequests(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof boardsFirmDataRequests>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type BoardsFirmDataRequestsQueryResult = NonNullable<Awaited<ReturnType<typeof boardsFirmDataRequests>>>
+export type BoardsFirmDataRequestsQueryError = ErrorType<unknown>
+
+
+/** @summary Firm Data Requests */
+export function useBoardsFirmDataRequests<TData = Awaited<ReturnType<typeof boardsFirmDataRequests>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsFirmDataRequests>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof boardsFirmDataRequests>>,
+          TError,
+          Awaited<ReturnType<typeof boardsFirmDataRequests>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Firm Data Requests */
+export function useBoardsFirmDataRequests<TData = Awaited<ReturnType<typeof boardsFirmDataRequests>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsFirmDataRequests>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof boardsFirmDataRequests>>,
+          TError,
+          Awaited<ReturnType<typeof boardsFirmDataRequests>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Firm Data Requests */
+export function useBoardsFirmDataRequests<TData = Awaited<ReturnType<typeof boardsFirmDataRequests>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsFirmDataRequests>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Firm Data Requests */
+export function useBoardsFirmDataRequests<TData = Awaited<ReturnType<typeof boardsFirmDataRequests>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof boardsFirmDataRequests>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getBoardsFirmDataRequestsQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -8364,6 +9360,99 @@ export const useInstrumentsDeleteAlias = <TError = ErrorType<HTTPValidationError
       > => {
       return useMutation(getInstrumentsDeleteAliasMutationOptions(options), queryClient);
     }
+
+/**
+ * @summary Instrument Holders
+ */
+export const portfolioInstrumentHolders = (
+    instrumentId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeInstrumentHoldersOut>(
+      {url: `/api/v1/intelbook/instruments/${instrumentId}/holders`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getPortfolioInstrumentHoldersQueryKey = (instrumentId: string,) => {
+    return [
+    `/api/v1/intelbook/instruments/${instrumentId}/holders`
+    ] as const;
+    }
+
+
+export const getPortfolioInstrumentHoldersQueryOptions = <TData = Awaited<ReturnType<typeof portfolioInstrumentHolders>>, TError = ErrorType<HTTPValidationError>>(instrumentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof portfolioInstrumentHolders>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPortfolioInstrumentHoldersQueryKey(instrumentId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof portfolioInstrumentHolders>>> = ({ signal }) => portfolioInstrumentHolders(instrumentId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: instrumentId !== null && instrumentId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof portfolioInstrumentHolders>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type PortfolioInstrumentHoldersQueryResult = NonNullable<Awaited<ReturnType<typeof portfolioInstrumentHolders>>>
+export type PortfolioInstrumentHoldersQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary Instrument Holders */
+export function usePortfolioInstrumentHolders<TData = Awaited<ReturnType<typeof portfolioInstrumentHolders>>, TError = ErrorType<HTTPValidationError>>(
+ instrumentId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof portfolioInstrumentHolders>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof portfolioInstrumentHolders>>,
+          TError,
+          Awaited<ReturnType<typeof portfolioInstrumentHolders>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Instrument Holders */
+export function usePortfolioInstrumentHolders<TData = Awaited<ReturnType<typeof portfolioInstrumentHolders>>, TError = ErrorType<HTTPValidationError>>(
+ instrumentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof portfolioInstrumentHolders>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof portfolioInstrumentHolders>>,
+          TError,
+          Awaited<ReturnType<typeof portfolioInstrumentHolders>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Instrument Holders */
+export function usePortfolioInstrumentHolders<TData = Awaited<ReturnType<typeof portfolioInstrumentHolders>>, TError = ErrorType<HTTPValidationError>>(
+ instrumentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof portfolioInstrumentHolders>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Instrument Holders */
+export function usePortfolioInstrumentHolders<TData = Awaited<ReturnType<typeof portfolioInstrumentHolders>>, TError = ErrorType<HTTPValidationError>>(
+ instrumentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof portfolioInstrumentHolders>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getPortfolioInstrumentHoldersQueryOptions(instrumentId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 /**
  * Merge this instrument into `targetId`. Returns the target.
@@ -11558,5 +12647,299 @@ export const useUploadsStaleOverride = <TError = ErrorType<HTTPValidationError>,
         TContext
       > => {
       return useMutation(getUploadsStaleOverrideMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary List Firm Views
+ */
+export const firmViewsListFirmViews = (
+    params?: FirmViewsListFirmViewsParams,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListFirmViewOut>(
+      {url: `/api/v1/intelbook/views/firm`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getFirmViewsListFirmViewsQueryKey = (params?: FirmViewsListFirmViewsParams,) => {
+    return [
+    `/api/v1/intelbook/views/firm`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getFirmViewsListFirmViewsQueryOptions = <TData = Awaited<ReturnType<typeof firmViewsListFirmViews>>, TError = ErrorType<HTTPValidationError>>(params?: FirmViewsListFirmViewsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof firmViewsListFirmViews>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getFirmViewsListFirmViewsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof firmViewsListFirmViews>>> = ({ signal }) => firmViewsListFirmViews(params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof firmViewsListFirmViews>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type FirmViewsListFirmViewsQueryResult = NonNullable<Awaited<ReturnType<typeof firmViewsListFirmViews>>>
+export type FirmViewsListFirmViewsQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary List Firm Views */
+export function useFirmViewsListFirmViews<TData = Awaited<ReturnType<typeof firmViewsListFirmViews>>, TError = ErrorType<HTTPValidationError>>(
+ params: undefined |  FirmViewsListFirmViewsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof firmViewsListFirmViews>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof firmViewsListFirmViews>>,
+          TError,
+          Awaited<ReturnType<typeof firmViewsListFirmViews>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Firm Views */
+export function useFirmViewsListFirmViews<TData = Awaited<ReturnType<typeof firmViewsListFirmViews>>, TError = ErrorType<HTTPValidationError>>(
+ params?: FirmViewsListFirmViewsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof firmViewsListFirmViews>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof firmViewsListFirmViews>>,
+          TError,
+          Awaited<ReturnType<typeof firmViewsListFirmViews>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Firm Views */
+export function useFirmViewsListFirmViews<TData = Awaited<ReturnType<typeof firmViewsListFirmViews>>, TError = ErrorType<HTTPValidationError>>(
+ params?: FirmViewsListFirmViewsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof firmViewsListFirmViews>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Firm Views */
+export function useFirmViewsListFirmViews<TData = Awaited<ReturnType<typeof firmViewsListFirmViews>>, TError = ErrorType<HTTPValidationError>>(
+ params?: FirmViewsListFirmViewsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof firmViewsListFirmViews>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getFirmViewsListFirmViewsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Create Firm View
+ */
+export const firmViewsCreateFirmView = (
+    firmViewCreate: BodyType<FirmViewCreate>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeFirmViewOut>(
+      {url: `/api/v1/intelbook/views/firm`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: firmViewCreate, signal
+    },
+      options);
+    }
+
+
+
+
+export const getFirmViewsCreateFirmViewMutationKey = () => ['firmViewsCreateFirmView'] as const;
+
+export const getFirmViewsCreateFirmViewMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof firmViewsCreateFirmView>>, TError,FirmViewsCreateFirmViewMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof firmViewsCreateFirmView>>, TError,FirmViewsCreateFirmViewMutationVariables, TContext> => {
+
+const mutationKey = getFirmViewsCreateFirmViewMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof firmViewsCreateFirmView>>, FirmViewsCreateFirmViewMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  firmViewsCreateFirmView(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type FirmViewsCreateFirmViewMutationResult = NonNullable<Awaited<ReturnType<typeof firmViewsCreateFirmView>>>
+    export type FirmViewsCreateFirmViewMutationBody = BodyType<FirmViewCreate>
+    export type FirmViewsCreateFirmViewMutationError = ErrorType<HTTPValidationError>
+    export type FirmViewsCreateFirmViewMutationVariables = {data: BodyType<FirmViewCreate>}
+
+    /** @summary Create Firm View */
+export const useFirmViewsCreateFirmView = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof firmViewsCreateFirmView>>, TError,FirmViewsCreateFirmViewMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof firmViewsCreateFirmView>>,
+        TError,
+        FirmViewsCreateFirmViewMutationVariables,
+        TContext
+      > => {
+      return useMutation(getFirmViewsCreateFirmViewMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary Remove Firm View
+ */
+export const firmViewsRemoveFirmView = (
+    viewId: string,
+    reasonBody: BodyType<ReasonBody>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeNoneType>(
+      {url: `/api/v1/intelbook/views/firm/${viewId}`, method: 'DELETE',
+      headers: {'Content-Type': 'application/json', },
+      data: reasonBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getFirmViewsRemoveFirmViewMutationKey = () => ['firmViewsRemoveFirmView'] as const;
+
+export const getFirmViewsRemoveFirmViewMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof firmViewsRemoveFirmView>>, TError,FirmViewsRemoveFirmViewMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof firmViewsRemoveFirmView>>, TError,FirmViewsRemoveFirmViewMutationVariables, TContext> => {
+
+const mutationKey = getFirmViewsRemoveFirmViewMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof firmViewsRemoveFirmView>>, FirmViewsRemoveFirmViewMutationVariables> = (props) => {
+          const {viewId,data} = props ?? {};
+
+          return  firmViewsRemoveFirmView(viewId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type FirmViewsRemoveFirmViewMutationResult = NonNullable<Awaited<ReturnType<typeof firmViewsRemoveFirmView>>>
+    export type FirmViewsRemoveFirmViewMutationBody = BodyType<ReasonBody>
+    export type FirmViewsRemoveFirmViewMutationError = ErrorType<HTTPValidationError>
+    export type FirmViewsRemoveFirmViewMutationVariables = {viewId: string;data: BodyType<ReasonBody>}
+
+    /** @summary Remove Firm View */
+export const useFirmViewsRemoveFirmView = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof firmViewsRemoveFirmView>>, TError,FirmViewsRemoveFirmViewMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof firmViewsRemoveFirmView>>,
+        TError,
+        FirmViewsRemoveFirmViewMutationVariables,
+        TContext
+      > => {
+      return useMutation(getFirmViewsRemoveFirmViewMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary Replace Firm View
+ */
+export const firmViewsReplaceFirmView = (
+    viewId: string,
+    firmViewUpdate: BodyType<FirmViewUpdate>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeFirmViewOut>(
+      {url: `/api/v1/intelbook/views/firm/${viewId}`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: firmViewUpdate, signal
+    },
+      options);
+    }
+
+
+
+
+export const getFirmViewsReplaceFirmViewMutationKey = () => ['firmViewsReplaceFirmView'] as const;
+
+export const getFirmViewsReplaceFirmViewMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof firmViewsReplaceFirmView>>, TError,FirmViewsReplaceFirmViewMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof firmViewsReplaceFirmView>>, TError,FirmViewsReplaceFirmViewMutationVariables, TContext> => {
+
+const mutationKey = getFirmViewsReplaceFirmViewMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof firmViewsReplaceFirmView>>, FirmViewsReplaceFirmViewMutationVariables> = (props) => {
+          const {viewId,data} = props ?? {};
+
+          return  firmViewsReplaceFirmView(viewId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type FirmViewsReplaceFirmViewMutationResult = NonNullable<Awaited<ReturnType<typeof firmViewsReplaceFirmView>>>
+    export type FirmViewsReplaceFirmViewMutationBody = BodyType<FirmViewUpdate>
+    export type FirmViewsReplaceFirmViewMutationError = ErrorType<HTTPValidationError>
+    export type FirmViewsReplaceFirmViewMutationVariables = {viewId: string;data: BodyType<FirmViewUpdate>}
+
+    /** @summary Replace Firm View */
+export const useFirmViewsReplaceFirmView = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof firmViewsReplaceFirmView>>, TError,FirmViewsReplaceFirmViewMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof firmViewsReplaceFirmView>>,
+        TError,
+        FirmViewsReplaceFirmViewMutationVariables,
+        TContext
+      > => {
+      return useMutation(getFirmViewsReplaceFirmViewMutationOptions(options), queryClient);
     }
 

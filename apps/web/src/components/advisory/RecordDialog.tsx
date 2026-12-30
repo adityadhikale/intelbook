@@ -20,7 +20,7 @@ export interface FieldDef {
   kind: "text" | "area" | "select" | "date";
   options?: Option[];
   required?: boolean;
-  /** For a select: the label of the blank choice (an optional field). */
+  /** For a select: the label of the blank choice; a required select has one only when given. */
   blank?: string;
   wide?: boolean;
 }
@@ -54,7 +54,7 @@ export function FieldControl({
         />
       ) : field.kind === "select" ? (
         <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className={CONTROL}>
-          {field.required ? null : <option value="">{field.blank ?? "—"}</option>}
+          {field.required && !field.blank ? null : <option value="">{field.blank ?? "—"}</option>}
           {(field.options ?? []).map((o) => (
             <option key={o.value} value={o.value}>{o.label}</option>
           ))}

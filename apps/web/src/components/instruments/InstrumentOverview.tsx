@@ -1,7 +1,7 @@
 "use client";
 
 // Instrument page: details, aliases, and for an Admin edit, verify, merge and alias upkeep
-// (PLAN.md M6). Holders of the instrument join when holdings exist.
+// (PLAN.md M6), with the firm view and who holds it.
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, BadgeCheck, GitMerge, Pencil, Plus, X } from "lucide-react";
 import Link from "next/link";
@@ -18,6 +18,7 @@ import {
 } from "@/api/generated/intelbook";
 import { FormError } from "@/components/common/FormField";
 import { InstrumentDialog } from "@/components/instruments/InstrumentDialog";
+import { InstrumentHolders } from "@/components/instruments/InstrumentHolders";
 import { MergeDialog } from "@/components/instruments/MergeDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -158,6 +159,7 @@ export function InstrumentOverview({ instrumentId }: { instrumentId: string }) {
           <Detail term="Sub-class">{i.subClass ?? "—"}</Detail>
           <Detail term="Short name">{i.shortName ?? "—"}</Detail>
           <Detail term="Fund category">{i.mfCategory ?? "—"}</Detail>
+          <Detail term="Fund house">{i.fundHouse ?? "—"}</Detail>
           <Detail term="Plan / option">
             {i.plan || i.option ? [label(PLAN_LABEL, i.plan), label(OPTION_LABEL, i.option)].filter((v) => v !== "—").join(" · ") : "—"}
           </Detail>
@@ -168,6 +170,8 @@ export function InstrumentOverview({ instrumentId }: { instrumentId: string }) {
           <Detail term="Last updated">{formatDateTime(i.updatedAt ?? i.createdAt)}</Detail>
         </dl>
       </section>
+
+      {can("view_client_data") ? <InstrumentHolders instrumentId={i.mergedIntoId ?? i.id} /> : null}
 
       <section className="grid gap-2" aria-label="Aliases">
         <h2 className="text-base font-semibold">

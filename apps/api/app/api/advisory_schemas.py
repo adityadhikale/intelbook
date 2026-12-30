@@ -293,3 +293,185 @@ class ClientViewOut(OutModel):
     from_upload: bool
     created_at: str
     updated_at: str | None
+
+
+# --- Firm views ----------------------------------------------------------------------------
+
+Price = Annotated[Decimal, Field(gt=0, max_digits=16, decimal_places=4)]
+
+
+class FirmViewCreate(ApiModel):
+    instrument_id: uuid.UUID
+    view: ViewCode
+    conviction: Priority | None = None
+    target_price: Price | None = None
+    rationale: Text | None = None
+    tags: Annotated[list[Short] | None, Field(max_length=50)] = None
+    effective_from: date | None = None
+    expires_on: date | None = None
+
+
+class FirmViewUpdate(ApiModel):
+    """A change makes a new view that replaces the current one. Fields not sent stay as they
+    were; send null to clear an optional one."""
+
+    view: ViewCode | None = None
+    conviction: Priority | None = None
+    target_price: Price | None = None
+    rationale: Text | None = None
+    tags: Annotated[list[Short], Field(max_length=50)] | None = None
+    effective_from: date | None = None
+    expires_on: date | None = None
+    reason: Reason
+
+
+class FirmViewOut(OutModel):
+    id: str
+    instrument_id: str
+    instrument_name: str
+    isin: str | None
+    asset_class: str
+    sector: str | None
+    currency: str
+    view: str
+    conviction: str | None
+    target_price: str | None
+    latest_price: str | None
+    latest_price_date: str | None
+    rationale: str | None
+    tags: list[str]
+    effective_from: str
+    expires_on: str | None
+    superseded_by: str | None
+    is_current: bool
+    is_expired: bool
+    is_removed: bool
+    created_at: str
+    created_by_name: str | None
+
+
+class EffectiveViewOut(OutModel):
+    """The view that counts for one instrument of a client, and where it comes from."""
+
+    instrument_id: str
+    instrument_name: str
+    isin: str | None
+    asset_class: str
+    held_value: str | None
+    view: str | None
+    source: Literal["client", "firm"] | None
+    effective_from: str | None
+    rationale: str | None
+    client_view: str | None
+    firm_view: str | None
+    firm_conviction: str | None
+    firm_view_expired: bool
+    differs: bool
+
+
+# --- Boards and history ----------------------------------------------------------------------
+
+
+class FirmActionOut(OutModel):
+    id: str
+    client_id: str
+    client_code: str
+    client_name: str
+    title: str
+    owner_name: str | None
+    due_date: str | None
+    timing: str | None
+    priority: str | None
+    status: str
+    overdue: bool
+
+
+class FirmRequestOut(OutModel):
+    id: str
+    client_id: str
+    client_code: str
+    client_name: str
+    item: str
+    requested_on: str | None
+    due_date: str | None
+    resolved_on: str | None
+    status: str
+    overdue: bool
+
+
+class LineStatusOut(OutModel):
+    target: str | None
+    from_: Annotated[str, Field(alias="from")]
+    to: str
+
+
+class StatusEventOut(OutModel):
+    at: str
+    by_name: str | None
+    event: str
+    from_status: str | None
+    to_status: str | None
+    version: int | None
+    plan_date: str | None
+    lines: list[LineStatusOut]
+    from_upload: bool
+    reason: str | None
+
+
+# --- Plan against actual -----------------------------------------------------------------------
+
+
+class LateAccountOut(OutModel):
+    account_code: str
+    first_date: str
+
+
+class PlanActualLineOut(OutModel):
+    line_id: str
+    product_id: str | None
+    product_name: str | None
+    asset_class: str | None
+    holder_name: str | None
+    account_code: str | None
+    line_type: str | None
+    line_status: str
+    deploy_by_date: str | None
+    deployment_timeline: str | None
+    basis: Literal["added", "held"]
+    target_amount: str | None
+    actual_amount: str | None
+    gap_amount: str | None
+    target_pct: str | None
+    actual_pct: str | None
+    held_value: str
+    held_pct: str | None
+    state: Literal["dropped", "not_started", "partly", "reached", "over", "unknown"]
+    overdue: bool
+    cost_unknown: bool
+    overlaps: bool
+    shared_scope: bool
+    late_accounts: list[LateAccountOut]
+
+
+class PlanCountsOut(OutModel):
+    lines: int
+    reached: int
+    partly: int
+    not_started: int
+    over: int
+    unknown: int
+    overdue: int
+
+
+class PlanActualOut(OutModel):
+    plan_id: str
+    plan_name: str
+    plan_date: str
+    version_num: int
+    status: str
+    as_of_date: str
+    plan_date_ahead: bool
+    advised_total: str
+    not_covered_value: str
+    counts: PlanCountsOut
+    lines: list[PlanActualLineOut]

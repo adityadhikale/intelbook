@@ -233,7 +233,7 @@ async def test_valuation_and_consolidated_holdings_from_the_current_snapshots(
     conc = c["concentration"]
     assert conc["top10Pct"] == "100.00" and conc["largestStock"]["name"] == a["name"]
     assert conc["sectors"] == [{"sector": "Textiles", "value": "1920.0000", "weightPct": "100.00"}]
-    assert conc["singleAmcPct"] is None
+    assert conc["singleAmcPct"] is None and conc["fundHouses"] == [] and conc["breaches"] == []
 
     await _check_market_prices(client, tokens, cid, a["id"], b["id"])
 

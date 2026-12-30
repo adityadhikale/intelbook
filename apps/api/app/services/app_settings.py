@@ -41,10 +41,15 @@ def _pct(label: str, group: str, default: float, note: str | None = None) -> Spe
     return Spec(label, group, "%", default, Decimal(0), Decimal(1000), 2, note)
 
 
-CHECKS, MATCHING, ACCESS, UPLOADS, RETURNS = (
+CHECKS, MATCHING, ACCESS, UPLOADS, RETURNS, LIMITS = (
     "Upload checks", "Instrument matching", "Sign-in and access", "Uploads and accounts",
-    "Prices and returns",
+    "Prices and returns", "Concentration limits (0 = no limit)",
 )  # fmt: skip
+
+
+def _limit(label: str) -> Spec:
+    return Spec(label, LIMITS, "%", 0, Decimal(0), Decimal(100), 2)
+
 
 SPECS: dict[str, Spec] = {
     "qty_price_tolerance_pct": _pct("Quantity x price tolerance", CHECKS, 1),
@@ -88,6 +93,9 @@ SPECS: dict[str, Spec] = {
     "boundary_tolerance_days": Spec(
         "Period boundary tolerance", RETURNS, "days", 7, Decimal(0), Decimal(31)
     ),
+    "single_stock_limit_pct": _limit("Largest share of one stock"),
+    "sector_limit_pct": _limit("Largest share of one sector"),
+    "fund_house_limit_pct": _limit("Largest share of one fund house"),
 }  # fmt: skip
 
 
@@ -102,6 +110,17 @@ async def whole_number(db: AsyncSession, key: str) -> int:
     ):
         return int(value)
     return int(spec.default)
+
+
+async def decimal_number(db: AsyncSession, key: str) -> Decimal:
+    """A setting that may have decimals; the default if missing or unusable."""
+    spec = SPECS[key]
+    value = (await db.execute(select(Setting.value).where(Setting.key == key))).scalar_one_or_none()
+    if isinstance(value, int | float) and not isinstance(value, bool):
+        number = Decimal(str(value))
+        if spec.low <= number <= spec.high:
+            return number
+    return Decimal(str(spec.default))
 
 
 def _view(key: str, spec: Spec, row: Setting, name: str | None) -> dict[str, Any]:

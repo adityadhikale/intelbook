@@ -53,7 +53,8 @@ FORMATS: dict[Kind, str] = {
 }
 SHEET_NAMES = {
     "cover": "Cover", "summary": "Summary", "allocation": "Allocation", "holdings": "Holdings",
-    "views": "Views and notes", "actions": "Action plan", "data_requests": "Information needed",
+    "returns": "Returns", "views": "Views and notes", "actions": "Action plan",
+    "plan_actual": "Plan against actual", "data_requests": "Information needed",
     "memo": "Outside CREST advice", "disclaimer": "Disclaimer",
 }  # fmt: skip
 WIDEST = 60

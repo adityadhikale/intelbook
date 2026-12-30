@@ -4,15 +4,21 @@
  * IntelBook API
  * OpenAPI spec version: 0.1.0
  */
+import type { BreachOut } from './breachOut';
 import type { LargestStockOut } from './largestStockOut';
 import type { SectorWeightOut } from './sectorWeightOut';
 import type { TopHoldingOut } from './topHoldingOut';
+import type { WeightOut } from './weightOut';
 
 export interface ConcentrationOut {
   basis: string;
+  breaches: BreachOut[];
+  fundHouses: WeightOut[];
+  fundsWithoutHouse: number;
   grossValue: string;
   largestStock: LargestStockOut | null;
   sectors: SectorWeightOut[];
+  singleAmcName: string | null;
   singleAmcPct: string | null;
   top10: TopHoldingOut[];
   top10Pct: string | null;

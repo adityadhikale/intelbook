@@ -16,6 +16,7 @@ export interface InstrumentOut {
   dataVersion: number;
   exchange: string | null;
   expenseRatio: string | null;
+  fundHouse: string | null;
   id: string;
   isin: string | null;
   mergedIntoId: string | null;

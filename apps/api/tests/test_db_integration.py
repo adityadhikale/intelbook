@@ -51,6 +51,7 @@ IB_TABLES = (
     "ib_data_requests",
     "ib_reconciliation_notes",
     "ib_client_views",
+    "ib_firm_views",
     "ib_holding_lines",
     "ib_pms_statement_summaries",
     "ib_cash_flows",
@@ -97,7 +98,7 @@ def _email() -> str:
 async def test_settings_are_seeded(app_db: asyncpg.Connection) -> None:
     rows = await app_db.fetch("SELECT key, value::text AS value FROM ib_settings")
     values = {r["key"]: r["value"] for r in rows}
-    assert len(values) == 17
+    assert len(values) == 20
     assert values["qty_price_tolerance_pct"] == "1.0"
     assert values["idle_timeout_minutes"] == "120"
     assert values["client_access_restriction_enabled"] == "false"

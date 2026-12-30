@@ -1494,6 +1494,40 @@
         "title": "BenchmarkOut",
         "type": "object"
       },
+      "BreachOut": {
+        "description": "One stock, sector or fund house above the limit set in Admin settings.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "stock",
+              "sector",
+              "fund_house"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "limitPct": {
+            "title": "Limitpct",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "weightPct": {
+            "title": "Weightpct",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "weightPct",
+          "limitPct"
+        ],
+        "title": "BreachOut",
+        "type": "object"
+      },
       "BreakdownRowOut": {
         "properties": {
           "advised": {
@@ -1609,6 +1643,54 @@
           "newPassword"
         ],
         "title": "ChangePasswordBody",
+        "type": "object"
+      },
+      "ClientBreachOut": {
+        "properties": {
+          "clientCode": {
+            "title": "Clientcode",
+            "type": "string"
+          },
+          "clientId": {
+            "title": "Clientid",
+            "type": "string"
+          },
+          "clientName": {
+            "title": "Clientname",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "stock",
+              "sector",
+              "fund_house"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "limitPct": {
+            "title": "Limitpct",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "weightPct": {
+            "title": "Weightpct",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "weightPct",
+          "limitPct",
+          "clientId",
+          "clientCode",
+          "clientName"
+        ],
+        "title": "ClientBreachOut",
         "type": "object"
       },
       "ClientCreateBody": {
@@ -2324,6 +2406,24 @@
             "title": "Basis",
             "type": "string"
           },
+          "breaches": {
+            "items": {
+              "$ref": "#/components/schemas/BreachOut"
+            },
+            "title": "Breaches",
+            "type": "array"
+          },
+          "fundHouses": {
+            "items": {
+              "$ref": "#/components/schemas/WeightOut"
+            },
+            "title": "Fundhouses",
+            "type": "array"
+          },
+          "fundsWithoutHouse": {
+            "title": "Fundswithouthouse",
+            "type": "integer"
+          },
           "grossValue": {
             "title": "Grossvalue",
             "type": "string"
@@ -2344,6 +2444,17 @@
             },
             "title": "Sectors",
             "type": "array"
+          },
+          "singleAmcName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Singleamcname"
           },
           "singleAmcPct": {
             "anyOf": [
@@ -2382,7 +2493,11 @@
           "top10",
           "largestStock",
           "sectors",
-          "singleAmcPct"
+          "fundHouses",
+          "singleAmcName",
+          "singleAmcPct",
+          "fundsWithoutHouse",
+          "breaches"
         ],
         "title": "ConcentrationOut",
         "type": "object"
@@ -3126,6 +3241,152 @@
         "title": "DeletedRecordOut",
         "type": "object"
       },
+      "EffectiveViewOut": {
+        "description": "The view that counts for one instrument of a client, and where it comes from.",
+        "properties": {
+          "assetClass": {
+            "title": "Assetclass",
+            "type": "string"
+          },
+          "clientView": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clientview"
+          },
+          "differs": {
+            "title": "Differs",
+            "type": "boolean"
+          },
+          "effectiveFrom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effectivefrom"
+          },
+          "firmConviction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firmconviction"
+          },
+          "firmView": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firmview"
+          },
+          "firmViewExpired": {
+            "title": "Firmviewexpired",
+            "type": "boolean"
+          },
+          "heldValue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heldvalue"
+          },
+          "instrumentId": {
+            "title": "Instrumentid",
+            "type": "string"
+          },
+          "instrumentName": {
+            "title": "Instrumentname",
+            "type": "string"
+          },
+          "isin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isin"
+          },
+          "rationale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rationale"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "client",
+                  "firm"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "view": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "View"
+          }
+        },
+        "required": [
+          "instrumentId",
+          "instrumentName",
+          "isin",
+          "assetClass",
+          "heldValue",
+          "view",
+          "source",
+          "effectiveFrom",
+          "rationale",
+          "clientView",
+          "firmView",
+          "firmConviction",
+          "firmViewExpired",
+          "differs"
+        ],
+        "title": "EffectiveViewOut",
+        "type": "object"
+      },
       "EnrollBody": {
         "additionalProperties": false,
         "properties": {
@@ -3667,6 +3928,74 @@
         "title": "Envelope[FeeScheduleOut]",
         "type": "object"
       },
+      "Envelope_FirmConcentrationOut_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/FirmConcentrationOut"
+          },
+          "isSuccess": {
+            "title": "Issuccess",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "required": [
+          "isSuccess",
+          "message",
+          "data"
+        ],
+        "title": "Envelope[FirmConcentrationOut]",
+        "type": "object"
+      },
+      "Envelope_FirmViewOut_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/FirmViewOut"
+          },
+          "isSuccess": {
+            "title": "Issuccess",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "required": [
+          "isSuccess",
+          "message",
+          "data"
+        ],
+        "title": "Envelope[FirmViewOut]",
+        "type": "object"
+      },
       "Envelope_HolderOut_": {
         "properties": {
           "data": {
@@ -3801,6 +4130,40 @@
           "data"
         ],
         "title": "Envelope[InstrumentDetailOut]",
+        "type": "object"
+      },
+      "Envelope_InstrumentHoldersOut_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/InstrumentHoldersOut"
+          },
+          "isSuccess": {
+            "title": "Issuccess",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "required": [
+          "isSuccess",
+          "message",
+          "data"
+        ],
+        "title": "Envelope[InstrumentHoldersOut]",
         "type": "object"
       },
       "Envelope_InvestmentOut_": {
@@ -3972,6 +4335,40 @@
           "data"
         ],
         "title": "Envelope[PanOut]",
+        "type": "object"
+      },
+      "Envelope_PlanActualOut_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PlanActualOut"
+          },
+          "isSuccess": {
+            "title": "Issuccess",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "required": [
+          "isSuccess",
+          "message",
+          "data"
+        ],
+        "title": "Envelope[PlanActualOut]",
         "type": "object"
       },
       "Envelope_PlanOut_": {
@@ -5037,6 +5434,44 @@
         "title": "Envelope[list[DeletedRecordOut]]",
         "type": "object"
       },
+      "Envelope_list_EffectiveViewOut__": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/EffectiveViewOut"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "isSuccess": {
+            "title": "Issuccess",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "required": [
+          "isSuccess",
+          "message",
+          "data"
+        ],
+        "title": "Envelope[list[EffectiveViewOut]]",
+        "type": "object"
+      },
       "Envelope_list_FeeScheduleOut__": {
         "properties": {
           "data": {
@@ -5073,6 +5508,120 @@
           "data"
         ],
         "title": "Envelope[list[FeeScheduleOut]]",
+        "type": "object"
+      },
+      "Envelope_list_FirmActionOut__": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/FirmActionOut"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "isSuccess": {
+            "title": "Issuccess",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "required": [
+          "isSuccess",
+          "message",
+          "data"
+        ],
+        "title": "Envelope[list[FirmActionOut]]",
+        "type": "object"
+      },
+      "Envelope_list_FirmRequestOut__": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/FirmRequestOut"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "isSuccess": {
+            "title": "Issuccess",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "required": [
+          "isSuccess",
+          "message",
+          "data"
+        ],
+        "title": "Envelope[list[FirmRequestOut]]",
+        "type": "object"
+      },
+      "Envelope_list_FirmViewOut__": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/FirmViewOut"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "isSuccess": {
+            "title": "Issuccess",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "required": [
+          "isSuccess",
+          "message",
+          "data"
+        ],
+        "title": "Envelope[list[FirmViewOut]]",
         "type": "object"
       },
       "Envelope_list_HolderOut__": {
@@ -5301,6 +5850,44 @@
           "data"
         ],
         "title": "Envelope[list[PersonOut]]",
+        "type": "object"
+      },
+      "Envelope_list_PlanActualOut__": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/PlanActualOut"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "isSuccess": {
+            "title": "Issuccess",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "required": [
+          "isSuccess",
+          "message",
+          "data"
+        ],
+        "title": "Envelope[list[PlanActualOut]]",
         "type": "object"
       },
       "Envelope_list_PlanOut__": {
@@ -5605,6 +6192,44 @@
           "data"
         ],
         "title": "Envelope[list[SnapshotOut]]",
+        "type": "object"
+      },
+      "Envelope_list_StatusEventOut__": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/StatusEventOut"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "isSuccess": {
+            "title": "Issuccess",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "required": [
+          "isSuccess",
+          "message",
+          "data"
+        ],
+        "title": "Envelope[list[StatusEventOut]]",
         "type": "object"
       },
       "Envelope_list_TemplateVersionOut__": {
@@ -6028,6 +6653,759 @@
           "createdAt"
         ],
         "title": "FeeScheduleOut",
+        "type": "object"
+      },
+      "FirmActionOut": {
+        "properties": {
+          "clientCode": {
+            "title": "Clientcode",
+            "type": "string"
+          },
+          "clientId": {
+            "title": "Clientid",
+            "type": "string"
+          },
+          "clientName": {
+            "title": "Clientname",
+            "type": "string"
+          },
+          "dueDate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duedate"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "boolean"
+          },
+          "ownerName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ownername"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "timing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timing"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "clientId",
+          "clientCode",
+          "clientName",
+          "title",
+          "ownerName",
+          "dueDate",
+          "timing",
+          "priority",
+          "status",
+          "overdue"
+        ],
+        "title": "FirmActionOut",
+        "type": "object"
+      },
+      "FirmConcentrationOut": {
+        "properties": {
+          "asOfDate": {
+            "title": "Asofdate",
+            "type": "string"
+          },
+          "basis": {
+            "title": "Basis",
+            "type": "string"
+          },
+          "breaches": {
+            "items": {
+              "$ref": "#/components/schemas/ClientBreachOut"
+            },
+            "title": "Breaches",
+            "type": "array"
+          },
+          "clients": {
+            "title": "Clients",
+            "type": "integer"
+          },
+          "fundHouses": {
+            "items": {
+              "$ref": "#/components/schemas/WeightOut"
+            },
+            "title": "Fundhouses",
+            "type": "array"
+          },
+          "fundsWithoutHouse": {
+            "title": "Fundswithouthouse",
+            "type": "integer"
+          },
+          "grossValue": {
+            "title": "Grossvalue",
+            "type": "string"
+          },
+          "instruments": {
+            "title": "Instruments",
+            "type": "integer"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/LimitsOut"
+          },
+          "positions": {
+            "items": {
+              "$ref": "#/components/schemas/FirmPositionOut"
+            },
+            "title": "Positions",
+            "type": "array"
+          },
+          "sectors": {
+            "items": {
+              "$ref": "#/components/schemas/WeightOut"
+            },
+            "title": "Sectors",
+            "type": "array"
+          }
+        },
+        "required": [
+          "asOfDate",
+          "basis",
+          "grossValue",
+          "clients",
+          "instruments",
+          "limits",
+          "positions",
+          "sectors",
+          "fundHouses",
+          "fundsWithoutHouse",
+          "breaches"
+        ],
+        "title": "FirmConcentrationOut",
+        "type": "object"
+      },
+      "FirmPositionOut": {
+        "properties": {
+          "accounts": {
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "assetClass": {
+            "title": "Assetclass",
+            "type": "string"
+          },
+          "clients": {
+            "title": "Clients",
+            "type": "integer"
+          },
+          "fundHouse": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fundhouse"
+          },
+          "instrumentId": {
+            "title": "Instrumentid",
+            "type": "string"
+          },
+          "isin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isin"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          },
+          "weightPct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weightpct"
+          }
+        },
+        "required": [
+          "instrumentId",
+          "name",
+          "isin",
+          "assetClass",
+          "sector",
+          "fundHouse",
+          "value",
+          "weightPct",
+          "clients",
+          "accounts"
+        ],
+        "title": "FirmPositionOut",
+        "type": "object"
+      },
+      "FirmRequestOut": {
+        "properties": {
+          "clientCode": {
+            "title": "Clientcode",
+            "type": "string"
+          },
+          "clientId": {
+            "title": "Clientid",
+            "type": "string"
+          },
+          "clientName": {
+            "title": "Clientname",
+            "type": "string"
+          },
+          "dueDate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duedate"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "item": {
+            "title": "Item",
+            "type": "string"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "boolean"
+          },
+          "requestedOn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requestedon"
+          },
+          "resolvedOn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolvedon"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "clientId",
+          "clientCode",
+          "clientName",
+          "item",
+          "requestedOn",
+          "dueDate",
+          "resolvedOn",
+          "status",
+          "overdue"
+        ],
+        "title": "FirmRequestOut",
+        "type": "object"
+      },
+      "FirmViewCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "conviction": {
+            "anyOf": [
+              {
+                "enum": [
+                  "high",
+                  "medium",
+                  "low"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conviction"
+          },
+          "effectiveFrom": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effectivefrom"
+          },
+          "expiresOn": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expireson"
+          },
+          "instrumentId": {
+            "format": "uuid",
+            "title": "Instrumentid",
+            "type": "string"
+          },
+          "rationale": {
+            "anyOf": [
+              {
+                "maxLength": 8000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rationale"
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tags"
+          },
+          "targetPrice": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Targetprice"
+          },
+          "view": {
+            "enum": [
+              "buy",
+              "accumulate",
+              "hold",
+              "reduce",
+              "sell",
+              "watch",
+              "avoid"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "instrumentId",
+          "view"
+        ],
+        "title": "FirmViewCreate",
+        "type": "object"
+      },
+      "FirmViewOut": {
+        "properties": {
+          "assetClass": {
+            "title": "Assetclass",
+            "type": "string"
+          },
+          "conviction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conviction"
+          },
+          "createdAt": {
+            "title": "Createdat",
+            "type": "string"
+          },
+          "createdByName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Createdbyname"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "effectiveFrom": {
+            "title": "Effectivefrom",
+            "type": "string"
+          },
+          "expiresOn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expireson"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "instrumentId": {
+            "title": "Instrumentid",
+            "type": "string"
+          },
+          "instrumentName": {
+            "title": "Instrumentname",
+            "type": "string"
+          },
+          "isCurrent": {
+            "title": "Iscurrent",
+            "type": "boolean"
+          },
+          "isExpired": {
+            "title": "Isexpired",
+            "type": "boolean"
+          },
+          "isRemoved": {
+            "title": "Isremoved",
+            "type": "boolean"
+          },
+          "isin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isin"
+          },
+          "latestPrice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latestprice"
+          },
+          "latestPriceDate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latestpricedate"
+          },
+          "rationale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rationale"
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector"
+          },
+          "supersededBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supersededby"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "targetPrice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Targetprice"
+          },
+          "view": {
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "instrumentId",
+          "instrumentName",
+          "isin",
+          "assetClass",
+          "sector",
+          "currency",
+          "view",
+          "conviction",
+          "targetPrice",
+          "latestPrice",
+          "latestPriceDate",
+          "rationale",
+          "tags",
+          "effectiveFrom",
+          "expiresOn",
+          "supersededBy",
+          "isCurrent",
+          "isExpired",
+          "isRemoved",
+          "createdAt",
+          "createdByName"
+        ],
+        "title": "FirmViewOut",
+        "type": "object"
+      },
+      "FirmViewUpdate": {
+        "additionalProperties": false,
+        "description": "A change makes a new view that replaces the current one. Fields not sent stay as they\nwere; send null to clear an optional one.",
+        "properties": {
+          "conviction": {
+            "anyOf": [
+              {
+                "enum": [
+                  "high",
+                  "medium",
+                  "low"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conviction"
+          },
+          "effectiveFrom": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effectivefrom"
+          },
+          "expiresOn": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expireson"
+          },
+          "rationale": {
+            "anyOf": [
+              {
+                "maxLength": 8000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rationale"
+          },
+          "reason": {
+            "maxLength": 1000,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tags"
+          },
+          "targetPrice": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Targetprice"
+          },
+          "view": {
+            "anyOf": [
+              {
+                "enum": [
+                  "buy",
+                  "accumulate",
+                  "hold",
+                  "reduce",
+                  "sell",
+                  "watch",
+                  "avoid"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "View"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "FirmViewUpdate",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -6964,6 +8342,18 @@
             ],
             "title": "Expenseratio"
           },
+          "fundHouse": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fundhouse"
+          },
           "isin": {
             "anyOf": [
               {
@@ -7187,6 +8577,17 @@
             ],
             "title": "Expenseratio"
           },
+          "fundHouse": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fundhouse"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -7373,6 +8774,7 @@
           "sector",
           "crestSector",
           "mfCategory",
+          "fundHouse",
           "plan",
           "option",
           "expenseRatio",
@@ -7387,6 +8789,119 @@
           "aliases"
         ],
         "title": "InstrumentDetailOut",
+        "type": "object"
+      },
+      "InstrumentHolderOut": {
+        "properties": {
+          "accountCode": {
+            "title": "Accountcode",
+            "type": "string"
+          },
+          "accountId": {
+            "title": "Accountid",
+            "type": "string"
+          },
+          "advised": {
+            "title": "Advised",
+            "type": "boolean"
+          },
+          "clientCode": {
+            "title": "Clientcode",
+            "type": "string"
+          },
+          "clientId": {
+            "title": "Clientid",
+            "type": "string"
+          },
+          "clientName": {
+            "title": "Clientname",
+            "type": "string"
+          },
+          "holderName": {
+            "title": "Holdername",
+            "type": "string"
+          },
+          "holdingsDate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holdingsdate"
+          },
+          "invested": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invested"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "clientId",
+          "clientCode",
+          "clientName",
+          "accountId",
+          "accountCode",
+          "holderName",
+          "advised",
+          "quantity",
+          "value",
+          "invested",
+          "holdingsDate"
+        ],
+        "title": "InstrumentHolderOut",
+        "type": "object"
+      },
+      "InstrumentHoldersOut": {
+        "properties": {
+          "asOfDate": {
+            "title": "Asofdate",
+            "type": "string"
+          },
+          "clients": {
+            "title": "Clients",
+            "type": "integer"
+          },
+          "holders": {
+            "items": {
+              "$ref": "#/components/schemas/InstrumentHolderOut"
+            },
+            "title": "Holders",
+            "type": "array"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "asOfDate",
+          "clients",
+          "quantity",
+          "value",
+          "holders"
+        ],
+        "title": "InstrumentHoldersOut",
         "type": "object"
       },
       "InstrumentOut": {
@@ -7467,6 +8982,17 @@
             ],
             "title": "Expenseratio"
           },
+          "fundHouse": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fundhouse"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -7653,6 +9179,7 @@
           "sector",
           "crestSector",
           "mfCategory",
+          "fundHouse",
           "plan",
           "option",
           "expenseRatio",
@@ -7788,6 +9315,18 @@
               }
             ],
             "title": "Expenseratio"
+          },
+          "fundHouse": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fundhouse"
           },
           "isin": {
             "anyOf": [
@@ -8404,6 +9943,98 @@
         "title": "LargestStockOut",
         "type": "object"
       },
+      "LateAccountOut": {
+        "properties": {
+          "accountCode": {
+            "title": "Accountcode",
+            "type": "string"
+          },
+          "firstDate": {
+            "title": "Firstdate",
+            "type": "string"
+          }
+        },
+        "required": [
+          "accountCode",
+          "firstDate"
+        ],
+        "title": "LateAccountOut",
+        "type": "object"
+      },
+      "LimitsOut": {
+        "properties": {
+          "fundHousePct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fundhousepct"
+          },
+          "sectorPct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sectorpct"
+          },
+          "stockPct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stockpct"
+          }
+        },
+        "required": [
+          "stockPct",
+          "sectorPct",
+          "fundHousePct"
+        ],
+        "title": "LimitsOut",
+        "type": "object"
+      },
+      "LineStatusOut": {
+        "properties": {
+          "from": {
+            "title": "From",
+            "type": "string"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "to": {
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "from",
+          "to"
+        ],
+        "title": "LineStatusOut",
+        "type": "object"
+      },
       "LoginBody": {
         "additionalProperties": false,
         "properties": {
@@ -8892,6 +10523,355 @@
           "fullName"
         ],
         "title": "PersonOut",
+        "type": "object"
+      },
+      "PlanActualLineOut": {
+        "properties": {
+          "accountCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accountcode"
+          },
+          "actualAmount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actualamount"
+          },
+          "actualPct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actualpct"
+          },
+          "assetClass": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assetclass"
+          },
+          "basis": {
+            "enum": [
+              "added",
+              "held"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "costUnknown": {
+            "title": "Costunknown",
+            "type": "boolean"
+          },
+          "deployByDate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deploybydate"
+          },
+          "deploymentTimeline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deploymenttimeline"
+          },
+          "gapAmount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gapamount"
+          },
+          "heldPct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heldpct"
+          },
+          "heldValue": {
+            "title": "Heldvalue",
+            "type": "string"
+          },
+          "holderName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holdername"
+          },
+          "lateAccounts": {
+            "items": {
+              "$ref": "#/components/schemas/LateAccountOut"
+            },
+            "title": "Lateaccounts",
+            "type": "array"
+          },
+          "lineId": {
+            "title": "Lineid",
+            "type": "string"
+          },
+          "lineStatus": {
+            "title": "Linestatus",
+            "type": "string"
+          },
+          "lineType": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linetype"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "boolean"
+          },
+          "overlaps": {
+            "title": "Overlaps",
+            "type": "boolean"
+          },
+          "productId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Productid"
+          },
+          "productName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Productname"
+          },
+          "sharedScope": {
+            "title": "Sharedscope",
+            "type": "boolean"
+          },
+          "state": {
+            "enum": [
+              "dropped",
+              "not_started",
+              "partly",
+              "reached",
+              "over",
+              "unknown"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "targetAmount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Targetamount"
+          },
+          "targetPct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Targetpct"
+          }
+        },
+        "required": [
+          "lineId",
+          "productId",
+          "productName",
+          "assetClass",
+          "holderName",
+          "accountCode",
+          "lineType",
+          "lineStatus",
+          "deployByDate",
+          "deploymentTimeline",
+          "basis",
+          "targetAmount",
+          "actualAmount",
+          "gapAmount",
+          "targetPct",
+          "actualPct",
+          "heldValue",
+          "heldPct",
+          "state",
+          "overdue",
+          "costUnknown",
+          "overlaps",
+          "sharedScope",
+          "lateAccounts"
+        ],
+        "title": "PlanActualLineOut",
+        "type": "object"
+      },
+      "PlanActualOut": {
+        "properties": {
+          "advisedTotal": {
+            "title": "Advisedtotal",
+            "type": "string"
+          },
+          "asOfDate": {
+            "title": "Asofdate",
+            "type": "string"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/PlanCountsOut"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/PlanActualLineOut"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "notCoveredValue": {
+            "title": "Notcoveredvalue",
+            "type": "string"
+          },
+          "planDate": {
+            "title": "Plandate",
+            "type": "string"
+          },
+          "planDateAhead": {
+            "title": "Plandateahead",
+            "type": "boolean"
+          },
+          "planId": {
+            "title": "Planid",
+            "type": "string"
+          },
+          "planName": {
+            "title": "Planname",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "versionNum": {
+            "title": "Versionnum",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "planId",
+          "planName",
+          "planDate",
+          "versionNum",
+          "status",
+          "asOfDate",
+          "planDateAhead",
+          "advisedTotal",
+          "notCoveredValue",
+          "counts",
+          "lines"
+        ],
+        "title": "PlanActualOut",
+        "type": "object"
+      },
+      "PlanCountsOut": {
+        "properties": {
+          "lines": {
+            "title": "Lines",
+            "type": "integer"
+          },
+          "notStarted": {
+            "title": "Notstarted",
+            "type": "integer"
+          },
+          "over": {
+            "title": "Over",
+            "type": "integer"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "integer"
+          },
+          "partly": {
+            "title": "Partly",
+            "type": "integer"
+          },
+          "reached": {
+            "title": "Reached",
+            "type": "integer"
+          },
+          "unknown": {
+            "title": "Unknown",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "lines",
+          "reached",
+          "partly",
+          "notStarted",
+          "over",
+          "unknown",
+          "overdue"
+        ],
+        "title": "PlanCountsOut",
         "type": "object"
       },
       "PlanCreate": {
@@ -10745,7 +12725,8 @@
               "data_request",
               "reconciliation_note",
               "allocation_plan",
-              "client_view"
+              "client_view",
+              "firm_view"
             ],
             "title": "Entitytype",
             "type": "string"
@@ -12205,6 +14186,109 @@
         "title": "Status",
         "type": "object"
       },
+      "StatusEventOut": {
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "byName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Byname"
+          },
+          "event": {
+            "title": "Event",
+            "type": "string"
+          },
+          "fromStatus": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fromstatus"
+          },
+          "fromUpload": {
+            "title": "Fromupload",
+            "type": "boolean"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LineStatusOut"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "planDate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plandate"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "toStatus": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tostatus"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "at",
+          "byName",
+          "event",
+          "fromStatus",
+          "toStatus",
+          "version",
+          "planDate",
+          "lines",
+          "fromUpload",
+          "reason"
+        ],
+        "title": "StatusEventOut",
+        "type": "object"
+      },
       "TemplateColumnOut": {
         "properties": {
           "header": {
@@ -13540,6 +15624,36 @@
         ],
         "title": "ValuationOut",
         "type": "object"
+      },
+      "WeightOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          },
+          "weightPct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weightpct"
+          }
+        },
+        "required": [
+          "name",
+          "value",
+          "weightPct"
+        ],
+        "title": "WeightOut",
+        "type": "object"
       }
     }
   },
@@ -14392,7 +16506,8 @@
                     "data_request",
                     "reconciliation_note",
                     "allocation_plan",
-                    "client_view"
+                    "client_view",
+                    "firm_view"
                   ],
                   "type": "string"
                 },
@@ -16177,6 +18292,59 @@
         ]
       }
     },
+    "/api/v1/intelbook/clients/{client_id}/action-items/{item_id}/history": {
+      "get": {
+        "operationId": "boards_action_item_history",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_list_StatusEventOut__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Action Item History",
+        "tags": [
+          "boards"
+        ]
+      }
+    },
     "/api/v1/intelbook/clients/{client_id}/allocation-plans": {
       "get": {
         "operationId": "advisory_list_allocation_plans",
@@ -16453,6 +18621,131 @@
         "summary": "Update Allocation Plan",
         "tags": [
           "advisory"
+        ]
+      }
+    },
+    "/api/v1/intelbook/clients/{client_id}/allocation-plans/{plan_id}/history": {
+      "get": {
+        "operationId": "boards_allocation_plan_history",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_list_StatusEventOut__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Allocation Plan History",
+        "tags": [
+          "boards"
+        ]
+      }
+    },
+    "/api/v1/intelbook/clients/{client_id}/allocation-plans/{plan_id}/vs-actual": {
+      "get": {
+        "operationId": "boards_plan_vs_actual",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plan Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "As-of date; default today",
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "As-of date; default today",
+              "title": "Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_PlanActualOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Plan Vs Actual",
+        "tags": [
+          "boards"
         ]
       }
     },
@@ -17015,6 +19308,59 @@
         ]
       }
     },
+    "/api/v1/intelbook/clients/{client_id}/data-requests/{item_id}/history": {
+      "get": {
+        "operationId": "boards_data_request_history",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_list_StatusEventOut__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Data Request History",
+        "tags": [
+          "boards"
+        ]
+      }
+    },
     "/api/v1/intelbook/clients/{client_id}/fee-schedules": {
       "get": {
         "operationId": "products_list_client_fees",
@@ -17284,6 +19630,68 @@
         "summary": "Client Performance",
         "tags": [
           "performance"
+        ]
+      }
+    },
+    "/api/v1/intelbook/clients/{client_id}/plans-vs-actual": {
+      "get": {
+        "operationId": "boards_active_plans_vs_actual",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "As-of date; default today",
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "As-of date; default today",
+              "title": "Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_list_PlanActualOut__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Active Plans Vs Actual",
+        "tags": [
+          "boards"
         ]
       }
     },
@@ -17942,6 +20350,59 @@
         ]
       }
     },
+    "/api/v1/intelbook/clients/{client_id}/review-notes/{item_id}/history": {
+      "get": {
+        "operationId": "boards_review_note_history",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_list_StatusEventOut__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Review Note History",
+        "tags": [
+          "boards"
+        ]
+      }
+    },
     "/api/v1/intelbook/clients/{client_id}/template": {
       "get": {
         "operationId": "templates_download_for_client",
@@ -18058,6 +20519,49 @@
         ]
       }
     },
+    "/api/v1/intelbook/clients/{client_id}/views": {
+      "get": {
+        "operationId": "firm-views_list_effective_views",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_list_EffectiveViewOut__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Effective Views",
+        "tags": [
+          "firm-views"
+        ]
+      }
+    },
     "/api/v1/intelbook/files/{path}": {
       "get": {
         "operationId": "files_signed_file",
@@ -18127,6 +20631,48 @@
         ]
       }
     },
+    "/api/v1/intelbook/firm/action-items": {
+      "get": {
+        "operationId": "boards_firm_action_items",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_list_FirmActionOut__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Firm Action Items",
+        "tags": [
+          "boards"
+        ]
+      }
+    },
+    "/api/v1/intelbook/firm/concentration": {
+      "get": {
+        "operationId": "portfolio_firm_concentration",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_FirmConcentrationOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Firm Concentration",
+        "tags": [
+          "portfolio"
+        ]
+      }
+    },
     "/api/v1/intelbook/firm/dashboard": {
       "get": {
         "operationId": "performance_firm_dashboard",
@@ -18145,6 +20691,27 @@
         "summary": "Firm Dashboard",
         "tags": [
           "performance"
+        ]
+      }
+    },
+    "/api/v1/intelbook/firm/data-requests": {
+      "get": {
+        "operationId": "boards_firm_data_requests",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_list_FirmRequestOut__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Firm Data Requests",
+        "tags": [
+          "boards"
         ]
       }
     },
@@ -18944,6 +21511,49 @@
         "summary": "Delete Alias",
         "tags": [
           "instruments"
+        ]
+      }
+    },
+    "/api/v1/intelbook/instruments/{instrument_id}/holders": {
+      "get": {
+        "operationId": "portfolio_instrument_holders",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "instrument_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Instrument Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_InstrumentHoldersOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Instrument Holders",
+        "tags": [
+          "portfolio"
         ]
       }
     },
@@ -21014,6 +23624,209 @@
         "summary": "Stale Override",
         "tags": [
           "uploads"
+        ]
+      }
+    },
+    "/api/v1/intelbook/views/firm": {
+      "get": {
+        "operationId": "firm-views_list_firm_views",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "includeHistory",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Includehistory",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "instrumentId",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Instrumentid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_list_FirmViewOut__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Firm Views",
+        "tags": [
+          "firm-views"
+        ]
+      },
+      "post": {
+        "operationId": "firm-views_create_firm_view",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FirmViewCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_FirmViewOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Firm View",
+        "tags": [
+          "firm-views"
+        ]
+      }
+    },
+    "/api/v1/intelbook/views/firm/{view_id}": {
+      "delete": {
+        "operationId": "firm-views_remove_firm_view",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "view_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "View Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasonBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_NoneType_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Firm View",
+        "tags": [
+          "firm-views"
+        ]
+      },
+      "put": {
+        "operationId": "firm-views_replace_firm_view",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "view_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "View Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FirmViewUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_FirmViewOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Replace Firm View",
+        "tags": [
+          "firm-views"
         ]
       }
     }

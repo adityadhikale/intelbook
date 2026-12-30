@@ -12,10 +12,14 @@ import {
   advisoryCreateAllocationPlan,
   advisoryUpdateAllocationPlan,
   getAdvisoryListAllocationPlansQueryKey,
+  getBoardsActivePlansVsActualQueryKey,
   useAdvisoryListAllocationPlans,
+  useBoardsPlanVsActual,
   useProductsListProducts,
 } from "@/api/generated/intelbook";
 import type { PlanCreate, PlanLineBody, PlanLineOut, PlanOut, PlanUpdate } from "@/api/generated/model";
+import { PlanActualTable } from "@/components/advisory/PlanActual";
+import { HistoryButton } from "@/components/advisory/StatusHistory";
 import { ArchiveDialog, FieldControl } from "@/components/advisory/RecordDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -130,7 +134,7 @@ function PlanDialog({
           <DialogDescription>
             {editing
               ? "Changing the lines saves a new version and keeps the old one. Notes and status change in place."
-              : "A plan is one name on one date. Each line targets an asset class or a product."}
+              : "A plan is one name on one date. Each line targets an asset class or a product. The newest active plan of a name replaces the earlier ones."}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} noValidate className="grid gap-4">
@@ -195,15 +199,25 @@ function PlanDialog({
   );
 }
 
+/** The plan against today's holdings, asked for only when it is opened. */
+function PlanAgainstActual({ clientId, planId }: { clientId: string; planId: string }) {
+  const q = useBoardsPlanVsActual(clientId, planId, undefined, { query: { meta: { silent: true } } });
+  if (q.isLoading) return <p className="text-sm text-muted-foreground" role="status">Loading…</p>;
+  if (!q.data) return <p className="text-sm text-destructive" role="alert">The comparison could not be loaded.</p>;
+  return <PlanActualTable plan={q.data.data} />;
+}
+
 function PlanCard({
-  plan, canWrite, onEdit, onArchive,
+  clientId, plan, canWrite, onEdit, onArchive,
 }: {
+  clientId: string;
   plan: PlanOut;
   canWrite: boolean;
   onEdit: () => void;
   onArchive: () => void;
 }) {
   const old = plan.status === "superseded";
+  const [actual, setActual] = useState(false);
   return (
     <article aria-label={`${plan.planName} version ${plan.versionNum}`} className={`grid gap-3 rounded-lg border p-4 ${old ? "bg-muted/30" : ""}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -212,12 +226,20 @@ function PlanCard({
           <span className="text-xs text-muted-foreground">{formatDate(plan.planDate)} · version {plan.versionNum}</span>
           <Badge variant="outline" className="font-normal">{word(PLAN_STATUS_LABEL, plan.status)}</Badge>
         </div>
-        {canWrite && !old ? (
-          <div className="flex gap-1">
-            <Button size="icon-sm" variant="ghost" aria-label={`Edit plan ${plan.planName}`} onClick={onEdit}><Pencil className="size-4" /></Button>
-            <Button size="icon-sm" variant="ghost" aria-label={`Archive plan ${plan.planName}`} onClick={onArchive}><Trash2 className="size-4" /></Button>
-          </div>
-        ) : null}
+        <div className="flex items-center gap-1">
+          {old ? null : (
+            <Button size="sm" variant="outline" aria-expanded={actual} onClick={() => setActual((v) => !v)}>
+              {actual ? "Hide actual" : "Plan against actual"}
+            </Button>
+          )}
+          <HistoryButton kind="plan" clientId={clientId} id={plan.id} name={`${plan.planName}, version ${plan.versionNum}`} />
+          {canWrite && !old ? (
+            <>
+              <Button size="icon-sm" variant="ghost" aria-label={`Edit plan ${plan.planName}`} onClick={onEdit}><Pencil className="size-4" /></Button>
+              <Button size="icon-sm" variant="ghost" aria-label={`Archive plan ${plan.planName}`} onClick={onArchive}><Trash2 className="size-4" /></Button>
+            </>
+          ) : null}
+        </div>
       </div>
       {plan.notes ? <p className="text-sm text-muted-foreground">{plan.notes}</p> : null}
       <div className="overflow-x-auto rounded-md border">
@@ -244,6 +266,7 @@ function PlanCard({
           </tbody>
         </table>
       </div>
+      {actual && !old ? <PlanAgainstActual clientId={clientId} planId={plan.id} /> : null}
     </article>
   );
 }
@@ -258,8 +281,15 @@ export function PlansTab({ clientId, canWrite }: { clientId: string; canWrite: b
     clientId, history ? { includeSuperseded: true } : undefined, { query: { meta: { silent: true } } },
   );
   // The first key part is the address, so this refreshes the plain and the with-history lists.
+  // A plan's comparison and history have addresses below that one.
+  const plansPath = String(getAdvisoryListAllocationPlansQueryKey(clientId)[0]);
   const refresh = () =>
-    qc.invalidateQueries({ queryKey: [getAdvisoryListAllocationPlansQueryKey(clientId)[0]] });
+    qc.invalidateQueries({
+      predicate: (query) => {
+        const path = String(query.queryKey[0]);
+        return path.startsWith(plansPath) || path === getBoardsActivePlansVsActualQueryKey(clientId)[0];
+      },
+    });
   const rows = q.data?.data ?? [];
 
   return (
@@ -290,7 +320,7 @@ export function PlansTab({ clientId, canWrite }: { clientId: string; canWrite: b
       ) : (
         <div className="grid gap-3">
           {rows.map((p) => (
-            <PlanCard key={p.id} plan={p} canWrite={canWrite} onEdit={() => setEditing(p)} onArchive={() => setArchiving(p)} />
+            <PlanCard key={p.id} clientId={clientId} plan={p} canWrite={canWrite} onEdit={() => setEditing(p)} onArchive={() => setArchiving(p)} />
           ))}
         </div>
       )}

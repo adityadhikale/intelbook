@@ -19,7 +19,7 @@ export interface Column<R> {
 
 export function RecordTab<R extends { id: string }>({
   title, noun, empty, rows, loading, failed, canWrite, columns, fields, toValues, nameOf,
-  onCreate, onUpdate, onArchive,
+  onCreate, onUpdate, onArchive, history, board,
 }: {
   title: string;
   /** "review note": used in buttons and dialog titles. */
@@ -36,10 +36,30 @@ export function RecordTab<R extends { id: string }>({
   onCreate: (payload: Record<string, string | null>) => Promise<void>;
   onUpdate: (id: string, payload: Record<string, string | null>, reason: string) => Promise<void>;
   onArchive: (id: string, reason: string) => Promise<void>;
+  /** The button that shows a row's status history: for everyone who can read the row. */
+  history?: (row: R) => ReactNode;
+  /** Offers the same rows in columns by status; `actions` are the row's buttons. */
+  board?: (rows: R[], actions: (row: R) => ReactNode) => ReactNode;
 }) {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<R | null>(null);
   const [archiving, setArchiving] = useState<R | null>(null);
+  const [asBoard, setAsBoard] = useState(false);
+  const actions = (row: R) => (
+    <>
+      {history?.(row)}
+      {canWrite ? (
+        <>
+          <Button size="icon-sm" variant="ghost" aria-label={`Edit ${nameOf(row)}`} onClick={() => setEditing(row)}>
+            <Pencil className="size-4" />
+          </Button>
+          <Button size="icon-sm" variant="ghost" aria-label={`Archive ${nameOf(row)}`} onClick={() => setArchiving(row)}>
+            <Trash2 className="size-4" />
+          </Button>
+        </>
+      ) : null}
+    </>
+  );
 
   return (
     <section aria-label={title} className="grid content-start gap-3">
@@ -50,12 +70,20 @@ export function RecordTab<R extends { id: string }>({
             <span className="ml-2 text-xs font-normal text-muted-foreground tabular-nums">{rows.length}</span>
           ) : null}
         </h2>
-        {canWrite ? (
-          <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
-            <Plus className="size-4" />
-            Add {noun}
-          </Button>
-        ) : null}
+        <div className="flex items-center gap-3">
+          {board ? (
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              <input type="checkbox" checked={asBoard} onChange={(e) => setAsBoard(e.target.checked)} />
+              Show as a board
+            </label>
+          ) : null}
+          {canWrite ? (
+            <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
+              <Plus className="size-4" />
+              Add {noun}
+            </Button>
+          ) : null}
+        </div>
       </div>
       {loading ? (
         <p className="text-sm text-muted-foreground" role="status">Loading…</p>
@@ -63,6 +91,8 @@ export function RecordTab<R extends { id: string }>({
         <p className="text-sm text-destructive" role="alert">This list could not be loaded.</p>
       ) : rows.length === 0 ? (
         <p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">{empty}</p>
+      ) : board && asBoard ? (
+        board(rows, actions)
       ) : (
         <div className="overflow-x-auto rounded-lg border">
           <table className="w-full border-collapse">
@@ -71,7 +101,7 @@ export function RecordTab<R extends { id: string }>({
                 {columns.map((c) => (
                   <th key={c.head} className={TH}>{c.head}</th>
                 ))}
-                {canWrite ? <th className={TH}><span className="sr-only">Actions</span></th> : null}
+                {canWrite || history ? <th className={TH}><span className="sr-only">Actions</span></th> : null}
               </tr>
             </thead>
             <tbody>
@@ -80,16 +110,7 @@ export function RecordTab<R extends { id: string }>({
                   {columns.map((c) => (
                     <td key={c.head} className={`${TD} ${c.className ?? ""}`}>{c.cell(row)}</td>
                   ))}
-                  {canWrite ? (
-                    <td className={`${TD} whitespace-nowrap`}>
-                      <Button size="icon-sm" variant="ghost" aria-label={`Edit ${nameOf(row)}`} onClick={() => setEditing(row)}>
-                        <Pencil className="size-4" />
-                      </Button>
-                      <Button size="icon-sm" variant="ghost" aria-label={`Archive ${nameOf(row)}`} onClick={() => setArchiving(row)}>
-                        <Trash2 className="size-4" />
-                      </Button>
-                    </td>
-                  ) : null}
+                  {canWrite || history ? <td className={`${TD} whitespace-nowrap`}>{actions(row)}</td> : null}
                 </tr>
               ))}
             </tbody>

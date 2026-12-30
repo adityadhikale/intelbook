@@ -283,6 +283,7 @@ class InstrumentOut(OutModel):
     sector: str | None
     crest_sector: str | None
     mf_category: str | None
+    fund_house: str | None
     plan: str | None
     option: str | None
     expense_ratio: str | None
@@ -627,6 +628,21 @@ class SectorWeightOut(OutModel):
     weight_pct: str | None
 
 
+class WeightOut(OutModel):
+    name: str
+    value: str
+    weight_pct: str | None
+
+
+class BreachOut(OutModel):
+    """One stock, sector or fund house above the limit set in Admin settings."""
+
+    kind: Literal["stock", "sector", "fund_house"]
+    name: str
+    weight_pct: str
+    limit_pct: str
+
+
 class ConcentrationOut(OutModel):
     basis: str
     gross_value: str
@@ -634,7 +650,11 @@ class ConcentrationOut(OutModel):
     top10: list[TopHoldingOut]
     largest_stock: LargestStockOut | None
     sectors: list[SectorWeightOut]
+    fund_houses: list[WeightOut]
+    single_amc_name: str | None
     single_amc_pct: str | None
+    funds_without_house: int
+    breaches: list[BreachOut]
 
 
 class ConsolidatedOut(OutModel):
@@ -649,6 +669,67 @@ class ConsolidatedOut(OutModel):
     overlaps: list[PositionOut]
     memo: list[PositionOut]
     concentration: ConcentrationOut
+
+
+class LimitsOut(OutModel):
+    stock_pct: str | None
+    sector_pct: str | None
+    fund_house_pct: str | None
+
+
+class FirmPositionOut(OutModel):
+    instrument_id: str
+    name: str
+    isin: str | None
+    asset_class: str
+    sector: str | None
+    fund_house: str | None
+    value: str
+    weight_pct: str | None
+    clients: int
+    accounts: int
+
+
+class ClientBreachOut(BreachOut):
+    client_id: str
+    client_code: str
+    client_name: str
+
+
+class FirmConcentrationOut(OutModel):
+    as_of_date: str
+    basis: str
+    gross_value: str
+    clients: int
+    instruments: int
+    limits: LimitsOut
+    positions: list[FirmPositionOut]
+    sectors: list[WeightOut]
+    fund_houses: list[WeightOut]
+    funds_without_house: int
+    breaches: list[ClientBreachOut]
+
+
+class InstrumentHolderOut(OutModel):
+    client_id: str
+    client_code: str
+    client_name: str
+    account_id: str
+    account_code: str
+    holder_name: str
+    advised: bool
+    quantity: str
+    value: str
+    invested: str | None
+    holdings_date: str | None
+
+
+class InstrumentHoldersOut(OutModel):
+    as_of_date: str
+    clients: int
+    quantity: str
+    value: str
+    holders: list[InstrumentHolderOut]
 
 
 # --- Admin: settings and audit log ---------------------------------------------------------

@@ -18,6 +18,7 @@ from pypdf import PdfReader
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.services import reports
+from app.services.daily_values import recompute
 from app.services.portfolio import today_ist
 from app.storage.file_store import FileStoreError, LocalFileStore
 from app.worker.handlers import build_handlers
@@ -41,8 +42,8 @@ from tests.test_uploads import (  # noqa: F401  (fixtures and helpers)
 )
 
 DAY = date(2026, 12, 1)
-ALL = ["cover", "summary", "allocation", "holdings", "views", "actions", "data_requests", "memo",
-       "disclaimer"]  # fmt: skip
+ALL = ["cover", "summary", "allocation", "holdings", "returns", "views", "actions", "plan_actual",
+       "data_requests", "memo", "disclaimer"]  # fmt: skip
 # Typed into the fields a report must never show.
 SECRETS = ("ABCPE1234F", "1234F", "SECRETNOTE", "SECRETSOURCE", "SECRETREASON", "SECRETRECON",
            "SECRETREF")  # fmt: skip
@@ -133,6 +134,31 @@ async def test_a_report_from_request_to_download(
         ("action-items", {"title": "Typed in part", "ownerText": "SECRETNOTE"}),
         ("action-items", {"title": "Client side", "ownerText": "The accountant"}),
         ("data-requests", {"item": "Latest bank statement"}),
+        (
+            "allocation-plans",
+            {
+                "planName": "Plan for the family",
+                "planDate": "2026-11-20",
+                "notes": "SECRETNOTE plan",
+                "lines": [
+                    {
+                        "assetClass": "equity",
+                        "targetAmountInr": "1000",
+                        "lineType": "new_money",
+                        "expectedReturnPct": "77.7",
+                        "notes": "SECRETNOTE plan line",
+                    }
+                ],
+            },
+        ),
+        (
+            "allocation-plans",
+            {
+                "planName": "Not yet",
+                "planDate": "2026-12-20",
+                "lines": [{"assetClass": "bond", "targetPct": "10"}],
+            },
+        ),
         ("reconciliation-notes", {"topic": "SECRETRECON", "note": "SECRETRECON"}),
     ):
         r = client.post(f"{BASE}/clients/{cid}/{path}", json=body, headers=tokens["analyst"])
@@ -177,6 +203,16 @@ async def test_a_report_from_request_to_download(
     assert list(sheets) == ["Cover", "Summary", "Allocation", "Holdings", "Disclaimer"]
     assert sheets["Summary"].count(1200) == 3  # the figure, the account and the total
 
+    # Returns that are still being worked out stop the report rather than show a part of them.
+    (soon,) = _ask(client, tokens, cid, sections=["returns"]).json()["data"]
+    await generate(factory, {"report_id": soon["id"]})
+    seen = client.get(f"{BASE}/reports/{soon['id']}", headers=tokens["viewer"]).json()["data"]
+    assert seen["status"] == "failed" and "still being worked out" in seen["failureDetail"]
+    await owner.execute("DELETE FROM ib_reports WHERE id = $1", uuid.UUID(soon["id"]))
+    await recompute(factory, uuid.UUID(cid))
+    await owner.execute("UPDATE ib_jobs SET status = 'done' WHERE job_type = "
+                        "'recompute_client' AND payload->>'client_id' = $1", cid)  # fmt: skip
+
     # Every section: the optional ones appear, and still nothing internal.
     r = _ask(client, tokens, cid, formats=["pdf", "xlsx"], sections=ALL, reportDate="2026-12-02")
     pdf, xlsx = r.json()["data"]
@@ -185,11 +221,14 @@ async def test_a_report_from_request_to_download(
     full = _words(_file(client, tokens, pdf["id"])).replace("\n", " ")
     book = str(_cells(_file(client, tokens, xlsx["id"])))
     for words in ("Too much in one stock", "Half in Alpha", "Trim slowly", "Sell some Alpha",
-                  "Latest bank statement", "Hold", b["name"], "as of 02-Dec-2026"):  # fmt: skip
+                  "Latest bank statement", "Hold", "Plan for the family", "Reached",
+                  b["name"], "as of 02-Dec-2026"):  # fmt: skip
         assert words in full and words in book, words
     assert full.count("Owner: CREST") == 2 and full.count("Owner:") == 3  # no user's name
     assert "Owner: The accountant" in full
     assert "are not part of this report" not in full
+    # A plan dated after the report is not shown, nor what a line is expected to return.
+    assert "Not yet" not in full + book and "77.7" not in full + book
     for secret in SECRETS:
         assert secret not in full + book + text + str(sheets), secret
 

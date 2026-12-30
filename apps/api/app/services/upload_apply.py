@@ -45,6 +45,13 @@ from app.services import accounts as accounts_service
 from app.services import clients as clients_service
 from app.services import holders as holders_service
 from app.services import investments as investments_service
+from app.services.allocation_plans import (
+    _live_lines,
+    keep_newest,
+    line_status_changes,
+    newer_active,
+    same_lines,
+)
 from app.services.audit import AuditEvent, write_audit
 from app.services.auth import AuthContext, RequestInfo
 from app.services.clients import IST
@@ -140,8 +147,9 @@ class Applier:
         return found
 
     def event(
-        self, kind: str, entity: str, entity_id: uuid.UUID, after: dict[str, Any]
-    ) -> AuditEvent:
+        self, kind: str, entity: str, entity_id: uuid.UUID, after: dict[str, Any],
+        before: dict[str, Any] | None = None,
+    ) -> AuditEvent:  # fmt: skip
         return AuditEvent(
             event_type=kind,
             entity_type=entity,
@@ -150,6 +158,7 @@ class Applier:
             batch_id=self.upload.id,
             user_id=self.auth.user.id,
             session_id=self.auth.session.id,
+            before_state=before,
             after_state=after,
             ip_address=self.ctx.ip_address,
             user_agent=self.ctx.user_agent,
@@ -682,24 +691,30 @@ async def _by_id(a: Applier, entity: str, model: Any, fields: dict[str, str], la
                 created_by=a.auth.user.id, **values,
             )  # fmt: skip
             a.db.add(obj)
+            was = None
         else:
             obj = await a.db.get(model, _uuid(row.values.get("id"), where))
             if obj is None or obj.is_deleted or obj.client_id != a.client.id:
                 raise CommitError(f"{where}: this record is no longer in IntelBook.")
             if not values:
                 continue
+            was = getattr(obj, "status", None)
             for key, value in values.items():
                 setattr(obj, key, value)
             obj.updated_at, obj.updated_by, obj.upload_id = a.now, a.auth.user.id, a.upload.id
         await a.db.flush()
-        shown = str(row.values.get(label) or "")[:SHORT]
+        after: dict[str, Any] = {
+            label: str(row.values.get(label) or "")[:SHORT], "changed": sorted(values),
+        }  # fmt: skip
+        before: dict[str, Any] | None = None
+        if added and "status" in fields.values():
+            await a.db.refresh(obj)  # the status the database gave it, when the cell was blank
+            after["status"] = obj.status
+        elif "status" in values and values["status"] != was:
+            before, after["status"] = {"status": was}, values["status"]
         await write_audit(
-            a.db,
-            a.event(
-                "CREATE" if added else "UPDATE", entity, obj.id,
-                {label: shown, "changed": sorted(values)},
-            ),
-        )  # fmt: skip
+            a.db, a.event("CREATE" if added else "UPDATE", entity, obj.id, after, before)
+        )
         a.count(f"{entity}_{'added' if added else 'updated'}")
 
 
@@ -772,6 +787,17 @@ async def _plans(a: Applier) -> None:
         numbered = [p for p in same_day if name_key(p.plan_name) == name_key(name)]
         versions = [p for p in numbered if not p.is_deleted]
         previous = next((v for v in versions if v.status != "superseded"), None)
+        old_lines = await _live_lines(a.db, previous.id) if previous is not None else []
+        newer = await newer_active(a.db, a.client.id, name, day)
+        if previous is None and versions and newer:
+            # An older plan already kept as history: a file that still has it adds nothing.
+            last = max(versions, key=lambda v: v.version_num)
+            asked = [_plan_line(a, last, x, f"{PLAN_SHEET} row {x.number}") for x in lines]
+            if same_lines(await _live_lines(a.db, last.id), asked):
+                continue
+        # A draft older than the active plan stays a draft: made active it would go straight to
+        # history, and nothing of that date would be left to edit.
+        status = "draft" if newer and previous and previous.status == "draft" else "active"
         for old in versions:
             if old.status != "superseded":
                 old.status, old.updated_at, old.updated_by = "superseded", a.now, a.auth.user.id
@@ -779,26 +805,27 @@ async def _plans(a: Applier) -> None:
         plan = AllocationPlan(
             id=uuid.uuid4(), client_id=a.client.id, plan_name=name, plan_date=day,
             version_num=max((v.version_num for v in numbered), default=0) + 1,
-            status="active", upload_id=a.upload.id, created_by=a.auth.user.id,
+            status=status, upload_id=a.upload.id, created_by=a.auth.user.id,
+            notes=previous.notes if status == "draft" and previous else None,
         )  # fmt: skip
         a.db.add(plan)
         await a.db.flush()
-        for i, line in enumerate(lines):
-            made = _plan_line(a, plan, line, f"{PLAN_SHEET} row {line.number}")
-            made.created_at = a.now + timedelta(microseconds=i)  # lists in the file's order
-            a.db.add(made)
+        made = [_plan_line(a, plan, x, f"{PLAN_SHEET} row {x.number}") for x in lines]
+        for i, new in enumerate(made):
+            new.created_at = a.now + timedelta(microseconds=i)  # lists in the file's order
+            a.db.add(new)
         await a.db.flush()
-        await write_audit(
-            a.db,
-            a.event(
-                "CREATE", "allocation_plan", plan.id,
-                {
-                    "plan": name, "plan_date": day.isoformat(), "version": plan.version_num,
-                    "lines": len(lines),
-                    "supersedes": str(previous.id) if previous is not None else None,
-                },
-            ),
-        )  # fmt: skip
+        after: dict[str, Any] = {
+            "plan": name, "plan_date": day.isoformat(), "version": plan.version_num,
+            "status": status, "lines": len(lines),
+            "supersedes": str(previous.id) if previous is not None else None,
+        }  # fmt: skip
+        if moved := await line_status_changes(a.db, old_lines, made):
+            after["lineStatus"] = moved
+        await write_audit(a.db, a.event("CREATE", "allocation_plan", plan.id, after))
+        # One active plan per name: the newest date, whichever order the file has them in.
+        for old, was, is_now in await keep_newest(a.db, a.client.id, name, a.auth.user.id, a.now):
+            await write_audit(a.db, a.event("UPDATE", "allocation_plan", old.id, is_now, was))
         a.count("plans_added" if previous is None else "plans_versioned")
 
 

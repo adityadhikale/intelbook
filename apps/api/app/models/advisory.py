@@ -20,7 +20,7 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -227,3 +227,37 @@ class ClientView(StandardColumns, Base):
         ForeignKey("ib_client_views.id", deferrable=True, initially="DEFERRED"),
     )
     upload_id: Mapped[uuid.UUID | None] = _fk("ib_uploads", nullable=True)
+
+
+class FirmView(StandardColumns, Base):
+    """CREST's view on an instrument for every client, until a client view replaces it for one.
+    It keeps its history as a client view does."""
+
+    __tablename__ = "ib_firm_views"
+    __table_args__ = (
+        CheckConstraint(_in("view", VIEWS), name="view"),
+        CheckConstraint(_in("conviction", PRIORITIES), name="conviction"),
+        CheckConstraint("target_price > 0", name="target_price"),
+        CheckConstraint("expires_on >= effective_from", name="expires_on"),
+        CheckConstraint("superseded_by IS DISTINCT FROM id", name="superseded_self"),
+        Index(
+            "uq_ib_firm_views_current",
+            "instrument_id",
+            unique=True,
+            postgresql_where=text("is_deleted = false AND superseded_by IS NULL"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = _id()
+    instrument_id: Mapped[uuid.UUID] = _fk("ib_instruments")
+    view: Mapped[str] = mapped_column(Text)
+    conviction: Mapped[str | None] = mapped_column(Text)
+    target_price: Mapped[Decimal | None] = mapped_column(Numeric(20, 4))
+    rationale: Mapped[str | None] = mapped_column(Text)
+    tags: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'"))
+    effective_from: Mapped[date] = mapped_column(Date)
+    expires_on: Mapped[date | None] = mapped_column(Date)  # the last day it holds
+    superseded_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("ib_firm_views.id", deferrable=True, initially="DEFERRED"),
+    )

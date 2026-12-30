@@ -52,6 +52,8 @@ const SECTION: Record<string, string> = {
   uploads: "Upload",
   reports: "Reports",
   performance: "Performance",
+  advisory: "Advisory",
+  consolidated: "Consolidated holdings",
 };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

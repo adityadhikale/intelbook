@@ -90,6 +90,7 @@ class Instrument(StandardColumns, Base):
     sector: Mapped[str | None] = mapped_column(Text)
     crest_sector: Mapped[str | None] = mapped_column(Text)
     mf_category: Mapped[str | None] = mapped_column(Text)
+    fund_house: Mapped[str | None] = mapped_column(Text)
     plan: Mapped[str | None] = mapped_column(Text)
     option: Mapped[str | None] = mapped_column("option", Text)
     expense_ratio: Mapped[Decimal | None] = mapped_column(Numeric(9, 6))

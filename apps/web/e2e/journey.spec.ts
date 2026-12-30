@@ -207,8 +207,19 @@ test("the other pages are accessible to an Admin", async ({ page }) => {
   await page.goto("/login");
   await expectAccessible(page, "Sign in");
   await signIn(page, users.admin);
+  // A firm view, so that the board has a row for this check and for the Viewer's.
+  await page.goto("/advisory");
+  await page.getByRole("button", { name: "Add view" }).click();
+  const adding = page.getByRole("dialog");
+  await adding.getByLabel(/^Find instrument/).fill(alpha);
+  await expect(adding.getByRole("option", { name: alpha })).toBeAttached();
+  await adding.getByLabel(/^Instrument/).selectOption({ label: alpha });
+  await expectAccessible(page, "Add firm view dialog");
+  await adding.getByRole("button", { name: "Add view" }).click();
+  await expect(page.getByRole("button", { name: `Change view on ${alpha}` })).toBeVisible();
   const pages = [
     "/dashboard", "/clients", `${clientUrl}/consolidated`, `${clientUrl}/advisory`, "/instruments", "/products",
+    "/advisory", "/advisory?tab=actions", "/advisory?tab=requests", "/advisory?tab=concentration",
     "/uploads", uploadUrl, "/reports", accountUrl, "/profile", "/admin/users", "/admin/templates", "/admin/settings",
     "/admin/audit-log", "/admin/restore",
   ];
@@ -226,7 +237,7 @@ const CHANGES =
 
 async function controls(page: Page): Promise<string[]> {
   // The advisory records arrive after the page itself.
-  if (page.url().endsWith("/advisory")) await expect(page.getByText("Dummy theme").first()).toBeVisible();
+  if (/clients\/.+\/advisory$/.test(page.url())) await expect(page.getByText("Dummy theme").first()).toBeVisible();
   const found: string[] = [];
   for (const role of ["button", "link", "menuitem"] as const) {
     for (const item of await page.getByRole(role).all()) {
@@ -247,7 +258,7 @@ test("a Viewer sees the client but nothing that changes it", async ({ page }) =>
   const instrument = await page.getByRole("link", { name: alpha }).first().getAttribute("href");
   for (const url of [
     "/dashboard", "/clients", clientUrl, accountUrl, holderUrl, `${clientUrl}/consolidated`, `${clientUrl}/advisory`,
-    "/instruments", instrument!, "/products", "/reports",
+    "/instruments", instrument!, "/products", "/reports", "/advisory", "/advisory?tab=actions", "/advisory?tab=concentration",
   ]) {
     await page.goto(url);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -265,7 +276,7 @@ test("the check for a Viewer would notice the controls of an Analyst", async ({ 
   await signIn(page, users.admin);
   for (const [url, control] of [
     [clientUrl, "Download template"], [accountUrl, "Restore 30-Nov-2026 v1"], [holderUrl, "Reveal"],
-    [`${clientUrl}/advisory`, "Archive Dummy theme"], ["/instruments", "Add instrument"], ["/uploads", "Upload file"],
+    [`${clientUrl}/advisory`, "Archive Dummy theme"], ["/instruments", "Add instrument"], ["/advisory", `Change view on ${alpha}`], ["/uploads", "Upload file"],
   ]) {
     await page.goto(url);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

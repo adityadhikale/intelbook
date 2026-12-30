@@ -59,14 +59,17 @@ def test_every_seeded_setting_is_listed_with_its_meaning(
     client: TestClient, tokens: Tokens
 ) -> None:
     rows = client.get(SETTINGS, headers=tokens["admin"]).json()["data"]
-    assert len(rows) == 17
+    assert len(rows) == 20
     assert {r["key"] for r in rows if r["editable"]} == {
         "qty_price_tolerance_pct", "pms_tieout_tolerance_pct", "pms_tieout_tolerance_abs_inr",
         "value_move_warning_pct", "account_move_warning_pct", "max_snapshot_age_days",
         "fuzzy_auto_threshold", "fuzzy_candidate_threshold", "stale_account_days",
         "stale_price_days", "upload_max_mb", "idle_timeout_minutes", "upload_review_expiry_days",
-        "boundary_tolerance_days",
+        "boundary_tolerance_days", "single_stock_limit_pct", "sector_limit_pct",
+        "fund_house_limit_pct",
     }  # fmt: skip
+    limits = {r["key"]: r["value"] for r in rows if r["key"].endswith("_limit_pct")}
+    assert set(limits.values()) == {0}  # no limit until an Admin sets one
     for row in rows:
         assert row["value"] == row["default"], row["key"]
         assert row["editable"] == (row["note"] is None)

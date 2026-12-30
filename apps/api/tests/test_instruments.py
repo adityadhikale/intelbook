@@ -84,6 +84,16 @@ def test_the_amfi_file_is_read() -> None:
     )
     assert second.plan == "regular" and second.option == "idcw" and second.isin == "INF000E01029"
     assert etf.asset_class == "etf" and bare.isin is None
+    assert [r.fund_house for r in rows] == ["Test Mutual Fund"] * 2 + ["Test ETF House"] * 2
+
+
+def test_a_fund_house_with_a_bracket_is_not_a_category() -> None:
+    row = "100009;INF000G01010;-;Test Infra Fund - Growth;10.00;16-Dec-2026"
+    text = f"Close Ended Schemes ( Income )\n\nTest Infra (IDF)\n{row}\n"
+    (fund,) = parse_amfi(text)
+    assert (fund.mf_category, fund.fund_house) == ("Income", "Test Infra (IDF)")
+    # Rows straight after a new category have no house, not the one before it.
+    assert parse_amfi(f"{text}Open Ended Schemes(Growth)\n{row}\n")[1].fund_house is None
 
 
 pytestmark = requires_db
@@ -368,6 +378,7 @@ async def test_the_loaders_fill_the_master_and_can_be_repeated(
         "direct",
         "growth",
     )
+    assert fund["fund_house"] == "Test Mutual Fund"
     etf = await owner.fetchrow("SELECT asset_class FROM ib_instruments WHERE amfi_code = '100003'")
     assert etf is not None and etf["asset_class"] == "etf"
 

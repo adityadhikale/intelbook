@@ -76,7 +76,9 @@ const consolidated = {
     basis: "Advised holdings with a positive value, without cash and payables.", grossValue: "1920.0000",
     top10Pct: "100.00", top10: [{ instrumentId: "i1", name: "Alpha Ltd", value: "1920.0000", weightPct: "100.00" }],
     largestStock: { name: "Alpha Ltd", weightPct: "100.00" },
-    sectors: [{ sector: "Textiles", value: "1920.0000", weightPct: "100.00" }], singleAmcPct: null,
+    sectors: [{ sector: "Textiles", value: "1920.0000", weightPct: "100.00" }], singleAmcPct: "34.56", singleAmcName: "Test House",
+    fundHouses: [{ name: "Test House", value: "663.5520", weightPct: "34.56" }], fundsWithoutHouse: 1,
+    breaches: [{ kind: "stock", name: "Alpha Ltd", weightPct: "100.00", limitPct: "25.00" }],
   },
 };
 
@@ -181,7 +183,11 @@ describe("Consolidated holdings", () => {
     const conc = screen.getByRole("region", { name: "Concentration" });
     expect(within(conc).getByText("Top 10 holdings")).toBeInTheDocument();
     expect(within(conc).getAllByText("100%").length).toBeGreaterThan(0);
-    expect(within(conc).getByText("Not available yet")).toBeInTheDocument();
+    expect(within(conc).getAllByText("Test House")).toHaveLength(2); // the tile and the table
+    expect(within(conc).getAllByText("34.6%")).toHaveLength(2);
+    expect(within(conc).getByText(/1 fund has no fund house recorded/)).toBeInTheDocument();
+    expect(within(within(conc).getByRole("list", { name: "Above a limit" })).getByRole("listitem"))
+      .toHaveTextContent("Single stock: Alpha Ltd 100% is above the limit of 25%");
     expect(within(conc).getByText("Textiles")).toBeInTheDocument();
 
     const advised = screen.getByRole("region", { name: "Advised holdings" });

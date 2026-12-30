@@ -1,12 +1,13 @@
 "use client";
 
 // Client Overview (PLAN.md §15 screen 5), first version: the client's details and business
-// lines and holders, with the portfolio figures from the valuation endpoint.
+// lines and holders, with the portfolio figures, the returns and the advisory work in hand.
 import { ArrowLeft, ClipboardList, FileText, Layers, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
 import { useClientsGetClient } from "@/api/generated/intelbook";
+import { ClientAdvisory } from "@/components/clients/ClientAdvisory";
 import { BusinessLineBadges, ClientStatusBadge } from "@/components/clients/ClientBadges";
 import { AccountsSection } from "@/components/accounts/AccountsSection";
 import { HoldersSection } from "@/components/holders/HoldersSection";
@@ -101,6 +102,7 @@ export function ClientOverview({ id }: { id: string }) {
 
       <PortfolioPanel clientId={c.id} />
       <ClientReturns clientId={c.id} />
+      {can("view_advisory") ? <ClientAdvisory clientId={c.id} /> : null}
 
       <section aria-label="Client details" className="rounded-lg border p-4">
         <dl className="grid grid-cols-2 gap-4 md:grid-cols-4">

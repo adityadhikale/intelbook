@@ -19,6 +19,11 @@ import {
   advisoryUpdateReconciliationNote,
   advisoryUpdateReviewNote,
   getAdvisoryListActionItemsQueryKey,
+  getBoardsActionItemHistoryQueryKey,
+  getBoardsDataRequestHistoryQueryKey,
+  getBoardsFirmActionItemsQueryKey,
+  getBoardsFirmDataRequestsQueryKey,
+  getBoardsReviewNoteHistoryQueryKey,
   getAdvisoryListDataRequestsQueryKey,
   getAdvisoryListReconciliationNotesQueryKey,
   getAdvisoryListReviewNotesQueryKey,
@@ -33,6 +38,9 @@ import type {
   ReconciliationNoteCreate, ReconciliationNoteUpdate, ReviewNoteCreate, ReviewNoteUpdate,
 } from "@/api/generated/model";
 import { RecordTab } from "@/components/advisory/RecordTab";
+import { Due, StatusBoard } from "@/components/advisory/StatusBoard";
+import { HistoryButton } from "@/components/advisory/StatusHistory";
+import { todayInIndia } from "@/components/clients/NewClientDialog";
 import { Badge } from "@/components/ui/badge";
 import {
   ACTION_STATUS_LABEL, ACTION_STATUS_OPTIONS, PRIORITY_LABEL, PRIORITY_OPTIONS,
@@ -64,6 +72,7 @@ export function ReviewNotesTab({ clientId, canWrite }: TabProps) {
       empty="No review notes yet. Add what was discussed, what was seen and what CREST suggests."
       rows={q.data?.data ?? []} loading={q.isLoading} failed={q.isError} canWrite={canWrite}
       nameOf={(r) => r.theme}
+      history={(r) => <HistoryButton kind="review" clientId={clientId} id={r.id} name={r.theme} />}
       columns={[
         { head: "Theme", cell: (r) => <span className="font-medium whitespace-normal">{r.theme}</span> },
         { head: "Status", cell: (r) => <Badge variant="outline" className="font-normal">{word(REVIEW_STATUS_LABEL, r.status)}</Badge> },
@@ -93,7 +102,7 @@ export function ReviewNotesTab({ clientId, canWrite }: TabProps) {
       }}
       onUpdate={async (id, p, reason) => {
         await advisoryUpdateReviewNote(clientId, id, { ...p, reason } as unknown as ReviewNoteUpdate);
-        await refresh();
+        await Promise.all([refresh(), qc.invalidateQueries({ queryKey: getBoardsReviewNoteHistoryQueryKey(clientId, id) })]);
       }}
       onArchive={async (id, reason) => {
         await advisoryArchiveReviewNote(clientId, id, { reason });
@@ -107,7 +116,12 @@ export function ActionPlanTab({ clientId, canWrite }: TabProps) {
   const qc = useQueryClient();
   const q = useAdvisoryListActionItems(clientId, { query: { meta: { silent: true } } });
   const notes = useAdvisoryListReviewNotes(clientId, { query: { meta: { silent: true } } });
-  const refresh = () => qc.invalidateQueries({ queryKey: getAdvisoryListActionItemsQueryKey(clientId) });
+  // The board of all clients shows the same actions.
+  const refresh = () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: getAdvisoryListActionItemsQueryKey(clientId) }),
+      qc.invalidateQueries({ queryKey: getBoardsFirmActionItemsQueryKey() }),
+    ]);
   const themes = new Map((notes.data?.data ?? []).map((n) => [n.id, n.theme]));
   // The owner is free text in this form; a change replaces a user owner with that text.
   const owner = (p: Record<string, string | null>) =>
@@ -118,6 +132,31 @@ export function ActionPlanTab({ clientId, canWrite }: TabProps) {
       empty="No actions yet. Add what needs doing, who owns it and by when."
       rows={q.data?.data ?? []} loading={q.isLoading} failed={q.isError} canWrite={canWrite}
       nameOf={(r) => r.title}
+      history={(r) => <HistoryButton kind="action" clientId={clientId} id={r.id} name={r.title} />}
+      board={(rows, actions) => (
+        <StatusBoard
+          label="Actions by status" statuses={ACTION_STATUS_LABEL} rows={rows}
+          card={(r) => {
+            const open = r.status === "not_started" || r.status === "in_progress";
+            return (
+              <>
+                <span className="font-medium">{r.title}</span>
+                <span className="text-xs">
+                  {r.dueDate ? (
+                    <Due text={formatDate(r.dueDate)} overdue={open && r.dueDate < todayInIndia()} />
+                  ) : (
+                    <span className="text-muted-foreground">{r.timing ?? "No due date"}</span>
+                  )}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {[r.ownerName, r.priority ? `${word(PRIORITY_LABEL, r.priority)} priority` : null].filter(Boolean).join(" · ") || "No owner"}
+                </span>
+                <span className="flex">{actions(r)}</span>
+              </>
+            );
+          }}
+        />
+      )}
       columns={[
         { head: "Action", cell: (r) => <span className="font-medium whitespace-normal">{r.title}</span> },
         { head: "Status", cell: (r) => <Badge variant="outline" className="font-normal">{word(ACTION_STATUS_LABEL, r.status)}</Badge> },
@@ -150,7 +189,7 @@ export function ActionPlanTab({ clientId, canWrite }: TabProps) {
       }}
       onUpdate={async (id, p, reason) => {
         await advisoryUpdateActionItem(clientId, id, { ...owner(p), reason } as unknown as ActionItemUpdate);
-        await refresh();
+        await Promise.all([refresh(), qc.invalidateQueries({ queryKey: getBoardsActionItemHistoryQueryKey(clientId, id) })]);
       }}
       onArchive={async (id, reason) => {
         await advisoryArchiveActionItem(clientId, id, { reason });
@@ -163,13 +202,18 @@ export function ActionPlanTab({ clientId, canWrite }: TabProps) {
 export function DataRequestsTab({ clientId, canWrite }: TabProps) {
   const qc = useQueryClient();
   const q = useAdvisoryListDataRequests(clientId, { query: { meta: { silent: true } } });
-  const refresh = () => qc.invalidateQueries({ queryKey: getAdvisoryListDataRequestsQueryKey(clientId) });
+  const refresh = () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: getAdvisoryListDataRequestsQueryKey(clientId) }),
+      qc.invalidateQueries({ queryKey: getBoardsFirmDataRequestsQueryKey() }),
+    ]);
   return (
     <RecordTab
       title="Data requests" noun="request"
       empty="No data requests. Add what CREST still needs from the client."
       rows={q.data?.data ?? []} loading={q.isLoading} failed={q.isError} canWrite={canWrite}
       nameOf={(r) => r.item}
+      history={(r) => <HistoryButton kind="request" clientId={clientId} id={r.id} name={r.item} />}
       columns={[
         { head: "Item", cell: (r) => <span className="font-medium whitespace-normal">{r.item}</span> },
         { head: "Status", cell: (r) => <Badge variant="outline" className="font-normal">{word(REQUEST_STATUS_LABEL, r.status)}</Badge> },
@@ -194,7 +238,7 @@ export function DataRequestsTab({ clientId, canWrite }: TabProps) {
       }}
       onUpdate={async (id, p, reason) => {
         await advisoryUpdateDataRequest(clientId, id, { ...p, reason } as unknown as DataRequestUpdate);
-        await refresh();
+        await Promise.all([refresh(), qc.invalidateQueries({ queryKey: getBoardsDataRequestHistoryQueryKey(clientId, id) })]);
       }}
       onArchive={async (id, reason) => {
         await advisoryArchiveDataRequest(clientId, id, { reason });

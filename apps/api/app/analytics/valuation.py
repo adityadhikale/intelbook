@@ -40,6 +40,9 @@ class Line:
     value: Decimal
     advised: bool
     price: Marked | None = None  # how the value was found; None: as entered
+    invested_native: Decimal | None = None  # the cost in the holding's own currency
+    fx_rate: Decimal | None = None  # rupees for one unit of it, as `invested` was worked out
+    fund_house: str | None = None
 
 
 @dataclass(frozen=True)

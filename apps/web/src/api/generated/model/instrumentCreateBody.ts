@@ -20,6 +20,7 @@ export interface InstrumentCreateBody {
   currency?: string;
   exchange?: string | null;
   expenseRatio?: number | string | null;
+  fundHouse?: string | null;
   isin?: string | null;
   mfCategory?: string | null;
   /**

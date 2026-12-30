@@ -247,7 +247,8 @@ async def create(
     await db.flush()
     await db.refresh(obj)  # the columns the database filled in
     await _bump(db, client)
-    keys = sorted(k for k in _shown(entity, values))
+    # The first status is always recorded: the status history starts with it.
+    keys = sorted(_shown(entity, values) | ({"status"} & set(spec.fields)))
     after = _state(spec, obj, keys)
     after["textSet"] = sorted(k for k in values if k in spec.text and values[k] is not None)
     await write_audit(db, _event(ctx, auth, "CREATE", entity, obj, None, after, None))

@@ -7,6 +7,7 @@ from app.models.advisory import (
     AllocationPlanLine,
     ClientView,
     DataRequest,
+    FirmView,
     ReconciliationNote,
     ReviewNote,
 )
@@ -48,6 +49,7 @@ __all__ = [
     "DailyValue",
     "DataRequest",
     "FeeSchedule",
+    "FirmView",
     "FxRate",
     "Holder",
     "HoldingLine",

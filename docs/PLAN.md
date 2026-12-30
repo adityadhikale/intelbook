@@ -1,4 +1,4 @@
-# IntelBook — Product Requirements & Technical Plan (v1.17)
+# IntelBook — Product Requirements & Technical Plan (v1.18)
 
 Internal portfolio data platform for CREST. Single source of truth for the development team: product scope, data model, template, flows, architecture, security, testing and delivery plan.
 
@@ -28,6 +28,7 @@ Internal portfolio data platform for CREST. Single source of truth for the devel
 | **1.15** | **29-Dec-2026** | **CREST** | **Returns of clients, products and the firm: the manager's fees are already in PMS and fund values and the return after fees takes off CREST's fee; a new account is new money at its first value; how returns add up over accounts, holdings and asset classes; which account belongs to which product; `ib_performance_cache` also holds the dates covered and the cautions (§12.6, §18.9).** |
 | **1.16** | **30-Dec-2026** | **CREST** | **Where returns add up several accounts, holdings older than a recorded flow are used, with the flow added, on the day another account starts or closes, and the return is labelled estimated (§12.3).** |
 | **1.17** | **30-Dec-2026** | **CREST** | **How XIRR is shown; a change of exchange rate is not money put in or taken out; foreign holdings also show their return in their own currency; product NAVs are entered in the portal and do not yet value holdings (§12.6). Migration 0026.** |
+| **1.18** | **30-Dec-2026** | **CREST** | **Advisory portal: Analysts and Admins write firm views; how a plan is compared with the holdings; one active plan per name, the one with the newest date; status history; fund house of an instrument, concentration across clients and limits with warnings; the report sections "Returns against the benchmark" and "Allocation plan against actual" (M6, M7, M10, §15, §16, §17.2, §18.6, §18.8, §18.10). Migration 0027.** |
 
 ### 0.2 How to read this document
 
@@ -363,11 +364,11 @@ Each module states what it does, why, who uses it, its requirements, and success
 **What.** Master list of securities; ISIN is the primary identifier where one exists. Aliases store spelling variants and learned matches.
 
 **Requirements.**
-- `ib_instruments`: isin (unique where present), name, short_name, asset_class (§9.4), sub_class, nse_symbol, bse_code, amfi_code, ticker (US), exchange, country, currency, sector, crest_sector, mf_category, plan (`direct`/`regular`), option (`growth`/`idcw`), expense_ratio, status (`active`, `unverified`, `delisted`, `merged`), merged_into_id, verified_by/at, source.
+- `ib_instruments`: isin (unique where present), name, short_name, asset_class (§9.4), sub_class, nse_symbol, bse_code, amfi_code, ticker (US), exchange, country, currency, sector, crest_sector, mf_category, fund_house (from the AMFI list, or entered by an Admin), plan (`direct`/`regular`), option (`growth`/`idcw`), expense_ratio, status (`active`, `unverified`, `delisted`, `merged`), merged_into_id, verified_by/at, source.
 - `ib_instrument_aliases`: instrument_id, alias_normalised, alias_type (`name`, `symbol`, `scheme_code`, `old_name`, `ticker`), confirmed_by, source_upload_id. Unique on (alias_normalised, alias_type).
 - **Matching order** (§10.6): exact ISIN → exact NSE symbol / BSE code / AMFI code / ticker → exact normalised alias → fuzzy name (rapidfuzz `token_sort_ratio`) → manual pick or create.
 - Unmatched instruments the user chooses to create are inserted with `status = unverified` on commit and appear in the data-steward queue.
-- **Merge tool** (Admin): merge record A into B; all holding lines, views, prices and aliases of A are repointed to B in one transaction; A becomes `merged` with `merged_into_id = B`; A's names become aliases of B; audited `INSTRUMENT_MERGE`. Reads follow the merge chain.
+- **Merge tool** (Admin): merge record A into B; all holding lines, views, prices and aliases of A are repointed to B in one transaction (where both have a current firm or client view, B keeps its own and A's becomes history); A becomes `merged` with `merged_into_id = B`; A's names become aliases of B; audited `INSTRUMENT_MERGE`. Reads follow the merge chain.
 - Seeded in Phase 1 from the NSE equity list, BSE scrip master and AMFI scheme master (with ISINs); refreshed weekly from Phase 2.
 - Changing an instrument's asset class is Admin-only and triggers a recompute for affected clients.
 
@@ -388,8 +389,12 @@ Each module states what it does, why, who uses it, its requirements, and success
 **Requirements.**
 - Phase 1: all items are stored from the template and listed/edited in simple tables on the client page.
 - Phase 3: firm views board, action-plan board by status, plan vs actual (target vs current advised holdings per product/asset class, e.g. "ARGA ₹1 Cr planned by 10-Dec, not yet deployed").
-- History: views use a `superseded_by` chain; status changes of notes, actions and plan lines are logged in the audit log with who/when.
-- Allocation plan: Plan Name + Plan Date identifies one plan version; uploading a new Plan Date for the same name creates a new version and marks the previous one `superseded`.
+- **Firm views** are written by Analysts and Admins (§31 item 8). An instrument has one current firm view; a change makes a new one. The view in force for a client is the client view, else the firm view while it has not expired.
+- **Plan vs actual.** Only advised holdings count. A target % is a share of the client's total advised value. A target amount means, for `new money` and `switch`, the amount to be **added**: the rise in invested amount since the plan date; for `rebalance`, `hold` or no type, the **total** to be held. An account first recorded after the plan date counts as added, and is named. A line is `reached` within 1% of its amount (at least ₹1) or within 0.5 points of its %; where a line has both, the amount decides. Holdings without a cost make an added amount "not known"; cash and payables count at their value. Lines with exactly the same target share the actual: lines marked deployed first, then by deploy-by date. A line past its deploy-by date that is not reached is overdue, unless it is marked deployed or dropped or its amount is not known.
+- **Boards across clients** show every open action and data request, and the finished ones of the last 30 days.
+- **Concentration.** For each client, and for all clients together: single stock, sector and fund house, as shares of advised holdings with a positive value, without cash and payables. An Admin sets the limits (§18.10); 0 means no limit. A share above a limit is shown as a warning on the client's consolidated page and on `/advisory`; nothing is blocked.
+- History: views use a `superseded_by` chain; status changes of notes, actions and plan lines are logged in the audit log with who/when. They are shown as a status history on the record; the reason of a change is shown to Analysts and Admins only.
+- Allocation plan: Plan Name + Plan Date identifies one plan version; uploading a new Plan Date for the same name creates a new version and marks the previous one `superseded`. A client therefore has one active plan per name, the one with the newest date, from uploads and from the portal. A draft replaces nothing until it is made active, and a plan older than the active one can only be saved as a draft.
 - Equity sheet column "CREST View" sets the **client view** for that instrument; firm views are maintained in the portal only.
 
 ### M8 — Products and Fees
@@ -426,6 +431,7 @@ Each module states what it does, why, who uses it, its requirements, and success
 - Sections: Cover; Portfolio summary; Allocation by asset class, sleeve and holder; Holdings by account; Returns vs benchmark (Phase 2+); Advisory views and review notes; Action plan; Allocation plan vs actual (Phase 3); Information still needed (data requests); Held outside CREST advice (non-advised memo, optional, off by default); Disclaimer.
 - On by default: Cover, Portfolio summary, Allocation, Holdings by account, Disclaimer. The Cover and the Disclaimer are in every report. The rest is chosen each time.
 - Client views show the view and its date, not the rationale. In the action plan an IntelBook user is shown as "CREST". Review notes that are closed, dropped actions and received or closed data requests are left out. These sections keep no history, so they show the day the report is made and say so.
+- Returns against the benchmark and Allocation plan against actual are off by default. A report with returns is not made while returns are being worked out. The plan section shows the active plans dated on or before the report date, without notes and expected returns. Firm views are never in a report.
 - The summary names accounts with no holdings by the report date and accounts with old holdings, and says when holdings outside CREST advice are left out.
 - Until compliance approves the disclaimer text, every page and sheet says "Draft: disclaimer pending approval". The text is part of the release.
 - **Never included**: reconciliation notes, internal notes (including the Notes and Source of a holding), account numbers, audit data, source file links, user names other than the generating user, full PAN (last 4 only).
@@ -1173,7 +1179,7 @@ Conventions on all screens: Indian number format (1,00,00,000) with a ₹ / ₹ 
 | 5 | Client Overview | `/clients/[id]` | All | KPI tiles: advised net worth, invested, P&L, return on cost, XIRR (Phase 2); breakdown by sleeve, holder and asset class; account directory with type, provider, as-of date, advised status; non-advised memo block; returns table vs benchmark (Phase 2); value-over-time chart (Phase 2); allocation donut; plan vs actual (Phase 3); open action items; data requests; report archive. Buttons: **Download template** (3 options), **Upload template**, **Generate report**. |
 | 6 | Account page | `/clients/[id]/accounts/[accountId]` | All | Holdings grid (sortable, filterable by asset class, column chooser, export CSV for Admin/Analyst); snapshot timeline with version picker; diff between two dates or versions; uploads that changed it; PMS summary and tie-out status; cash flows; fee terms with history; product link; in-portal edit icons (Admin/Analyst). |
 | 7 | Holder page | `/clients/[id]/holders/[holderId]` | All | Holder details (PAN masked; Admin reveal button), accounts, totals |
-| 8 | Consolidated holdings | `/clients/[id]/consolidated` | All | Same instrument across accounts and holders; overlap list; concentration (top 10, single-stock %, single-AMC %, sector) |
+| 8 | Consolidated holdings | `/clients/[id]/consolidated` | All | Same instrument across accounts and holders; overlap list; concentration (top 10, single-stock %, single-AMC %, sector, fund house) with warnings above the limits |
 | 9 | Client advisory | `/clients/[id]/advisory` | All (reconciliation tab Admin/Analyst) | Tabs: Views, Review notes, Action plan (list; board from Phase 3), Allocation plans (versions; plan vs actual Phase 3), Data requests, Reconciliation notes |
 | 10 | Client performance | `/clients/[id]/performance` | All (Phase 2) | Returns by period and level, gross/net toggle, benchmark comparison, method and data-quality labels |
 | 11 | Client uploads | `/clients/[id]/uploads` | Admin/Analyst | Uploads of this client |
@@ -1181,7 +1187,7 @@ Conventions on all screens: Indian number format (1,00,00,000) with a ₹ / ₹ 
 | 13 | Products | `/products`, `/products/[id]` | All | Product list; product page: total AUM, investing clients with amount / return / fee terms, NAV history, aggregate return (Phase 2) |
 | 14 | Uploads | `/uploads` | Admin/Analyst | All uploads (who, when, client, status, counts); click → review screen or committed diff |
 | 15 | Review screen | `/uploads/[uploadId]/review` | Admin/Analyst | §10.3 |
-| 16 | Advisory (firm) | `/advisory` | All | Firm views board (Phase 3), action items due across clients, open data requests across clients |
+| 16 | Advisory (firm) | `/advisory` | All | Firm views board (Phase 3), action items across clients by status, open data requests across clients, concentration across clients and clients above a limit |
 | 17 | Reports | `/reports` | All | Generate (client, date, sections, format); archive across clients with filters |
 | 18 | Admin | `/admin/users`, `/admin/products`, `/admin/instruments`, `/admin/templates`, `/admin/settings`, `/admin/audit-log`, `/admin/restore`, `/admin/market-data` | Admin (market-data read-only for Analyst) | M11 |
 | 19 | Profile | `/profile` | All | Name, change password, MFA enrol/disable (not for Admins), active sessions with "sign out everywhere" |
@@ -1339,11 +1345,15 @@ Failure: {"isSuccess": false, "message": "Readable summary", "data": null,
 |---|---|---|---|
 | GET / POST | `/views/firm` | List / create firm view | All / Analyst+ |
 | PUT / DELETE | `/views/firm/{id}` | Supersede / soft delete | Analyst+ |
-| GET / POST / PUT / DELETE | `/clients/{id}/views[/{view_id}]` | Client views | All / Analyst+ |
+| GET / POST / PUT / DELETE | `/clients/{id}/client-views[/{view_id}]` | Client views | All / Analyst+ |
+| GET | `/clients/{id}/views` | The view in force on every holding: client view, else firm view | All |
+| GET | `/firm/action-items`, `/firm/data-requests` | Actions and data requests of all clients | All |
+| GET | `/clients/{id}/{review-notes,action-items,data-requests,allocation-plans}/{item_id}/history` | Status history (reasons for Analyst+ only) | All |
 | GET / POST / PUT / DELETE | `/clients/{id}/review-notes[/{note_id}]` | Review notes | All / Analyst+ |
 | GET / POST / PUT / DELETE | `/clients/{id}/action-items[/{item_id}]` | Action items | All / Analyst+ |
 | GET / POST / PUT / DELETE | `/clients/{id}/allocation-plans[/{plan_id}]` | Plans with lines | All / Analyst+ |
 | GET | `/clients/{id}/allocation-plans/{plan_id}/vs-actual` | Plan vs actual (Phase 3) | All |
+| GET | `/clients/{id}/plans-vs-actual?date=` | Every active plan vs actual | All |
 | GET / POST / PUT / DELETE | `/clients/{id}/data-requests[/{req_id}]` | Data requests | All / Analyst+ |
 | GET / POST / PUT / DELETE | `/clients/{id}/reconciliation-notes[/{note_id}]` | Internal notes | Analyst+ |
 
@@ -1368,6 +1378,8 @@ Failure: {"isSuccess": false, "message": "Readable summary", "data": null,
 | GET | `/clients/{id}/consolidated?date=` | Consolidated holdings, overlap, concentration | All |
 | GET | `/clients/{id}/performance?level=&periods=&basis=` | Returns (Phase 2) | All |
 | GET | `/products/{id}/performance` | Product aggregate (Phase 2) | All |
+| GET | `/firm/concentration` | Concentration across clients, and clients above a limit | All |
+| GET | `/instruments/{id}/holders` | Which clients hold an instrument, and how much | All |
 | GET | `/firm/dashboard` | Firm KPIs, alerts (basic in Phase 1, full in Phase 2) | All |
 
 **Reports**
@@ -1600,7 +1612,7 @@ ib_instruments
                                       'offshore_fund','aif','bond','fd','nps','cash','payable','structured','other')
   sub_class TEXT, nse_symbol TEXT, bse_code TEXT, amfi_code TEXT, ticker TEXT, exchange TEXT
   country CHAR(2) DEFAULT 'IN', currency CHAR(3) NOT NULL DEFAULT 'INR'
-  sector TEXT, crest_sector TEXT, mf_category TEXT, plan TEXT, option TEXT, expense_ratio NUMERIC(9,6)
+  sector TEXT, crest_sector TEXT, mf_category TEXT, fund_house TEXT, plan TEXT, option TEXT, expense_ratio NUMERIC(9,6)
   status TEXT NOT NULL CHECK IN ('active','unverified','delisted','merged')
   merged_into_id UUID FK ib_instruments
   verified_by UUID FK, verified_at TIMESTAMPTZ
@@ -1670,7 +1682,7 @@ ib_firm_views
   view TEXT CHECK IN ('buy','accumulate','hold','reduce','sell','watch','avoid')
   conviction TEXT CHECK IN ('high','medium','low'), target_price NUMERIC(20,4)
   rationale TEXT, tags TEXT[], effective_from DATE NOT NULL, expires_on DATE
-  superseded_by UUID FK ib_firm_views
+  superseded_by UUID FK ib_firm_views         -- one current row per instrument (UNIQUE WHERE superseded_by IS NULL AND NOT is_deleted)
   [std]
 ib_client_views        id, client_id FK, instrument_id FK, view, rationale, effective_from, superseded_by, upload_id, [std]
 ib_review_notes        id, client_id FK, theme TEXT NOT NULL, scope TEXT, observation TEXT, direction TEXT,
@@ -1763,6 +1775,7 @@ ib_performance_cache    entity_type TEXT, entity_id UUID, period_code TEXT, as_o
 | stale_account_days | 35 | Firm Home, health dot |
 | stale_price_days | 5 | Valuation |
 | boundary_tolerance_days | 7 | Returns |
+| single_stock_limit_pct / sector_limit_pct / fund_house_limit_pct | 0 (no limit) | Concentration warnings (M7) |
 | upload_review_expiry_days | 14 | M4 |
 | upload_max_mb / upload_max_rows | 25 / 20000 | E-002 |
 | idle_timeout_minutes | 120 | M1 |
@@ -2601,7 +2614,7 @@ Per Appendix B.
 | 6 | Report branding and compliance-approved disclaimer | Compliance | First client report |
 | 7 | Budget approval: Stage 1 ≈ US$150–400 / month; Stage 2 Azure ≈ US$280–440 / month (§21.4) | Management | Phase 0 (Stage 1); gate (Stage 2) |
 | 10 | Stage 1 data-residency sign-off (API in Render Singapore) | Compliance | Before first real client data |
-| 8 | Whether Analysts may write firm views or only Admins (default here: Analysts may) | Head of research | Phase 3 |
+| 8 | ~~Whether Analysts may write firm views~~ agreed 30-Dec-2026: Analysts and Admins may. Still open: the concentration limits (none set until given) | Head of research | Phase 3 |
 | 9 | Office IP addresses / VPN for the ingress allow-list | IT | Phase 1 go-live |
 
 ---

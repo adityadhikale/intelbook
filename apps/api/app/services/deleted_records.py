@@ -34,6 +34,7 @@ from app.models.advisory import (
     AllocationPlanLine,
     ClientView,
     DataRequest,
+    FirmView,
     ReconciliationNote,
     ReviewNote,
 )
@@ -42,7 +43,7 @@ from app.models.holder import Holder
 from app.models.instrument import Instrument, InstrumentAlias
 from app.models.product import ClientInvestment, Product
 from app.models.user import User
-from app.services.allocation_plans import _versions
+from app.services.allocation_plans import _active, _versions
 from app.services.audit import AuditEvent, write_audit
 from app.services.auth import AuthContext, RequestInfo, require_recent_mfa
 from app.services.clients import _constraint, _lock_user
@@ -53,7 +54,7 @@ from app.services.products import same_name
 EntityType = Literal[
     "client", "client_business_line", "holder", "account", "client_investment", "product",
     "instrument_alias", "review_note", "action_item", "data_request", "reconciliation_note",
-    "allocation_plan", "client_view",
+    "allocation_plan", "client_view", "firm_view",
 ]  # fmt: skip
 
 
@@ -124,6 +125,8 @@ async def _check_plan(db: AsyncSession, row: AllocationPlan) -> None:
         # The name is compared as the portal does, so in any case or spacing.
         if other.id != row.id and not other.is_deleted and other.status != "superseded":
             raise _taken("allocation_plan")
+    if row.status == "active" and await _active(db, row.client_id, name):
+        raise _taken("allocation_plan")  # one active plan per name, on any date (M7)
 
 
 async def _check_action(db: AsyncSession, row: ActionItem) -> None:
@@ -212,13 +215,18 @@ KINDS: dict[str, Kind] = {
         + func.to_char(AllocationPlan.plan_date, "DD-Mon-YYYY")
         + " (version " + cast(AllocationPlan.version_num, String) + ")",
         client_id=AllocationPlan.client_id, check=_check_plan,
-        taken="A live plan has the same name and date. Archive it first.",
+        taken="A live plan has the same name. Archive it first.",
     ),
     "client_view": Kind(
         "Client view", ClientView, Instrument.name + ": " + _words(ClientView.view),
         joins=((Instrument, Instrument.id == ClientView.instrument_id),),
         client_id=ClientView.client_id,
         taken="The client already has a current view on this instrument. Remove it first.",
+    ),
+    "firm_view": Kind(
+        "Firm view", FirmView, Instrument.name + ": " + _words(FirmView.view),
+        joins=((Instrument, Instrument.id == FirmView.instrument_id),),
+        taken="There is already a current firm view on this instrument. Remove it first.",
     ),
 }  # fmt: skip
 
@@ -228,7 +236,7 @@ CONFLICTS = frozenset(
         "ix_ib_client_business_lines_client_id_business_line", PAN_CONSTRAINT,
         "uq_ib_client_investments_account_product_start_live", "uq_ib_products_name_live",
         "uq_ib_instrument_aliases_alias_live", "uq_ib_allocation_plans_live",
-        "uq_ib_client_views_current",
+        "uq_ib_client_views_current", "uq_ib_firm_views_current",
     }
 )  # fmt: skip
 

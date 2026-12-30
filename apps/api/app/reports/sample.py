@@ -75,6 +75,21 @@ def sample() -> Report:
         rows=[("Reduce Sample Company 1", "CREST", DAY, "Not started")],
         blocks=True,
     )
+    returns = Table(
+        columns=(Column("Period", width=2.2), Column("From", "date", 1.2),
+                 Column("To", "date", 1.2), Column("Before CREST fee", "percent", 1.3),
+                 Column("After CREST fee", "percent", 1.3), Column("Benchmark", "percent", 1.2)),
+        rows=[("1 year", date(2025, 12, 31), DAY, Decimal("14.20"), Decimal("13.05"),
+               Decimal("11.90"))],
+        title="Sample Family",
+    )  # fmt: skip
+    plan = Table(
+        columns=(Column("Planned for", width=2), Column("Type", width=1.1),
+                 Column("Deploy by", "date", 1.2), Column(f"Target {RUPEES}", "money", 1.4),
+                 Column(f"So far {RUPEES}", "money", 1.4), Column("State", width=1.3)),
+        rows=[("Sample Fund", "New money", DAY, Decimal(10000000), Decimal(4000000), "Partly")],
+        title="Sample plan, 01-Oct-2026",
+    )  # fmt: skip
     needed = Table(
         columns=(Column("Information needed", width=4), Column("Due", "date")),
         rows=[("Latest bank statement", DAY)],
@@ -122,8 +137,10 @@ def sample() -> Report:
                 ],
             ),
             _holdings("holdings", 45),
+            Section("returns", [returns]),
             Section("views", [note]),
             Section("actions", [action]),
+            Section("plan_actual", [plan]),
             Section("data_requests", [needed]),
             _holdings("memo", 3),
             disclaimer_section(),

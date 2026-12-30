@@ -11,6 +11,9 @@ from app.analytics.valuation import HUNDRED, ZERO, Line
 
 TOP_N = 10
 UNCLASSIFIED = "Unclassified"
+NO_HOUSE = "No fund house recorded"
+# Funds that a fund house runs: one of these without a fund house is counted as missing.
+FUND_CLASSES = ("mutual_fund", "etf")
 # Asset classes that are single stocks, for the single-stock concentration.
 STOCK_CLASSES = ("equity", "unlisted_equity", "us_equity")
 # Cash and payables are one instrument per type shared by every account: they are not an
@@ -27,6 +30,7 @@ class Position:
     isin: str | None
     asset_class: str
     sector: str | None
+    fund_house: str | None = None
     value: Decimal = ZERO
     quantity: Decimal = ZERO
     invested: Decimal = ZERO
@@ -54,8 +58,9 @@ def consolidate(lines: list[Line]) -> list[Position]:
         pos = by_instrument.get(line.instrument_id)
         if pos is None:
             pos = by_instrument[line.instrument_id] = Position(
-                line.instrument_id, line.instrument_name, line.isin, line.asset_class, line.sector
-            )
+                line.instrument_id, line.instrument_name, line.isin, line.asset_class,
+                line.sector, line.fund_house,
+            )  # fmt: skip
         pos.lines.append(line)
         pos.value += line.value
         pos.quantity += line.quantity
@@ -104,3 +109,76 @@ def sector_weights(positions: list[Position]) -> list[tuple[str, Decimal]]:
             key = pos.sector or UNCLASSIFIED
             out[key] = out.get(key, ZERO) + pos.value
     return sorted(out.items(), key=lambda kv: (-kv[1], kv[0].casefold()))
+
+
+def fund_house_weights(positions: list[Position]) -> list[tuple[str, Decimal]]:
+    """The value per fund house, largest first. Names that differ only in case or spaces are
+    one house; funds without one are together under `NO_HOUSE`."""
+    out: dict[str, Decimal] = {}
+    shown: dict[str, str] = {}
+    for pos in positions:
+        name = " ".join((pos.fund_house or "").split())
+        if pos.value <= 0 or not (name or pos.asset_class in FUND_CLASSES):
+            continue
+        name = name or NO_HOUSE
+        key = name.casefold()
+        shown.setdefault(key, name)
+        out[key] = out.get(key, ZERO) + pos.value
+    return sorted(
+        ((shown[key], value) for key, value in out.items()),
+        key=lambda kv: (-kv[1], kv[0].casefold()),
+    )
+
+
+@dataclass(frozen=True)
+class Limits:
+    """The largest share one thing may have, in percentage points; zero: no limit."""
+
+    stock: Decimal = ZERO
+    sector: Decimal = ZERO
+    fund_house: Decimal = ZERO
+
+
+@dataclass(frozen=True)
+class Breach:
+    kind: str  # stock, sector or fund_house
+    name: str
+    share: Decimal
+    limit: Decimal
+
+
+@dataclass(frozen=True)
+class Concentration:
+    """Positions with a positive value, without cash and payables, and the shares of it."""
+
+    held: list[Position]
+    gross: Decimal
+    sectors: list[tuple[str, Decimal]]
+    houses: list[tuple[str, Decimal]]
+    funds_without_house: int
+    breaches: list[Breach]
+
+
+def concentration(positions: list[Position], limits: Limits) -> Concentration:
+    held = [p for p in positions if p.value > 0 and p.asset_class not in BALANCE_CLASSES]
+    gross = sum((p.value for p in held), ZERO)
+    sectors, houses = sector_weights(held), fund_house_weights(held)
+    stocks = [(p.name, p.value) for p in held if p.asset_class in STOCK_CLASSES]
+    breaches = []
+    for kind, limit, rows in (
+        ("stock", limits.stock, stocks),
+        ("sector", limits.sector, sectors),
+        ("fund_house", limits.fund_house, houses),
+    ):
+        for name, value in rows:
+            part = share(value, gross)
+            # What is not classified is not one sector or one house.
+            known = name not in (UNCLASSIFIED, NO_HOUSE)
+            if known and limit > 0 and part is not None and part > limit:
+                breaches.append(Breach(kind, name, part, limit))
+    missing = sum(1 for p in held if p.asset_class in FUND_CLASSES and not _named(p.fund_house))
+    return Concentration(held, gross, sectors, houses, missing, breaches)
+
+
+def _named(value: str | None) -> bool:
+    return bool(value and value.strip())

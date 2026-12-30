@@ -16,6 +16,7 @@ import { FormError } from "@/components/common/FormField";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatDateTime } from "@/lib/format";
+import { refreshViewsAndConcentration } from "@/lib/refresh";
 import { useAuthStore } from "@/stores/authStore";
 
 /** A value as read-only text: "On", "Off" or 20,000. */
@@ -50,6 +51,7 @@ export function SettingsAdmin() {
         toast.success(result.message);
         queryClient.setQueryData(getAdminSettingsListSettingsQueryKey(), result);
         setTyped({});
+        void refreshViewsAndConcentration(queryClient); // the limits
         // This tab follows a new idle limit at once; others at their next activity.
         const { me, setMe } = useAuthStore.getState();
         const idle = result.data.find((s) => s.key === "idle_timeout_minutes")?.value;

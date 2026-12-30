@@ -9,6 +9,7 @@ import { Fragment, useState } from "react";
 import { useClientsGetClient, usePortfolioClientConsolidated } from "@/api/generated/intelbook";
 import type { PositionOut } from "@/api/generated/model";
 import { AsOfDate, useAsOfDate } from "@/components/portfolio/AsOfDate";
+import { Breaches, Weights, WithoutHouse } from "@/components/portfolio/Concentration";
 import { PricingNote } from "@/components/portfolio/PricingNote";
 import { Badge } from "@/components/ui/badge";
 import { formatDate, formatNumber } from "@/lib/format";
@@ -192,6 +193,7 @@ export function ConsolidatedView({ clientId }: { clientId: string }) {
           <section aria-label="Concentration" className="grid gap-3">
             <h2 className="text-base font-semibold">Concentration</h2>
             <p className="text-xs text-muted-foreground">{conc.basis}</p>
+            <Breaches rows={conc.breaches} />
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <div className="grid gap-1 rounded-lg border p-4">
                 <span className="text-xs text-muted-foreground">Top 10 holdings</span>
@@ -204,40 +206,21 @@ export function ConsolidatedView({ clientId }: { clientId: string }) {
               </div>
               <div className="grid gap-1 rounded-lg border p-4">
                 <span className="text-xs text-muted-foreground">Single fund house</span>
-                <span className="text-xl font-semibold">
-                  {conc.singleAmcPct ? percent(conc.singleAmcPct, 1) : "Not available yet"}
+                <span className="text-xl font-semibold tabular-nums">{percent(conc.singleAmcPct, 1)}</span>
+                <span className="truncate text-xs text-muted-foreground">
+                  {conc.singleAmcName ?? (conc.fundsWithoutHouse > 0 ? "No fund house recorded" : "No fund held")}
                 </span>
-                {conc.singleAmcPct ? null : (
-                  <span className="text-xs text-muted-foreground">Instruments carry no fund house</span>
-                )}
               </div>
               <div className="grid gap-1 rounded-lg border p-4">
                 <span className="text-xs text-muted-foreground">Sectors</span>
                 <span className="text-xl font-semibold tabular-nums">{conc.sectors.length}</span>
               </div>
             </div>
-            {conc.sectors.length > 0 ? (
-              <div className="overflow-x-auto rounded-lg border">
-                <table className="w-full border-collapse">
-                  <thead>
-                    <tr className="border-b bg-muted/60">
-                      <th className={TH}>Sector</th>
-                      <th className={THR}>Value</th>
-                      <th className={THR}>Share</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {conc.sectors.map((s) => (
-                      <tr key={s.sector} className="border-b last:border-0">
-                        <td className={TD}>{s.sector}</td>
-                        <td className={TDR}>{rupees(s.value)}</td>
-                        <td className={TDR}>{percent(s.weightPct, 1)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : null}
+            <WithoutHouse count={conc.fundsWithoutHouse} />
+            <div className="grid gap-3 lg:grid-cols-2">
+              <Weights head="Sector" rows={conc.sectors.map((s) => ({ ...s, name: s.sector }))} />
+              <Weights head="Fund house" rows={conc.fundHouses} />
+            </div>
           </section>
 
           <Positions title="Advised holdings" rows={c.positions} total={conc.grossValue} empty="No advised holdings on this date." />

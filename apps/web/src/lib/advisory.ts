@@ -28,6 +28,15 @@ export const LINE_TYPE_LABEL: Record<string, string> = {
   new_money: "New money", switch: "Switch", rebalance: "Rebalance", hold: "Hold",
 };
 
+/** How far a plan line has got, worked out from the holdings. */
+export const PLAN_STATE_LABEL: Record<string, string> = {
+  not_started: "Not started", partly: "Partly", reached: "Reached", over: "Over target", dropped: "Dropped",
+  unknown: "Not known",
+};
+export const BREACH_LABEL: Record<string, string> = {
+  stock: "Single stock", sector: "Sector", fund_house: "Fund house",
+};
+
 export const VIEW_LABEL: Record<string, string> = {
   buy: "Buy", accumulate: "Accumulate", hold: "Hold", reduce: "Reduce", sell: "Sell", watch: "Watch",
   avoid: "Avoid",

@@ -51,6 +51,7 @@ class SeedRecord:
     exchange: str | None = None
     sector: str | None = None
     mf_category: str | None = None
+    fund_house: str | None = None
     plan: str | None = None
     option: str | None = None
     status: str = "active"
@@ -142,15 +143,18 @@ def parse_bse(text: str) -> list[SeedRecord]:
     return out
 
 
-CATEGORY = re.compile(r"\((.+)\)\s*$")
+# "Open Ended Schemes(Income)", not a fund house with a bracket such as "ABC Fund (IDF)".
+CATEGORY = re.compile(r"Schemes?\s*\((.+)\)\s*$", re.IGNORECASE)
 
 
 def parse_amfi(text: str) -> list[SeedRecord]:
     """AMFI `NAVAll.txt`: Scheme Code;ISIN Div Payout/ISIN Growth;ISIN Div Reinvestment;Scheme
     Name;Net Asset Value;Date. Lines without `;` are the scheme category (in brackets) or the
-    fund house; the category applies to the schemes under it."""
+    fund house; both apply to the schemes under them, and a new category starts without a
+    house."""
     out: list[SeedRecord] = []
     category: str | None = None
+    house: str | None = None
     for line in text.splitlines():
         line = line.strip()
         if not line:
@@ -158,7 +162,9 @@ def parse_amfi(text: str) -> list[SeedRecord]:
         if ";" not in line:
             match = CATEGORY.search(line)
             if match:
-                category = match.group(1).strip()
+                category, house = match.group(1).strip(), None
+            else:
+                house = " ".join(line.split())
             continue
         parts = [p.strip() for p in line.split(";")]
         if len(parts) < 4 or not parts[0].isdigit():
@@ -176,7 +182,7 @@ def parse_amfi(text: str) -> list[SeedRecord]:
             SeedRecord(
                 source="amfi", isin=isin, name=name,
                 asset_class="etf" if is_etf else "mutual_fund", amfi_code=code,
-                mf_category=category,
+                mf_category=category, fund_house=house,
                 plan="direct" if "direct" in lowered else "regular", option=option,
             )
         )  # fmt: skip
@@ -184,9 +190,9 @@ def parse_amfi(text: str) -> list[SeedRecord]:
 
 
 PARSERS = {"nse": parse_nse, "bse": parse_bse, "amfi": parse_amfi}
-BLANK_FILL = ("nse_symbol", "bse_code", "amfi_code", "exchange", "sector", "mf_category", "plan",
-              "option")  # fmt: skip
-OWNED = ("name", "status", "mf_category", "plan", "option", "asset_class")
+BLANK_FILL = ("nse_symbol", "bse_code", "amfi_code", "exchange", "sector", "mf_category",
+              "fund_house", "plan", "option")  # fmt: skip
+OWNED = ("name", "status", "mf_category", "fund_house", "plan", "option", "asset_class")
 
 
 async def load_records(
@@ -246,6 +252,7 @@ async def load_records(
                 id=uuid.uuid4(), isin=rec.isin, name=rec.name, asset_class=rec.asset_class,
                 nse_symbol=rec.nse_symbol, bse_code=rec.bse_code, amfi_code=rec.amfi_code,
                 exchange=rec.exchange, sector=rec.sector, mf_category=rec.mf_category,
+                fund_house=rec.fund_house,
                 plan=rec.plan, option=rec.option, status=rec.status, source=rec.source,
                 data_version=0, is_deleted=False, created_by=user_id,
             )  # fmt: skip

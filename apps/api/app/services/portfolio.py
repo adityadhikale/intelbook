@@ -9,12 +9,13 @@ A client's data is read in one pass; the arithmetic is in `app.analytics`.
 from __future__ import annotations
 
 import uuid
-from dataclasses import dataclass
+from collections.abc import Collection
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, true
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,7 +29,7 @@ from app.models.holder import Holder
 from app.models.holdings import HoldingLine, Snapshot
 from app.models.instrument import Instrument
 from app.services import app_settings
-from app.services.prices import prices_for
+from app.services.prices import merges, prices_for, survivor
 
 # India is UTC+05:30 all year (no daylight saving).
 _IST_OFFSET = timedelta(hours=5, minutes=30)
@@ -124,6 +125,15 @@ async def latest_snapshots(
 
 async def load(db: AsyncSession, client_id: uuid.UUID, as_of: date | None) -> Book:
     client, day, facts = await client_accounts(db, client_id, as_of)
+    return Book(client, day, facts, await load_lines(db, facts, day))
+
+
+async def load_lines(
+    db: AsyncSession, facts: list[AccountFacts], day: date,
+    instruments: Collection[uuid.UUID] | None = None,
+) -> list[val.Line]:  # fmt: skip
+    """The holding lines of the accounts, of any number of clients, valued on the day; of all
+    instruments or only the ones given."""
     # Only the columns used: building whole records of both tables is slow for thousands.
     found = await db.execute(
         select(
@@ -132,12 +142,14 @@ async def load(db: AsyncSession, client_id: uuid.UUID, as_of: date | None) -> Bo
             HoldingLine.is_advised, Instrument.id, Instrument.name, Instrument.isin,
             Instrument.asset_class,
             func.coalesce(func.nullif(Instrument.crest_sector, ""), Instrument.sector),
-            HoldingLine.source_sheet,
+            HoldingLine.source_sheet, HoldingLine.invested_native, HoldingLine.fx_rate,
+            Instrument.fund_house,
         )
         .join(Instrument, Instrument.id == HoldingLine.instrument_id)
         .where(
             HoldingLine.snapshot_id.in_([f.snapshot.id for f in facts if f.snapshot]),
             HoldingLine.is_deleted.is_(False),
+            true() if instruments is None else HoldingLine.instrument_id.in_(instruments),
         )
         .order_by(Instrument.name, HoldingLine.source_sheet, HoldingLine.source_row, HoldingLine.id)
     )  # fmt: skip
@@ -159,7 +171,8 @@ async def load(db: AsyncSession, client_id: uuid.UUID, as_of: date | None) -> Bo
         account, holder, snap = f.account, f.holder, f.snapshot
         for (
             currency, quantity, avg_cost, invested, value, line_advised,
-            instrument_id, name, isin, asset_class, sector, sheet,
+            instrument_id, name, isin, asset_class, sector, sheet, invested_native, fx_rate,
+            fund_house,
         ) in by_snapshot.get(snap.id, []) if snap else []:  # fmt: skip
             assert snap is not None  # noqa: S101 - no lines without one
             price = prices.mark((instrument_id, snap.as_of_date), sheet, currency, quantity, value)
@@ -180,9 +193,39 @@ async def load(db: AsyncSession, client_id: uuid.UUID, as_of: date | None) -> Bo
                     value=price.value,
                     advised=bool(account.is_advised and line_advised),
                     price=price,
+                    invested_native=invested_native,
+                    fx_rate=fx_rate,
+                    fund_house=fund_house,
                 )
             )
-    return Book(client, day, facts, lines)
+    return lines
+
+
+async def as_survivors(db: AsyncSession, lines: list[val.Line]) -> list[val.Line]:
+    """The same lines with every merged instrument as the one it became: its id, name, class,
+    sector and fund house. A line keeps the instrument it was entered with, so without this one
+    holding would count as two, or under the old description."""
+    merged = await merges(db)
+    heirs = {survivor(x.instrument_id, merged) for x in lines if x.instrument_id in merged}
+    if not heirs:
+        return lines
+    of = {
+        i.id: i
+        for i in (await db.execute(select(Instrument).where(Instrument.id.in_(heirs)))).scalars()
+    }
+    out = []
+    for x in lines:
+        i = of.get(survivor(x.instrument_id, merged)) if x.instrument_id in merged else None
+        out.append(
+            x
+            if i is None
+            else replace(
+                x, instrument_id=i.id, instrument_name=i.name, isin=i.isin,
+                asset_class=i.asset_class, sector=(i.crest_sector or None) or i.sector,
+                fund_house=i.fund_house,
+            )
+        )  # fmt: skip
+    return out
 
 
 async def _gains(
@@ -399,12 +442,8 @@ async def consolidated(
 ) -> dict[str, Any]:
     book = await load(db, client_id, as_of)
     names = {f.account.id: f.account.account_code for f in book.accounts}
-    advised, memo = val.split(book.lines)
+    advised, memo = val.split(await as_survivors(db, book.lines))
     positions = agg.consolidate(advised)
-    held = [p for p in positions if p.value > 0 and p.asset_class not in agg.BALANCE_CLASSES]
-    gross = sum((p.value for p in held), Decimal(0))
-    top = held[: agg.TOP_N]
-    stocks = [p for p in held if p.asset_class in agg.STOCK_CLASSES]
     return {
         "clientId": str(book.client.id),
         "asOfDate": book.as_of.isoformat(),
@@ -415,28 +454,64 @@ async def consolidated(
         "positions": [_position_view(p, names) for p in positions],
         "overlaps": [_position_view(p, names) for p in agg.overlaps(positions)],
         "memo": [_position_view(p, names) for p in agg.consolidate(memo)],
-        "concentration": {
-            "basis": "Advised holdings with a positive value, without cash and payables.",
-            "grossValue": _num(gross),
-            "top10Pct": _num(agg.share(sum((p.value for p in top), Decimal(0)), gross), 2),
-            "top10": [
-                {
-                    "instrumentId": str(p.instrument_id),
-                    "name": p.name,
-                    "value": _num(p.value),
-                    "weightPct": _num(agg.share(p.value, gross), 2),
-                }
-                for p in top
-            ],
-            "largestStock": (
-                {"name": stocks[0].name, "weightPct": _num(agg.share(stocks[0].value, gross), 2)}
-                if stocks
-                else None
-            ),
-            "sectors": [
-                {"sector": s, "value": _num(v), "weightPct": _num(agg.share(v, gross), 2)}
-                for s, v in agg.sector_weights(positions)
-            ],
-            "singleAmcPct": None,  # no fund-house field on the instrument master yet
-        },
+        "concentration": concentration_view(agg.concentration(positions, await limits(db))),
+    }
+
+
+async def limits(db: AsyncSession) -> agg.Limits:
+    return agg.Limits(
+        await app_settings.decimal_number(db, "single_stock_limit_pct"),
+        await app_settings.decimal_number(db, "sector_limit_pct"),
+        await app_settings.decimal_number(db, "fund_house_limit_pct"),
+    )
+
+
+def limits_view(limit: agg.Limits) -> dict[str, Any]:
+    """A limit of zero is no limit."""
+    return {
+        "stockPct": _num(limit.stock, 2) if limit.stock else None,
+        "sectorPct": _num(limit.sector, 2) if limit.sector else None,
+        "fundHousePct": _num(limit.fund_house, 2) if limit.fund_house else None,
+    }
+
+
+def breach_view(b: agg.Breach) -> dict[str, Any]:
+    return {
+        "kind": b.kind,
+        "name": b.name,
+        "weightPct": _num(b.share, 2),
+        "limitPct": _num(b.limit, 2),
+    }
+
+
+def concentration_view(c: agg.Concentration) -> dict[str, Any]:
+    top = c.held[: agg.TOP_N]
+    stocks = [p for p in c.held if p.asset_class in agg.STOCK_CLASSES]
+    houses = [h for h in c.houses if h[0] != agg.NO_HOUSE]
+
+    def weight(value: Decimal) -> str | None:
+        return _num(agg.share(value, c.gross), 2)
+
+    return {
+        "basis": "Advised holdings with a positive value, without cash and payables.",
+        "grossValue": _num(c.gross),
+        "top10Pct": weight(sum((p.value for p in top), Decimal(0))),
+        "top10": [
+            {
+                "instrumentId": str(p.instrument_id),
+                "name": p.name,
+                "value": _num(p.value),
+                "weightPct": weight(p.value),
+            }
+            for p in top
+        ],
+        "largestStock": (
+            {"name": stocks[0].name, "weightPct": weight(stocks[0].value)} if stocks else None
+        ),
+        "sectors": [{"sector": s, "value": _num(v), "weightPct": weight(v)} for s, v in c.sectors],
+        "fundHouses": [{"name": s, "value": _num(v), "weightPct": weight(v)} for s, v in c.houses],
+        "singleAmcName": houses[0][0] if houses else None,
+        "singleAmcPct": weight(houses[0][1]) if houses else None,
+        "fundsWithoutHouse": c.funds_without_house,
+        "breaches": [breach_view(b) for b in c.breaches],
     }

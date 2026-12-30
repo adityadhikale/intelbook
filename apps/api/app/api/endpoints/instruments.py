@@ -64,6 +64,7 @@ class InstrumentCreateBody(ApiModel):
     sector: Short | None = None
     crest_sector: Short | None = None
     mf_category: Short | None = None
+    fund_house: Short | None = None
     plan: Literal["direct", "regular"] | None = None
     option: Literal["growth", "idcw"] | None = None
     expense_ratio: Ratio | None = None
@@ -88,6 +89,7 @@ class InstrumentUpdateBody(ApiModel):
     sector: Short | None = None
     crest_sector: Short | None = None
     mf_category: Short | None = None
+    fund_house: Short | None = None
     plan: Literal["direct", "regular"] | None = None
     option: Literal["growth", "idcw"] | None = None
     expense_ratio: Ratio | None = None

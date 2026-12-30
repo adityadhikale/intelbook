@@ -3,11 +3,15 @@ and has versions: changing its lines makes a new version (the live one becomes s
 exactly as an upload does; changing only its notes or status edits it in place. The plan's name
 and date do not change. Every change is audited and moves the client's data_version on;
 updates and archiving need a reason.
+
+A client has one active plan per name (M7): the one with the newest date. An active plan with a
+newer date marks the earlier one superseded; a draft does so only once it is made active.
 """
 
 from __future__ import annotations
 
 import uuid
+from collections import Counter
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -54,6 +58,15 @@ def _signature(line: dict[str, Any]) -> tuple[Any, ...]:
         line.get("line_type"), line.get("deployment_timeline"), line.get("deploy_by_date"),
         line.get("status") or "planned", line.get("notes"),
     )  # fmt: skip
+
+
+def same_lines(old: list[AllocationPlanLine], new: list[AllocationPlanLine]) -> bool:
+    """The same lines, in any order."""
+
+    def signatures(lines: list[AllocationPlanLine]) -> Counter[tuple[Any, ...]]:
+        return Counter(_signature(vars(line)) for line in lines)
+
+    return signatures(old) == signatures(new)
 
 
 async def _check_lines(
@@ -114,6 +127,95 @@ async def _versions(
         )
     ).scalars()
     return [p for p in same_day if name_key(p.plan_name) == name_key(name)]
+
+
+async def _active(db: AsyncSession, client_id: uuid.UUID, name: str) -> list[AllocationPlan]:
+    """The active plans of this name on any date, oldest first."""
+    rows = (
+        await db.execute(
+            select(AllocationPlan)
+            .where(
+                AllocationPlan.client_id == client_id,
+                AllocationPlan.is_deleted.is_(False),
+                AllocationPlan.status == "active",
+            )
+            .order_by(AllocationPlan.plan_date, AllocationPlan.version_num)
+        )
+    ).scalars()
+    return [p for p in rows if name_key(p.plan_name) == name_key(name)]
+
+
+async def newer_active(
+    db: AsyncSession, client_id: uuid.UUID, name: str, day: date
+) -> list[AllocationPlan]:
+    return [p for p in await _active(db, client_id, name) if p.plan_date > day]
+
+
+async def _refuse_older(db: AsyncSession, client_id: uuid.UUID, name: str, day: date) -> None:
+    newer = await newer_active(db, client_id, name, day)
+    if newer:
+        raise AppError(
+            409,
+            f"The active plan with this name is dated {newer[-1].plan_date:%d-%b-%Y}, which is "
+            "newer. Save this one as a draft, or archive the newer plan first.",
+            [{"code": "NEWER_PLAN", "field": "planDate"}],
+        )
+
+
+async def keep_newest(
+    db: AsyncSession, client_id: uuid.UUID, name: str, user_id: uuid.UUID, now: datetime
+) -> list[tuple[AllocationPlan, dict[str, Any], dict[str, Any]]]:
+    """Mark every active plan of this name but the newest superseded. Returns each with its
+    state before and after, for the caller to audit."""
+    active = await _active(db, client_id, name)
+    out = []
+    for plan in active[:-1]:
+        plan.status, plan.updated_at, plan.updated_by = "superseded", now, user_id
+        shown = {"plan_date": plan.plan_date.isoformat(), "version": plan.version_num}
+        out.append(
+            (
+                plan,
+                {**shown, "status": "active"},
+                {**shown, "status": "superseded", "supersededBy": str(active[-1].id)},
+            )
+        )
+    await db.flush()
+    return out
+
+
+LINE_KEY = ("product_id", "asset_class", "holder_id", "account_id")
+
+
+async def line_status_changes(
+    db: AsyncSession, before: list[AllocationPlanLine], after: list[AllocationPlanLine]
+) -> list[dict[str, Any]]:
+    """Which lines moved to another status between two versions. Lines are paired by what they
+    are for; several for the same thing are paired in their order."""
+
+    def keyed(lines: list[AllocationPlanLine]) -> dict[tuple[Any, ...], AllocationPlanLine]:
+        out: dict[tuple[Any, ...], AllocationPlanLine] = {}
+        seen: dict[tuple[Any, ...], int] = {}
+        for line in lines:
+            key = tuple(getattr(line, name) for name in LINE_KEY)
+            seen[key] = seen.get(key, 0) + 1
+            out[(*key, seen[key])] = line
+        return out
+
+    old = keyed(before)
+    out = []
+    for key, line in keyed(after).items():
+        was = old.get(key)
+        if was is None or was.status == (line.status or "planned"):
+            continue
+        product = await db.get(Product, line.product_id) if line.product_id else None
+        out.append(
+            {
+                "target": product.name if product else line.asset_class,
+                "from": was.status,
+                "to": line.status or "planned",
+            }
+        )
+    return out
 
 
 def _add_lines(plan: AllocationPlan, lines: list[dict[str, Any]], auth: AuthContext) -> list[Any]:
@@ -240,6 +342,8 @@ async def create_plan(
             409, "A plan with this name and date already exists. Edit it instead.",
             [{"code": "DUPLICATE", "field": "planName"}],
         )  # fmt: skip
+    if status == "active":
+        await _refuse_older(db, client_id, name, plan_date)
     checked = await _check_lines(db, client_id, lines)
     plan = AllocationPlan(
         id=uuid.uuid4(), client_id=client_id, plan_name=name, plan_date=plan_date,
@@ -251,14 +355,28 @@ async def create_plan(
     db.add_all(_add_lines(plan, checked, auth))
     await db.flush()
     await db.refresh(plan)
+    replaced = await keep_newest(db, client_id, name, auth.user.id, datetime.now(UTC))
     await _bump(db, client)
     after = {
         "plan": name, "plan_date": plan_date.isoformat(), "version": plan.version_num,
         "status": status, "lines": len(checked),
     }  # fmt: skip
     await write_audit(db, _event(ctx, auth, "CREATE", "allocation_plan", plan, None, after, None))
+    await _audit_replaced(db, ctx, auth, replaced)
     await db.commit()
     return await view(db, plan)
+
+
+async def _audit_replaced(
+    db: AsyncSession, ctx: RequestInfo, auth: AuthContext,
+    replaced: list[tuple[AllocationPlan, dict[str, Any], dict[str, Any]]],
+) -> None:  # fmt: skip
+    for old, was, now in replaced:
+        await write_audit(
+            db,
+            _event(ctx, auth, "UPDATE", "allocation_plan", old, was, now,
+                   "Replaced by a plan with a newer date"),
+        )  # fmt: skip
 
 
 async def update_plan(
@@ -296,10 +414,14 @@ async def update_plan(
 
     notes = (changes["notes"] or "").strip() or None if "notes" in changes else plan.notes
     status = changes.get("status") or plan.status
+    if status == "active" and plan.status != "active":
+        await _refuse_older(db, client_id, plan.plan_name, plan.plan_date)
     target = plan
     after: dict[str, Any] = {}
+    made: list[Any] = []
     if new_lines is not None:
         versions = await _versions(db, client_id, plan.plan_name, plan.plan_date)
+        old_lines = await _live_lines(db, plan.id)
         plan.status, plan.updated_at, plan.updated_by = "superseded", now, auth.user.id
         await db.flush()  # one live version per plan name and date
         target = AllocationPlan(
@@ -309,18 +431,25 @@ async def update_plan(
         )  # fmt: skip
         db.add(target)
         await db.flush()
-        db.add_all(_add_lines(target, new_lines, auth))
+        made = _add_lines(target, new_lines, auth)
+        db.add_all(made)
         after = {"version": target.version_num, "lines": len(new_lines), "supersedes": str(plan.id)}
+        if moved := await line_status_changes(db, old_lines, made):
+            after["lineStatus"] = moved
     else:
         plan.status, plan.notes = status, notes
         plan.updated_at, plan.updated_by = now, auth.user.id
     await db.flush()
     await db.refresh(target)
+    for line in made:
+        db.expire(line)  # shown as stored, like every other read of a plan
+    replaced = await keep_newest(db, client_id, plan.plan_name, auth.user.id, now)
     await _bump(db, client)
     after.update({"status": target.status, "notesChanged": notes_changed})
     await write_audit(
         db, _event(ctx, auth, "UPDATE", "allocation_plan", target, before, after, reason)
     )
+    await _audit_replaced(db, ctx, auth, replaced)
     await db.commit()
     return await view(db, target)
 

@@ -38,6 +38,7 @@ import {
   OPTION_LABEL,
   PLAN_LABEL,
 } from "@/lib/instruments";
+import { refreshViewsAndConcentration } from "@/lib/refresh";
 import { toApiError } from "@/services/api";
 
 const NONE = "none";
@@ -66,6 +67,7 @@ const schema = z.object({
   sector: text(),
   crestSector: text(),
   mfCategory: text(),
+  fundHouse: text(),
   plan: z.string(),
   option: z.string(),
   expenseRatio: z
@@ -94,6 +96,7 @@ function defaults(i?: InstrumentDetailOut): Values {
     sector: i?.sector ?? "",
     crestSector: i?.crestSector ?? "",
     mfCategory: i?.mfCategory ?? "",
+    fundHouse: i?.fundHouse ?? "",
     plan: i?.plan ?? NONE,
     option: i?.option ?? NONE,
     expenseRatio: i?.expenseRatio ? String(Number(i.expenseRatio)) : "",
@@ -120,6 +123,7 @@ export function toInstrumentBody(v: Clean): InstrumentCreateBody & InstrumentUpd
     sector: orNull(v.sector),
     crestSector: orNull(v.crestSector),
     mfCategory: orNull(v.mfCategory),
+    fundHouse: orNull(v.fundHouse),
     plan: v.plan === NONE ? null : (v.plan as InstrumentCreateBody["plan"]),
     option: v.option === NONE ? null : (v.option as InstrumentCreateBody["option"]),
     expenseRatio: orNull(v.expenseRatio),
@@ -161,6 +165,7 @@ export function InstrumentDialog({
     onSuccess: (r) => {
       void queryClient.invalidateQueries({ queryKey: ["/api/v1/intelbook/instruments"] });
       void queryClient.invalidateQueries({ queryKey: getInstrumentsGetInstrumentQueryKey(r.data.id) });
+      void refreshViewsAndConcentration(queryClient);
     },
   });
 
@@ -248,6 +253,7 @@ export function InstrumentDialog({
             {field("instrument-sector", "Sector (optional)", "sector")}
             {field("instrument-crest-sector", "CREST sector (optional)", "crestSector")}
             {field("instrument-mf-category", "Fund category (optional)", "mfCategory")}
+            {field("instrument-fund-house", "Fund house (optional)", "fundHouse")}
             {select("plan", "instrument-plan", "Plan", [[NONE, "Not set"], ...Object.entries(PLAN_LABEL)])}
             {select("option", "instrument-option", "Option", [[NONE, "Not set"], ...Object.entries(OPTION_LABEL)])}
             {field("instrument-expense", "Expense ratio % (optional)", "expenseRatio", { inputMode: "decimal" })}

@@ -5,12 +5,14 @@
 // and Admin only. Analyst and Admin add, edit and archive; a Viewer reads.
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useSearchParams } from "next/navigation";
+import { useState } from "react";
 
 import { useClientsGetClient } from "@/api/generated/intelbook";
 import { ActionPlanTab, DataRequestsTab, ReconciliationTab, ReviewNotesTab } from "@/components/advisory/AdvisoryTabs";
 import { PlansTab } from "@/components/advisory/PlansTab";
 import { ViewsTab } from "@/components/advisory/ViewsTab";
+import { TabStrip } from "@/components/common/TabStrip";
 import { usePermissions } from "@/hooks/usePermissions";
 
 const TABS = [
@@ -28,18 +30,10 @@ export function AdvisoryView({ clientId }: { clientId: string }) {
   const client = useClientsGetClient(clientId, { query: { meta: { silent: true } } });
   const canWrite = can("write_advisory");
   const tabs = TABS.filter((t) => t.id !== "recon" || can("view_reconciliation_notes"));
-  const [active, setActive] = useState<TabId>("review");
-  const refs = useRef<Record<string, HTMLButtonElement | null>>({});
+  // ?tab=actions opens that tab: the boards of all clients link here.
+  const asked = useSearchParams()?.get("tab");
+  const [active, setActive] = useState<TabId>(tabs.find((t) => t.id === asked)?.id ?? "review");
   const name = client.data?.data.name;
-
-  function move(e: KeyboardEvent, index: number) {
-    const to = e.key === "ArrowRight" ? index + 1 : e.key === "ArrowLeft" ? index - 1 : null;
-    if (to === null) return;
-    e.preventDefault();
-    const next = tabs[(to + tabs.length) % tabs.length];
-    setActive(next.id);
-    refs.current[next.id]?.focus();
-  }
 
   return (
     <div className="mx-auto grid w-full max-w-[1200px] gap-6">
@@ -54,24 +48,7 @@ export function AdvisoryView({ clientId }: { clientId: string }) {
         )}
       </div>
 
-      <div role="tablist" aria-label="Advisory sections" className="flex flex-wrap gap-1 border-b">
-        {tabs.map((t, i) => (
-          <button
-            key={t.id}
-            ref={(el) => { refs.current[t.id] = el; }}
-            role="tab"
-            id={`tab-${t.id}`}
-            aria-selected={active === t.id}
-            aria-controls={`panel-${t.id}`}
-            tabIndex={active === t.id ? 0 : -1}
-            onClick={() => setActive(t.id)}
-            onKeyDown={(e) => move(e, i)}
-            className={`-mb-px border-b-2 px-3 py-2 text-sm ${active === t.id ? "border-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground"}`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <TabStrip label="Advisory sections" tabs={tabs} active={active} onChange={setActive} />
 
       <div role="tabpanel" id={`panel-${active}`} aria-labelledby={`tab-${active}`}>
         {active === "review" ? <ReviewNotesTab clientId={clientId} canWrite={canWrite} /> : null}

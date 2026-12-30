@@ -1,9 +1,10 @@
 """What goes into a client report, gathered through the same calculations as the client page
 (PLAN.md M10, §20.7 step 1).
 
-Never included: reconciliation notes, internal notes (clients, holders, accounts, holdings and
-their source text), the reasoning behind a view, audit data, PANs and account numbers, and the
-names of IntelBook users other than the person who made the report.
+Never included: reconciliation notes, internal notes (clients, holders, accounts, holdings, plan
+lines and their source text), firm views, the expected return of a plan line, the reasoning
+behind a view, audit data, PANs and account numbers, and the names of IntelBook users other than
+the person who made the report.
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ import uuid
 from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -32,6 +34,7 @@ from app.reports.content import (
     Foreign,
     Paragraph,
     Report,
+    ReportError,
     Section,
     Table,
     Value,
@@ -39,7 +42,7 @@ from app.reports.content import (
     day,
     disclaimer_section,
 )
-from app.services import app_settings, portfolio
+from app.services import app_settings, performance, plan_actual, portfolio
 from app.services.portfolio import AccountFacts, Book
 
 ASSET_CLASSES = {
@@ -367,6 +370,146 @@ async def _actions(db: AsyncSession, client_id: uuid.UUID, today: date) -> Secti
     return Section("actions", _or_none(table, today))
 
 
+PERIODS = {
+    "MTD": "Month to date", "QTD": "Quarter to date", "FYTD": "Financial year to date",
+    "YTD": "Year to date", "1M": "1 month", "3M": "3 months", "6M": "6 months", "1Y": "1 year",
+    "3Y": "3 years (per year)", "5Y": "5 years (per year)", "SI": "Since first holdings",
+}  # fmt: skip
+STATES = {
+    "dropped": "Dropped", "not_started": "Not started", "partly": "Partly", "reached": "Reached",
+    "over": "Above target", "unknown": "Cost not known",
+}  # fmt: skip
+
+
+def _points(value: str | None) -> Decimal | None:
+    return None if value is None else Decimal(value)
+
+
+def _on(value: str | None) -> date | None:
+    return None if value is None else date.fromisoformat(value)
+
+
+def _returns(data: dict[str, Any]) -> Section:
+    """What the performance page shows on the report date, for the client and its accounts."""
+    if data["updating"]:
+        raise ReportError(
+            "The returns of this client are still being worked out. Try again in a few minutes, "
+            "or leave the returns section out."
+        )
+    rows = [r for r in data["rows"] if r["isAdvised"]]
+    whole = next(r for r in rows if r["level"] == "client")
+    found = [r for r in whole["returns"] if r["value"] is not None]
+    if not found:
+        return Section("returns", [Paragraph("There is not enough history for a return yet.")])
+    numbers = (
+        Column("Before CREST fee", "percent", 1.3), Column("After CREST fee", "percent", 1.3),
+        Column("Benchmark", "percent", 1.2),
+    )  # fmt: skip
+
+    def figures(r: dict[str, Any]) -> tuple[Value, ...]:
+        return (_points(r["value"]), _points(r["net"]), _points(r["benchmark"]))
+
+    blocks: list[Block] = [
+        Table(
+            columns=(Column("Period", width=2.2), Column("From", "date", 1.2),
+                     Column("To", "date", 1.2), *numbers),
+            rows=[(PERIODS.get(r["period"], r["period"].replace("-Q", " Q")), _on(r["start"]),
+                   _on(r["end"]), *figures(r)) for r in found],
+            title="Advised holdings",
+        )
+    ]  # fmt: skip
+    since = [
+        (row["label"], r)
+        for row in rows
+        if row["level"] == "account"
+        for r in row["returns"]
+        if r["period"] == "SI" and r["value"] is not None
+    ]
+    if since:
+        blocks.append(
+            Table(
+                columns=(Column("Account", width=2.2), Column("From", "date", 1.2),
+                         Column("To", "date", 1.2), *numbers),
+                rows=[(label, _on(r["start"]), _on(r["end"]), *figures(r)) for label, r in since],
+                title="By account, since first holdings",
+            )
+        )  # fmt: skip
+    notes = [
+        f"Benchmark: {data['benchmarkName']}."
+        if data["benchmarkLoaded"]
+        else "No benchmark values are recorded for these dates.",
+        "Returns over more than a year are per year.",
+    ]
+    shown = [*found, *(r for _, r in since)]
+    if any(r["net"] is None for r in shown):
+        notes.append("A return after CREST's fee is shown only where the fee is recorded.")
+    if any(r["estimatedFlows"] or r["quality"] == "estimated" for r in shown):
+        notes.append(
+            "Some returns are estimates: money in and out was worked out from the change in cost, "
+            "or a value was carried from an earlier day."
+        )
+    if any(r["partial"] for r in shown):
+        notes.append("Some periods start later than their name says; see the From date.")
+    return Section("returns", [*blocks, *(Paragraph(n) for n in notes)])
+
+
+def _plan_table(plan: dict[str, Any]) -> list[Block]:
+    rows: list[tuple[Value, ...]] = []
+    for x in plan["lines"]:
+        if x["state"] == "dropped":
+            continue
+        what = x["productName"] or ASSET_CLASSES.get(x["assetClass"], x["assetClass"])
+        narrowed = " \u00b7 ".join(v for v in (x["holderName"], x["accountCode"]) if v)
+        state = STATES[x["state"]] + (" (overdue)" if x["overdue"] else "")
+        rows.append(
+            (f"{what}\n{narrowed}" if narrowed else what, _label(x["lineType"]),
+             _on(x["deployByDate"]), _points(x["targetAmount"]), _points(x["actualAmount"]),
+             _points(x["targetPct"]), _points(x["actualPct"]), state)
+        )  # fmt: skip
+    title = f"{plan['planName']}, {day(date.fromisoformat(plan['planDate']))}"
+    if not rows:
+        return [Paragraph(f"{title}: every line was dropped.")]
+    out: list[Block] = [
+        Table(
+            columns=(
+                Column("Planned for", width=2.2), Column("Type", width=1.1),
+                Column("Deploy by", "date", 1.2), Column("Target (\u20b9)", "money", 1.4),
+                Column("So far (\u20b9)", "money", 1.4), Column("Target share", "percent", 1),
+                Column("Share now", "percent", 1), Column("State", width=1.3),
+            ),
+            rows=rows,
+            title=title,
+        )
+    ]  # fmt: skip
+    if any(x["overlaps"] for x in plan["lines"]):
+        out.append(Paragraph("Some holdings count towards more than one line of this plan."))
+    if late := sorted({a["accountCode"] for x in plan["lines"] for a in x["lateAccounts"]}):
+        out.append(
+            Paragraph(
+                "Holdings of these accounts were first recorded after the plan date and count "
+                f"as new money: {', '.join(late)}."
+            )
+        )
+    return out
+
+
+async def _plan_actual(db: AsyncSession, client_id: uuid.UUID, book: Book, today: date) -> Section:
+    plans = await plan_actual.active_plans(db, client_id, book.as_of, book)
+    begun = [p for p in plans if not p["planDateAhead"]]  # not a plan yet on the report date
+    if not begun:
+        return Section("plan_actual", [Paragraph("Nothing is recorded.")])
+    blocks: list[Block] = [
+        Paragraph(
+            f"The plan is as recorded in IntelBook on {day(today)}; what is held is as of "
+            f"{day(book.as_of)}. New money and switches count the money added since the plan "
+            "date; other lines count the value held. A share is of all advised holdings."
+        )
+    ]
+    for plan in begun:
+        blocks += _plan_table(plan)
+    return Section("plan_actual", blocks)
+
+
 async def _data_requests(db: AsyncSession, client_id: uuid.UUID, today: date) -> Section:
     items = (
         await db.execute(
@@ -411,8 +554,12 @@ async def gather(
             out.append(_holdings(key, book, memo))
         elif key == "views":
             out.append(await _views(db, client_id, today))
+        elif key == "returns":
+            out.append(_returns(await performance.client_performance(db, client_id, as_of)))
         elif key == "actions":
             out.append(await _actions(db, client_id, today))
+        elif key == "plan_actual":
+            out.append(await _plan_actual(db, client_id, book, today))
         elif key == "data_requests":
             out.append(await _data_requests(db, client_id, today))
         elif key == "disclaimer":

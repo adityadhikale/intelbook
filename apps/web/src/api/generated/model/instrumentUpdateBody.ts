@@ -21,6 +21,7 @@ export interface InstrumentUpdateBody {
   currency?: string | null;
   exchange?: string | null;
   expenseRatio?: number | string | null;
+  fundHouse?: string | null;
   isin?: string | null;
   mfCategory?: string | null;
   name?: string | null;
