@@ -10,6 +10,7 @@ import { useClientsGetClient } from "@/api/generated/intelbook";
 import { BusinessLineBadges, ClientStatusBadge } from "@/components/clients/ClientBadges";
 import { AccountsSection } from "@/components/accounts/AccountsSection";
 import { HoldersSection } from "@/components/holders/HoldersSection";
+import { ClientReturns } from "@/components/performance/ClientReturns";
 import { CLIENT_TYPE_LABEL, label, RISK_PROFILE_LABEL } from "@/lib/clients";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { useAsOfDate } from "@/components/portfolio/AsOfDate";
@@ -99,6 +100,7 @@ export function ClientOverview({ id }: { id: string }) {
       </div>
 
       <PortfolioPanel clientId={c.id} />
+      <ClientReturns clientId={c.id} />
 
       <section aria-label="Client details" className="rounded-lg border p-4">
         <dl className="grid grid-cols-2 gap-4 md:grid-cols-4">

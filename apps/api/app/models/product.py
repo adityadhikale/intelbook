@@ -172,3 +172,31 @@ class FeeSchedule(StandardColumns, Base):
         UUID(as_uuid=True), ForeignKey("ib_users.id")
     )
     notes: Mapped[str | None] = mapped_column(Text)
+
+
+class ProductNav(StandardColumns, Base):
+    """A product's value per unit on a day; entering a day again replaces its figure."""
+
+    __tablename__ = "ib_product_navs"
+    __table_args__ = (
+        CheckConstraint("nav > 0", name="nav"),
+        Index(
+            "uq_ib_product_navs_product_date_live",
+            "product_id",
+            "nav_date",
+            unique=True,
+            postgresql_where=text("is_deleted = false"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+        insert_sentinel=True,
+        server_default=text("gen_random_uuid()"),
+    )
+    product_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("ib_products.id"))
+    nav_date: Mapped[date] = mapped_column(Date)
+    nav: Mapped[Decimal] = mapped_column(Numeric(20, 8))
+    source: Mapped[str] = mapped_column(Text)

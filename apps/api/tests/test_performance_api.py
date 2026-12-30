@@ -236,3 +236,61 @@ async def test_client_returns_before_and_after_fees_against_the_benchmark(
     assert "unverifiedInstruments" not in firm and "uploadsAwaitingReview" not in firm
     assert "unverifiedInstruments" in admin.json()["data"]
     assert any(x["productId"] == pid for x in firm["byProduct"])
+
+    # NAV history: an Analyst enters it, and the same day again corrects it.
+    navs = f"{BASE}/products/{pid}/navs"
+    first = {"navDate": "2026-11-30", "nav": "12.5"}
+    assert client.post(navs, json=first, headers=tokens["viewer"]).status_code == 403
+    assert client.post(navs, json=first, headers=tokens["analyst"]).status_code == 201
+    again = client.post(navs, json={**first, "nav": "12.75"}, headers=tokens["analyst"])
+    assert again.status_code == 201, again.text
+    future = {"navDate": "2999-01-01", "nav": "1"}
+    assert client.post(navs, json=future, headers=tokens["analyst"]).status_code == 400
+    zero = client.post(navs, json={**first, "nav": "0"}, headers=tokens["analyst"])
+    assert zero.status_code != 201
+    listed = client.get(navs, headers=tokens["viewer"]).json()["data"]
+    assert listed == [{"navDate": "2026-11-30", "nav": "12.75", "source": "portal"}]
+
+
+async def test_a_dollar_holding_also_has_its_return_in_dollars(
+    client: TestClient, tokens: Tokens, factory: async_sessionmaker[AsyncSession], files: Any
+) -> None:
+    tag = uuid.uuid4().hex[:6]
+    us = f"Perf Dollar {tag} Inc"
+    _instrument(client, tokens, name=us, assetClass="us_equity")
+    cid, _ = _new_client(client, tokens)
+    wb = load_workbook(BytesIO(_download(client, tokens, cid)))
+    _fill(wb, "Holders", 2, {
+        "Holder Code": "H-1", "Holder Name": "Dollar Holder", "Holder Type": "individual",
+        "PAN": "ABCPE1235F",
+    })  # fmt: skip
+    _fill(wb, "Accounts", 2, {
+        "Account Code": "ACC-1", "Holder Code": "H-1", "Account Type": "demat",
+        "Provider": "Test Broker", "Currency": "USD", "Advised (Y/N)": "Y", "Status": "active",
+    })  # fmt: skip
+    # Up 20% in dollars while the dollar rose too.
+    for row, (day, worth, rate) in enumerate([(FIRST, 100, 80), (SECOND, 120, 90)], start=2):
+        _fill(wb, "Global & Offshore", row, {
+            "Account Code": "ACC-1", "As-of Date": day, "Instrument Name": us,
+            "Type": "US Stock", "Quantity / Shares": 10, "Invested (native)": 100,
+            "Current Value (native)": worth, "Currency": "USD", "FX Rate to INR": rate,
+            "Advised (Y/N)": "Y",
+        })  # fmt: skip
+    _, r = await _commit(client, tokens, factory, files, _bytes(wb))
+    assert r.status_code == 200, r.text
+    with (
+        patch("app.services.holding_returns.today_ist", return_value=TODAY),
+        patch("app.services.performance.today_ist", return_value=TODAY),
+    ):
+        got = client.get(
+            f"{BASE}/clients/{cid}/performance",
+            params={"date": SECOND.isoformat(), "level": "holding"},
+            headers=tokens["viewer"],
+        )
+    assert got.status_code == 200, got.text
+    [found] = got.json()["data"]["rows"]
+    month = next(x for x in found["returns"] if x["period"] == "1M")
+    native = next(x for x in found["nativeReturns"] if x["period"] == "1M")
+    # 8,000 to 10,800 rupees; 100 to 120 dollars.
+    assert (found["currency"], month["value"], native["value"]) == ("USD", "35.0000", "20.0000")
+    assert native["benchmark"] is None

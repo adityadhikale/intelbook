@@ -14,7 +14,7 @@ import { fakeApi, ok, type FakeApi } from "@/test/fakeApi";
 import { renderWithClient } from "@/test/render";
 
 const ret = (period: string, value: string | null, net: string | null = null, benchmark: string | null = null) => ({
-  period, value, net, benchmark, quality: value === null ? "insufficient" : "estimated",
+  period, value, net, benchmark, xirr: value === null ? null : "3.0000", quality: value === null ? "insufficient" : "estimated",
   start: value === null ? null : "2026-10-31", end: value === null ? null : "2026-11-30",
   partial: false, largeFlow: false, estimatedFlows: false,
 });
@@ -60,8 +60,8 @@ describe("PerformanceView", () => {
     renderWithClient(<PerformanceView clientId="c1" />);
     const whole = await screen.findByRole("region", { name: "Whole client" });
     const month = within(whole).getByRole("row", { name: /1 month/ });
-    expect(month).toHaveTextContent("+2.5%+2.2%+1%+1.2 pts");
-    expect(within(whole).getByRole("row", { name: /3 months/ })).toHaveTextContent("————");
+    expect(month).toHaveTextContent("+2.5%+2.2%+3%+1%+1.2 pts");
+    expect(within(whole).getByRole("row", { name: /3 months/ })).toHaveTextContent("—————");
     expect(screen.getByText(/no CREST fee is entered for ACC-2/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "CREST fee" })).not.toBeInTheDocument();
 
@@ -75,11 +75,13 @@ describe("PerformanceView", () => {
     server.on("GET /clients/c1/performance", (config) => [200, ok(
       config.params?.level === "asset_class"
         ? { ...performance, rows: [{ level: "asset_class", key: "equity", label: "equity", isAdvised: true,
-            returns: [ret("1M", "4.0000")] }] }
+            returns: [ret("1M", "4.0000")],
+            currency: "USD", nativeReturns: [ret("1M", "6.0000")] }] }
         : performance,
     )]);
     fireEvent.click(within(breakdown).getByRole("button", { name: "Asset classes" }));
     expect(await within(breakdown).findByRole("row", { name: /Equity/ })).toHaveTextContent("+4%");
     expect(within(breakdown).queryByRole("button", { name: "After CREST fee" })).not.toBeInTheDocument();
+    expect(within(breakdown).getByRole("row", { name: /In USD/ })).toHaveTextContent("+6%");
   });
 });

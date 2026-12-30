@@ -5,7 +5,7 @@
 import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 
 import {
   useClientsGetClient,
@@ -57,7 +57,8 @@ function Breakdown({ rows, clientId, level, basis }: {
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.key ?? "none"} className="border-b last:border-0">
+            <Fragment key={row.key ?? "none"}>
+            <tr className="border-b last:border-0">
               <td className={TD}>
                 {level === "account" && row.key ? (
                   <Link href={`/clients/${clientId}/accounts/${row.key}`} className="font-medium underline-offset-2 hover:underline">
@@ -75,6 +76,16 @@ function Breakdown({ rows, clientId, level, basis }: {
                 return <td key={c} className={`${TDR} ${toneOf(value)}`}>{returnText(value)}</td>;
               })}
             </tr>
+            {row.nativeReturns ? (
+              <tr className="border-b text-muted-foreground last:border-0">
+                <td className={`${TD} pl-6`}>In {row.currency}</td>
+                {COLUMNS.map((c) => {
+                  const value = row.nativeReturns?.find((r) => r.period === c)?.value;
+                  return <td key={c} className={`${TDR} ${toneOf(value)}`}>{returnText(value)}</td>;
+                })}
+              </tr>
+            ) : null}
+            </Fragment>
           ))}
         </tbody>
       </table>

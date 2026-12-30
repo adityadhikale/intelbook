@@ -16,7 +16,15 @@ from fastapi import APIRouter, Header, Request
 from pydantic import Field
 
 from app.api.deps import AuthContext, DbSession, Role, request_info, require_role
-from app.api.schemas import OUT, ApiModel, Envelope, FeeScheduleOut, InvestmentOut, ProductOut
+from app.api.schemas import (
+    OUT,
+    ApiModel,
+    Envelope,
+    FeeScheduleOut,
+    InvestmentOut,
+    ProductNavOut,
+    ProductOut,
+)
 from app.core.envelope import ok
 from app.services import fees, investments, products
 from app.services.clients import parse_if_match
@@ -91,6 +99,11 @@ class InvestmentUpdateBody(ApiModel):
     subscribed_amount: Money | None = None
     currency: Currency | None = None
     status: InvestmentStatus | None = None
+
+
+class NavBody(ApiModel):
+    nav_date: date
+    nav: Annotated[Decimal, Field(gt=0, max_digits=20, decimal_places=8)]
 
 
 class FeeBody(ApiModel):
@@ -229,6 +242,27 @@ async def add_product_fees(
         db, request_info(request), auth, product_id, **_terms(body)
     )
     return ok(fees.fee_view(row), "Fee terms added.")
+
+
+@router.get("/products/{product_id}/navs", response_model=Envelope[list[ProductNavOut]], **OUT)
+async def list_navs(product_id: uuid.UUID, auth: Reader, db: DbSession) -> Any:
+    rows = await products.list_navs(db, product_id)
+    return ok([products.nav_view(r) for r in rows])
+
+
+@router.post(
+    "/products/{product_id}/navs",
+    status_code=201,
+    response_model=Envelope[ProductNavOut],
+    **OUT,
+)
+async def save_nav(
+    product_id: uuid.UUID, body: NavBody, auth: Writer, request: Request, db: DbSession
+) -> Any:
+    row = await products.save_nav(
+        db, request_info(request), auth, product_id, nav_date=body.nav_date, nav=body.nav
+    )
+    return ok(products.nav_view(row), "NAV saved.")
 
 
 # --- Client investments and their fee terms --------------------------------------------------

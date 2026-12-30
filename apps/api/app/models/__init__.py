@@ -25,7 +25,7 @@ from app.models.market import (
     MarketHoliday,
     Price,
 )
-from app.models.product import ClientInvestment, FeeSchedule, Product
+from app.models.product import ClientInvestment, FeeSchedule, Product, ProductNav
 from app.models.report import Report
 from app.models.setting import Setting
 from app.models.template_version import TemplateVersion
@@ -60,6 +60,7 @@ __all__ = [
     "PmsStatementSummary",
     "Price",
     "Product",
+    "ProductNav",
     "ReconciliationNote",
     "Report",
     "ReviewNote",

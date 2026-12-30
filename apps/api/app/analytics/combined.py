@@ -7,7 +7,9 @@ Pure: no database.
 
 from __future__ import annotations
 
+import uuid
 from bisect import bisect_left, bisect_right
+from collections import defaultdict
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
@@ -28,8 +30,10 @@ from app.analytics.returns import (
     estimated_flow,
     recorded_flow,
 )
+from app.analytics.xirr import estimated_xirr
 
 DAY = timedelta(days=1)
+ROUNDING = Decimal(1)  # rupees
 
 
 @dataclass(frozen=True)
@@ -38,6 +42,34 @@ class Point:
     invested: Decimal | None
     carried: bool  # some of the value is an entered one carried forward
     snapshot: date  # the day of the holdings it is made from
+    # How much of the change in invested money so far is only the exchange rate (`restated`).
+    fx: Decimal = ZERO
+
+
+# What the holdings of a day cost in each foreign instrument: (cost in its currency, rate).
+Foreign = Mapping[uuid.UUID, tuple[Decimal, Decimal]]
+
+
+def add_cost(
+    into: dict[uuid.UUID, tuple[Decimal, Decimal]], key: uuid.UUID, cost: Decimal, rate: Decimal
+) -> None:
+    """Add a line to the cost of its instrument. Lines bought at different rates share the
+    average rate, weighted by cost."""
+    total, at = into.get(key, (ZERO, rate))
+    together = total + cost
+    into[key] = (together, (total * at + cost * rate) / together if together else rate)
+
+
+def restated(before: Foreign, now: Foreign) -> Decimal:
+    """The change in rupee cost, between one day's holdings and the next, that comes from the
+    exchange rate alone: what was held at both, at the difference of the rates. It is not money
+    put in or taken out."""
+    total = ZERO
+    for key, (cost, rate) in now.items():
+        if key in before:
+            was, old = before[key]
+            total += min(cost, was) * (rate - old)
+    return total
 
 
 @dataclass(frozen=True)
@@ -64,6 +96,7 @@ class Outcome:
     partial: bool = False
     large_flow: bool = False
     guessed_flows: bool = False
+    xirr: Decimal | None = None  # money-weighted, before CREST's fee; estimated
 
 
 NOTHING = Outcome(None, None, "insufficient")
@@ -79,6 +112,8 @@ class _Part:
     net: Decimal
     estimated: bool
     guessed: bool
+    closing: Decimal = ZERO
+    flows: tuple[tuple[date, Decimal], ...] = ()  # money in (+) and out, on its days
 
 
 def _part(member: Member, start: date, end: date) -> _Part | None:
@@ -97,13 +132,21 @@ def _part(member: Member, start: date, end: date) -> _Part | None:
         if a.invested is None or b.invested is None:
             flow = None
         else:
-            flow = estimated_flow(a.value, b.value, a.invested, b.invested)
-            guessed = a.invested != b.invested
+            after = b.invested - (b.fx - a.fx)
+            # Stored amounts are rounded, so a tiny change is none; but everything sold is.
+            if b.invested and abs(after - a.invested) < ROUNDING:
+                after = a.invested
+            flow = estimated_flow(a.value, b.value, a.invested, after)
+            guessed = a.invested != after
     if flow is None:
         return _Part(None, ZERO, a.value, ZERO, estimated, guessed)
     net, weighted = flow
     base = a.value + weighted
-    return _Part(b.value - a.value - net, base, a.value, net, estimated, guessed)
+    if member.flows is not None:
+        dated = tuple((f.day, f.amount) for f in member.flows if start < f.day <= end)
+    else:  # estimated money moves half way between the two days
+        dated = ((start + (end - start) / 2, net),) if net else ()
+    return _Part(b.value - a.value - net, base, a.value, net, estimated, guessed, b.value, dated)
 
 
 def _settled(member: Member, day: date) -> bool:
@@ -134,7 +177,7 @@ def _with_money(
             value = point.value + sum(later, ZERO)
             if value < 0 or any(point.snapshot < d <= day for d in member.unknown_flows):
                 break
-            found.append((i, Point(value, point.invested, True, day)))
+            found.append((i, replace(point, value=value, carried=True, snapshot=day)))
         else:
             usable.add(day)
             for i, changed in found:
@@ -299,11 +342,15 @@ def _period(
     gross: list[Decimal] = []
     net: list[Decimal] | None = []
     estimated = large = guessed = False
+    # What the money did, for XIRR: paid in is negative.
+    cash: dict[date, Decimal] = defaultdict(lambda: ZERO)
+    closing = ZERO
     for i in range(low, high):
         a, b = days[i], days[i + 1]
         gain = base = opening = moved = after = ZERO
         counted = charged = False
         fees_known = True
+        held = after_held = ZERO
         for member, own, unit in zip(members, parts, units, strict=True):
             part = own[i]
             if part is None:
@@ -315,6 +362,10 @@ def _period(
             if part.opening == 0 and part.base == 0 and part.gain == 0:
                 continue  # nothing in it
             counted = True
+            held += part.opening
+            after_held += part.closing
+            for day, amount in part.flows:
+                cash[day] -= amount
             gain += part.gain
             base += part.base
             opening += part.opening
@@ -326,6 +377,9 @@ def _period(
             else:
                 charged = True
                 after += (unit[b] / unit[a] - ONE) * part.base
+        # What is there now and was not at the end of the last stretch is money put in.
+        cash[a] -= held - closing
+        closing = after_held
         if not counted:
             continue  # nothing was held
         if opening <= 0 or base <= 0:
@@ -339,6 +393,7 @@ def _period(
     if not gross:
         return NOTHING
     start, end = days[low], days[high]
+    cash[end] += closing
     value = chain(gross)
     after_fees = None if net is None else chain(net)
     if code in ANNUALISED:
@@ -347,5 +402,5 @@ def _period(
         after_fees = None if after_fees is None else annualise(after_fees, span)
     return Outcome(
         value, after_fees, "estimated" if estimated else "exact",
-        start, end, partial, large, guessed,
+        start, end, partial, large, guessed, estimated_xirr(cash),
     )  # fmt: skip

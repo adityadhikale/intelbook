@@ -4008,6 +4008,40 @@
         "title": "Envelope[PlanOut]",
         "type": "object"
       },
+      "Envelope_ProductNavOut_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ProductNavOut"
+          },
+          "isSuccess": {
+            "title": "Issuccess",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "required": [
+          "isSuccess",
+          "message",
+          "data"
+        ],
+        "title": "Envelope[ProductNavOut]",
+        "type": "object"
+      },
       "Envelope_ProductOut_": {
         "properties": {
           "data": {
@@ -5305,6 +5339,44 @@
           "data"
         ],
         "title": "Envelope[list[PlanOut]]",
+        "type": "object"
+      },
+      "Envelope_list_ProductNavOut__": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/ProductNavOut"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "isSuccess": {
+            "title": "Issuccess",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "required": [
+          "isSuccess",
+          "message",
+          "data"
+        ],
+        "title": "Envelope[list[ProductNavOut]]",
         "type": "object"
       },
       "Envelope_list_ProductOut__": {
@@ -8709,6 +8781,34 @@
         "title": "MoverOut",
         "type": "object"
       },
+      "NavBody": {
+        "additionalProperties": false,
+        "properties": {
+          "nav": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Nav"
+          },
+          "navDate": {
+            "format": "date",
+            "title": "Navdate",
+            "type": "string"
+          }
+        },
+        "required": [
+          "navDate",
+          "nav"
+        ],
+        "title": "NavBody",
+        "type": "object"
+      },
       "OwnSessionOut": {
         "properties": {
           "createdAt": {
@@ -9747,6 +9847,29 @@
         "title": "ProductInvestorOut",
         "type": "object"
       },
+      "ProductNavOut": {
+        "properties": {
+          "nav": {
+            "title": "Nav",
+            "type": "string"
+          },
+          "navDate": {
+            "title": "Navdate",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "navDate",
+          "nav",
+          "source"
+        ],
+        "title": "ProductNavOut",
+        "type": "object"
+      },
       "ProductOut": {
         "properties": {
           "accountCount": {
@@ -10725,6 +10848,17 @@
               }
             ],
             "title": "Value"
+          },
+          "xirr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Xirr"
           }
         },
         "required": [
@@ -10744,6 +10878,17 @@
       },
       "ReturnRowOut": {
         "properties": {
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
           "isAdvised": {
             "title": "Isadvised",
             "type": "boolean"
@@ -10766,6 +10911,20 @@
           "level": {
             "title": "Level",
             "type": "string"
+          },
+          "nativeReturns": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ReturnOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nativereturns"
           },
           "returns": {
             "items": {
@@ -19312,6 +19471,100 @@
           }
         },
         "summary": "Add Product Fees",
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/api/v1/intelbook/products/{product_id}/navs": {
+      "get": {
+        "operationId": "products_list_navs",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Product Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_list_ProductNavOut__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Navs",
+        "tags": [
+          "products"
+        ]
+      },
+      "post": {
+        "operationId": "products_save_nav",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Product Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NavBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_ProductNavOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Nav",
         "tags": [
           "products"
         ]

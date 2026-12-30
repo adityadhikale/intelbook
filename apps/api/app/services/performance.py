@@ -23,7 +23,7 @@ from typing import Any
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.analytics.combined import Member, Outcome, Point, calculate
+from app.analytics.combined import Member, Outcome, Point, add_cost, calculate, restated
 from app.analytics.fees import FeeTerms
 from app.analytics.performance import Result as SeriesResult
 from app.analytics.performance import comparable
@@ -42,13 +42,14 @@ from app.models.account import Account
 from app.models.client import Client
 from app.models.derived import DailyValue
 from app.models.holder import Holder
-from app.models.holdings import CashFlow, Snapshot
+from app.models.holdings import CashFlow, HoldingLine, Snapshot
 from app.models.job import Job
 from app.models.market import Benchmark, BenchmarkValue
 from app.models.product import ClientInvestment, FeeSchedule
 from app.services import app_settings
 from app.services.daily_values import JOB as RECOMPUTE_JOB
 from app.services.portfolio import today_ist
+from app.services.prices import merges, survivor
 
 DEFAULT_BENCHMARK = "Nifty 500 TRI"
 NO_FEE = FeeTerms()
@@ -238,6 +239,47 @@ async def _facts(db: AsyncSession, data: list[AccountData], today: date) -> None
         d.client_terms = by_client.get(d.client.id, [])
 
 
+async def _restated(
+    db: AsyncSession, data: list[AccountData]
+) -> dict[uuid.UUID, dict[date, Decimal]]:
+    """account → snapshot date → how much of its change in rupee cost up to then is only the
+    exchange rate, over the lines the account's returns count."""
+    by_id = {d.account.id: d for d in data}
+    rows = await db.execute(
+        select(
+            Snapshot.account_id, Snapshot.as_of_date, HoldingLine.instrument_id,
+            HoldingLine.invested_native, HoldingLine.fx_rate, HoldingLine.is_advised,
+        )
+        .join(HoldingLine, HoldingLine.snapshot_id == Snapshot.id)
+        .where(
+            Snapshot.account_id.in_(list(by_id)),
+            Snapshot.status == "current",
+            Snapshot.is_deleted.is_(False),
+            HoldingLine.is_deleted.is_(False),
+            HoldingLine.currency != "INR",
+            HoldingLine.invested_native.is_not(None),
+        )
+    )  # fmt: skip
+    held: dict[uuid.UUID, dict[date, dict[uuid.UUID, tuple[Decimal, Decimal]]]] = {}
+    merged = await merges(db)
+    for account_id, day, instrument, cost, rate, advised in rows:
+        d = by_id[account_id]
+        if d.account.is_advised and not d.whole and not advised:
+            continue
+        of_day = held.setdefault(account_id, {}).setdefault(day, {})
+        add_cost(of_day, survivor(instrument, merged), cost or ZERO, rate)
+    out: dict[uuid.UUID, dict[date, Decimal]] = {}
+    for account_id, days in held.items():
+        total = ZERO
+        before: dict[uuid.UUID, tuple[Decimal, Decimal]] = {}
+        for day in by_id[account_id].snapshots:
+            now = days.get(day, {})
+            total += restated(before, now)
+            out.setdefault(account_id, {})[day] = total
+            before = now
+    return out
+
+
 async def _values(db: AsyncSession, data: list[AccountData], days: Collection[date],
                   today: date) -> None:  # fmt: skip
     """The points of each account on the days asked for. An advised account counts its advised
@@ -250,6 +292,7 @@ async def _values(db: AsyncSession, data: list[AccountData], days: Collection[da
             t.advised_invested_inr, t.entered_value_inr,
         ).where(t.account_id.in_(list(by_id)), t.val_date.in_(list(days)), t.val_date <= today)
     )  # fmt: skip
+    exchange = await _restated(db, data)
     for account_id, day, value, invested, advised, advised_invested, entered in rows:
         d = by_id[account_id]
         if (d.since and day < d.since) or (d.until and day > d.until):
@@ -259,7 +302,8 @@ async def _values(db: AsyncSession, data: list[AccountData], days: Collection[da
         held = bisect_right(d.snapshots, day)
         # The day of closing has no holdings of its own: it is a change, and complete.
         of = day if day == d.account.closed_on or not held else d.snapshots[held - 1]
-        d.points[day] = Point(value, invested, entered > 0, of)
+        fx = exchange.get(account_id, {}).get(d.snapshots[held - 1], ZERO) if held else ZERO
+        d.points[day] = Point(value, invested, entered > 0, of, fx)
 
 
 async def read_days(db: AsyncSession, data: list[AccountData], today: date) -> None:
@@ -378,6 +422,7 @@ def outcome_view(code: str, o: Outcome, benchmark: Decimal | None) -> dict[str, 
         "period": code,
         "value": percent(o.value),
         "net": percent(o.net),
+        "xirr": percent(o.xirr),
         "benchmark": percent(benchmark),
         "quality": o.quality,
         "start": o.start.isoformat() if o.start else None,

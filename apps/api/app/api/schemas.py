@@ -797,6 +797,7 @@ class ReturnOut(OutModel):
     period: str
     value: str | None  # before CREST's fee
     net: str | None  # after CREST's fee
+    xirr: str | None = None  # money-weighted, before CREST's fee; estimated
     benchmark: str | None
     quality: str
     start: str | None
@@ -812,6 +813,8 @@ class ReturnRowOut(OutModel):
     label: str
     is_advised: bool
     returns: list[ReturnOut]
+    currency: str | None = None  # of a holding in another currency
+    native_returns: list[ReturnOut] | None = None  # the same holding, in that currency
 
 
 class HistoryPointOut(OutModel):
@@ -925,6 +928,12 @@ class DashboardOut(OutModel):
     actions_due: list[DashboardActionOut]
     uploads_awaiting_review: int | None = None  # Analyst and Admin
     unverified_instruments: int | None = None  # Admin
+
+
+class ProductNavOut(OutModel):
+    nav_date: str
+    nav: str
+    source: str
 
 
 class BenchmarkOut(OutModel):

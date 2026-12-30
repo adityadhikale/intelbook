@@ -23,6 +23,7 @@ export function ReturnsTable({ returns, label, fees = true }: {
               <th className={TH}>Period</th>
               <th className={THR}>Before CREST fee</th>
               {fees ? <th className={THR}>After CREST fee</th> : null}
+              <th className={THR}>XIRR (estimated)</th>
               <th className={THR}>Benchmark</th>
               <th className={THR}>Ahead by</th>
             </tr>
@@ -42,6 +43,7 @@ export function ReturnsTable({ returns, label, fees = true }: {
                   </td>
                   <td className={`${TDR} ${toneOf(r.value)}`}>{returnText(r.value)}</td>
                   {fees ? <td className={`${TDR} ${toneOf(r.net)}`}>{returnText(r.net)}</td> : null}
+                  <td className={`${TDR} ${toneOf(r.xirr)}`}>{returnText(r.xirr)}</td>
                   <td className={TDR}>{returnText(r.benchmark)}</td>
                   <td className={`${TDR} ${toneOf(ahead)}`}>
                     {returnText(ahead).replace("%", " pts")}
@@ -56,7 +58,7 @@ export function ReturnsTable({ returns, label, fees = true }: {
         </table>
       </div>
       <p className="text-xs text-muted-foreground">
-        PMS and fund values are already after the manager&apos;s fees.
+        PMS and fund values are already after the manager&apos;s fees. XIRR is before CREST fee.
         {fees && returns.some((r) => r.value !== null && r.net === null)
           ? " A dash after CREST fee means no fee is entered for the whole period, or it cannot be worked out."
           : ""}

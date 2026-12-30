@@ -59,6 +59,7 @@ class PerformanceCache(Base):
     method: Mapped[str] = mapped_column(Text, primary_key=True)
     basis: Mapped[str] = mapped_column(Text, primary_key=True)
     value: Mapped[Decimal | None] = mapped_column(Numeric(12, 8))
+    xirr: Mapped[Decimal | None] = mapped_column(Numeric(12, 8))
     benchmark_value: Mapped[Decimal | None] = mapped_column(Numeric(12, 8))
     data_quality: Mapped[str] = mapped_column(Text)
     computed_at: Mapped[datetime] = mapped_column(

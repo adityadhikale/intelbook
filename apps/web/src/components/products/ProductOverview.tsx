@@ -16,6 +16,7 @@ import {
 import { FeeDialog } from "@/components/fees/FeeDialog";
 import { FeeTerms } from "@/components/fees/FeeTerms";
 import { ProductDialog } from "@/components/products/ProductDialog";
+import { ProductNavs } from "@/components/products/ProductNavs";
 import { ProductPerformance } from "@/components/products/ProductPerformance";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -97,6 +98,7 @@ export function ProductOverview({ productId }: { productId: string }) {
       </section>
 
       <ProductPerformance productId={p.id} canEdit={can("manage_users")} />
+      <ProductNavs productId={p.id} currency={p.currency} canEdit={can("edit_in_portal")} />
 
       <section className="grid gap-2" aria-label="Default fee terms">
         <div className="flex items-center justify-between gap-3">

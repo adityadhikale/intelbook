@@ -1,4 +1,4 @@
-# IntelBook — Product Requirements & Technical Plan (v1.16)
+# IntelBook — Product Requirements & Technical Plan (v1.17)
 
 Internal portfolio data platform for CREST. Single source of truth for the development team: product scope, data model, template, flows, architecture, security, testing and delivery plan.
 
@@ -27,6 +27,7 @@ Internal portfolio data platform for CREST. Single source of truth for the devel
 | **1.14** | **28-Dec-2026** | **CREST** | **`ib_valuation_daily` also holds the advised value and the advised invested amount, so that returns leave out holdings outside CREST advice inside an advised account. `ib_prices` marks sharp falls when prices are loaded, so that pages open fast (§18.6, §18.9). The worker keeps the daily values current. The application may delete rows in the two calculated tables only (§22.5).** |
 | **1.15** | **29-Dec-2026** | **CREST** | **Returns of clients, products and the firm: the manager's fees are already in PMS and fund values and the return after fees takes off CREST's fee; a new account is new money at its first value; how returns add up over accounts, holdings and asset classes; which account belongs to which product; `ib_performance_cache` also holds the dates covered and the cautions (§12.6, §18.9).** |
 | **1.16** | **30-Dec-2026** | **CREST** | **Where returns add up several accounts, holdings older than a recorded flow are used, with the flow added, on the day another account starts or closes, and the return is labelled estimated (§12.3).** |
+| **1.17** | **30-Dec-2026** | **CREST** | **How XIRR is shown; a change of exchange rate is not money put in or taken out; foreign holdings also show their return in their own currency; product NAVs are entered in the portal and do not yet value holdings (§12.6). Migration 0026.** |
 
 ### 0.2 How to read this document
 
@@ -1063,7 +1064,13 @@ Annualising:      R_ann = (1 + R_period)^(365 / days) − 1     only if days > 3
 
 **Benchmark.** The one chosen on the client or product, else Nifty 500 TRI.
 
-XIRR is not built yet.
+**XIRR.** Estimated, before CREST's fee, shown per period beside the other returns: per year when the period is over 365 days, otherwise for the period itself, like them. A part that appears is money paid in at its first value.
+
+**Exchange rates.** The rupee cost of a foreign line is its cost at the rate of each upload. The change in it that comes from the rate alone, over what was held in both uploads, is not money put in or taken out. Money sold leaves at the earlier rate.
+
+**Foreign holdings.** The holding also shows its return in its own currency, from the values and cost as uploaded, with no benchmark.
+
+**Product NAVs.** Entered in the portal (Analyst+); a date entered again is corrected. They are shown as history and do not yet change the value of any holding (§12.1).
 
 ---
 

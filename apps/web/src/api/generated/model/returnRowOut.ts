@@ -7,9 +7,11 @@
 import type { ReturnOut } from './returnOut';
 
 export interface ReturnRowOut {
+  currency?: string | null;
   isAdvised: boolean;
   key: string | null;
   label: string;
   level: string;
+  nativeReturns?: ReturnOut[] | null;
   returns: ReturnOut[];
 }

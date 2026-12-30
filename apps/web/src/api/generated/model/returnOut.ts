@@ -19,4 +19,5 @@ export interface ReturnOut {
   quality: string;
   start: string | null;
   value: string | null;
+  xirr?: string | null;
 }

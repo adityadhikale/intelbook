@@ -82,6 +82,7 @@ import type {
   EnvelopeListOwnSessionOut,
   EnvelopeListPersonOut,
   EnvelopeListPlanOut,
+  EnvelopeListProductNavOut,
   EnvelopeListProductOut,
   EnvelopeListReconciliationNoteOut,
   EnvelopeListReportOut,
@@ -97,6 +98,7 @@ import type {
   EnvelopeNoneType,
   EnvelopePanOut,
   EnvelopePlanOut,
+  EnvelopeProductNavOut,
   EnvelopeProductOut,
   EnvelopeProductPerformanceOut,
   EnvelopeReconciliationNoteOut,
@@ -136,6 +138,7 @@ import type {
   MarketDataRunIn,
   MergeBody,
   MfaVerifyBody,
+  NavBody,
   PerformanceClientPerformanceParams,
   PerformanceProductPerformanceParams,
   PlanCreate,
@@ -9111,6 +9114,166 @@ export const useProductsAddProductFees = <TError = ErrorType<HTTPValidationError
         TContext
       > => {
       return useMutation(getProductsAddProductFeesMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary List Navs
+ */
+export const productsListNavs = (
+    productId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeListProductNavOut>(
+      {url: `/api/v1/intelbook/products/${productId}/navs`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getProductsListNavsQueryKey = (productId: string,) => {
+    return [
+    `/api/v1/intelbook/products/${productId}/navs`
+    ] as const;
+    }
+
+
+export const getProductsListNavsQueryOptions = <TData = Awaited<ReturnType<typeof productsListNavs>>, TError = ErrorType<HTTPValidationError>>(productId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsListNavs>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getProductsListNavsQueryKey(productId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof productsListNavs>>> = ({ signal }) => productsListNavs(productId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: productId !== null && productId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof productsListNavs>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ProductsListNavsQueryResult = NonNullable<Awaited<ReturnType<typeof productsListNavs>>>
+export type ProductsListNavsQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary List Navs */
+export function useProductsListNavs<TData = Awaited<ReturnType<typeof productsListNavs>>, TError = ErrorType<HTTPValidationError>>(
+ productId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsListNavs>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof productsListNavs>>,
+          TError,
+          Awaited<ReturnType<typeof productsListNavs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Navs */
+export function useProductsListNavs<TData = Awaited<ReturnType<typeof productsListNavs>>, TError = ErrorType<HTTPValidationError>>(
+ productId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsListNavs>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof productsListNavs>>,
+          TError,
+          Awaited<ReturnType<typeof productsListNavs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Navs */
+export function useProductsListNavs<TData = Awaited<ReturnType<typeof productsListNavs>>, TError = ErrorType<HTTPValidationError>>(
+ productId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsListNavs>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Navs */
+export function useProductsListNavs<TData = Awaited<ReturnType<typeof productsListNavs>>, TError = ErrorType<HTTPValidationError>>(
+ productId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsListNavs>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getProductsListNavsQueryOptions(productId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Save Nav
+ */
+export const productsSaveNav = (
+    productId: string,
+    navBody: BodyType<NavBody>,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<EnvelopeProductNavOut>(
+      {url: `/api/v1/intelbook/products/${productId}/navs`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: navBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getProductsSaveNavMutationKey = () => ['productsSaveNav'] as const;
+
+export const getProductsSaveNavMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof productsSaveNav>>, TError,ProductsSaveNavMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof productsSaveNav>>, TError,ProductsSaveNavMutationVariables, TContext> => {
+
+const mutationKey = getProductsSaveNavMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof productsSaveNav>>, ProductsSaveNavMutationVariables> = (props) => {
+          const {productId,data} = props ?? {};
+
+          return  productsSaveNav(productId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ProductsSaveNavMutationResult = NonNullable<Awaited<ReturnType<typeof productsSaveNav>>>
+    export type ProductsSaveNavMutationBody = BodyType<NavBody>
+    export type ProductsSaveNavMutationError = ErrorType<HTTPValidationError>
+    export type ProductsSaveNavMutationVariables = {productId: string;data: BodyType<NavBody>}
+
+    /** @summary Save Nav */
+export const useProductsSaveNav = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof productsSaveNav>>, TError,ProductsSaveNavMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof productsSaveNav>>,
+        TError,
+        ProductsSaveNavMutationVariables,
+        TContext
+      > => {
+      return useMutation(getProductsSaveNavMutationOptions(options), queryClient);
     }
 
 /**

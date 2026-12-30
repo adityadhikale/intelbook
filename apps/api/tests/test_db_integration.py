@@ -34,6 +34,7 @@ IB_TABLES = (
     "ib_client_business_lines",
     "ib_holders",
     "ib_products",
+    "ib_product_navs",
     "ib_client_investments",
     "ib_fee_schedules",
     "ib_instruments",

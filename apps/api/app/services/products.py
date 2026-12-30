@@ -15,6 +15,7 @@ import logging
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import func, select
@@ -23,10 +24,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
 from app.models.account import Account
-from app.models.product import ClientInvestment, Product
+from app.models.product import ClientInvestment, Product, ProductNav
 from app.services.audit import AuditEvent, write_audit
 from app.services.auth import AuthContext, RequestInfo
 from app.services.clients import _constraint, _lock_user, check_benchmark
+from app.services.portfolio import today_ist
 from app.template.validate import product_key, written_cleanly
 
 logger = logging.getLogger("intelbook.products")
@@ -377,3 +379,76 @@ async def add_default_fees(
         db, ctx, auth, scope="product_default", scope_id=product_id, client_id=None,
         approved=True, **terms,
     )  # fmt: skip
+
+
+# --- NAV history --------------------------------------------------------------------------------
+
+
+async def list_navs(db: AsyncSession, product_id: uuid.UUID) -> list[ProductNav]:
+    """The product's NAVs, the newest day first."""
+    await get_product(db, product_id)
+    rows = await db.execute(
+        select(ProductNav)
+        .where(ProductNav.product_id == product_id, ProductNav.is_deleted.is_(False))
+        .order_by(ProductNav.nav_date.desc())
+    )
+    return list(rows.scalars())
+
+
+async def save_nav(
+    db: AsyncSession,
+    ctx: RequestInfo,
+    auth: AuthContext,
+    product_id: uuid.UUID,
+    *,
+    nav_date: date,
+    nav: Decimal,
+) -> ProductNav:
+    """Add the NAV of a day, or correct the one already entered for it."""
+    if nav_date > today_ist():
+        raise invalid("The date cannot be in the future.", "navDate")
+    await _lock_user(db, auth.user.id)
+    # FOR UPDATE: two people entering the same day go one after the other.
+    product = await _load_for_change(db, product_id)
+    row = (
+        await db.execute(
+            select(ProductNav).where(
+                ProductNav.product_id == product.id,
+                ProductNav.nav_date == nav_date,
+                ProductNav.is_deleted.is_(False),
+            )
+        )
+    ).scalar_one_or_none()
+    before = None
+    if row is None:
+        row = ProductNav(
+            product_id=product.id, nav_date=nav_date, nav=nav, source="portal",
+            created_by=auth.user.id,
+        )  # fmt: skip
+        db.add(row)
+    elif row.nav == nav:
+        await db.commit()
+        return row
+    else:
+        before = {"nav_date": nav_date.isoformat(), "nav": str(row.nav)}
+        row.nav, row.source = nav, "portal"
+        row.updated_at, row.updated_by = _now(), auth.user.id
+    await db.flush()
+    await write_audit(
+        db,
+        _event(
+            ctx, auth, "UPDATE" if before else "CREATE", product,
+            before=before, after={"nav_date": nav_date.isoformat(), "nav": str(nav)},
+        ),
+    )  # fmt: skip
+    await db.commit()
+    await db.refresh(row)
+    return row
+
+
+def nav_view(row: ProductNav) -> dict[str, Any]:
+    return {
+        "navDate": row.nav_date.isoformat(),
+        "nav": format(row.nav.normalize(), "f"),
+        "source": row.source,
+    }
