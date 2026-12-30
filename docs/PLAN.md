@@ -1,4 +1,4 @@
-# IntelBook — Product Requirements & Technical Plan (v1.15)
+# IntelBook — Product Requirements & Technical Plan (v1.16)
 
 Internal portfolio data platform for CREST. Single source of truth for the development team: product scope, data model, template, flows, architecture, security, testing and delivery plan.
 
@@ -26,6 +26,7 @@ Internal portfolio data platform for CREST. Single source of truth for the devel
 | **1.13** | **28-Dec-2026** | **CREST** | **Holdings are shown at market prices where there are any. A price fall of more than 20% keeps the entered value and asks to check for a split or a bonus issue (§12.1). `ib_app` may delete rows in the two calculated tables only (§8).** |
 | **1.14** | **28-Dec-2026** | **CREST** | **`ib_valuation_daily` also holds the advised value and the advised invested amount, so that returns leave out holdings outside CREST advice inside an advised account. `ib_prices` marks sharp falls when prices are loaded, so that pages open fast (§18.6, §18.9). The worker keeps the daily values current. The application may delete rows in the two calculated tables only (§22.5).** |
 | **1.15** | **29-Dec-2026** | **CREST** | **Returns of clients, products and the firm: the manager's fees are already in PMS and fund values and the return after fees takes off CREST's fee; a new account is new money at its first value; how returns add up over accounts, holdings and asset classes; which account belongs to which product; `ib_performance_cache` also holds the dates covered and the cautions (§12.6, §18.9).** |
+| **1.16** | **30-Dec-2026** | **CREST** | **Where returns add up several accounts, holdings older than a recorded flow are used, with the flow added, on the day another account starts or closes, and the return is labelled estimated (§12.3).** |
 
 ### 0.2 How to read this document
 
@@ -1008,6 +1009,8 @@ Annualising:      R_ann = (1 + R_period)^(365 / days) − 1     only if days > 3
 - When Δinvested is not 0 the result carries the caution "flows estimated — less reliable": a switch at a gain looks like new money.
 
 **Flows recorded before their holdings.** A valuation made from holdings older than a recorded flow (snapshot date < flow date ≤ valuation date) misses that flow and is not used. A period that needs it is "Insufficient data" until the next holdings are uploaded.
+
+**Except inside a period of several accounts (v1.16).** The day another account starts or closes cannot be left out. On that day, holdings older than a recorded flow are taken with the flow added to (or taken from) their value, and the return is labelled `estimated`. Not when the flow has no amount in rupees or takes out more than the holdings were worth. Period boundaries are not changed.
 
 **Period boundaries.** Phase 1–2 snapshot mode needs a valuation at each boundary. A boundary is satisfied by a valuation within `boundary_tolerance_days` (7) before it; otherwise the result is null with label "Insufficient data". The same limit holds for benchmark values. 1M, 3M, 6M and the yearly periods start on the same day of the earlier month; from a month end they start on a month end. From Phase 2, `ib_valuation_daily` (holdings of the latest snapshot × daily prices) provides boundary values for priced holdings; unpriced holdings carry their entered value forward and the result is labelled `estimated`.
 

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from bisect import bisect_left, bisect_right
 from collections.abc import Callable, Collection, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal
 from itertools import pairwise
@@ -113,6 +113,36 @@ def _settled(member: Member, day: date) -> bool:
     if point is None or member.flows is None:
         return True
     return not any(point.snapshot < f.day <= day for f in member.flows)
+
+
+def _with_money(
+    members: Sequence[Member], days: Collection[date]
+) -> tuple[list[Member], set[date]]:
+    """For the days on which a member starts or closes, which cannot be dropped: holdings older
+    than recorded money get that money added to their value, or taken from it, and count as
+    estimated. (the members so changed, the days that can be used). A day stays unusable when a
+    payment has no amount in rupees, or took out more than the holdings were worth."""
+    changes: list[dict[date, Point]] = [{} for _ in members]
+    usable: set[date] = set()
+    for day in days:
+        found: list[tuple[int, Point]] = []
+        for i, member in enumerate(members):
+            if _settled(member, day):
+                continue
+            point = member.points[day]
+            later = [f.amount for f in member.flows or () if point.snapshot < f.day <= day]
+            value = point.value + sum(later, ZERO)
+            if value < 0 or any(point.snapshot < d <= day for d in member.unknown_flows):
+                break
+            found.append((i, Point(value, point.invested, True, day)))
+        else:
+            usable.add(day)
+            for i, changed in found:
+                changes[i][day] = changed
+    return [
+        replace(m, points={**m.points, **own}) if own else m
+        for m, own in zip(members, changes, strict=True)
+    ], usable
 
 
 def _ratio(part: _Part) -> Decimal | None:
@@ -227,7 +257,10 @@ def calculate(
     if not bounds:
         return out
     ends = {day for start, end, _ in bounds.values() for day in (start, end)}
-    days = sorted(ends | {d for d in cuts if all(_settled(m, d) for m in members)})
+    turns = {m.closed for m in members if m.closed} | {min(m.points) for m in members if m.points}
+    # Boundaries were chosen from the values as they are; only days inside a period change.
+    members, forced = _with_money(members, turns & set(cuts))
+    days = sorted(ends | forced | {d for d in cuts if all(_settled(m, d) for m in members)})
     parts = [[_part(m, a, b) for a, b in pairwise(days)] for m in members]
     units = [_units(m, days, p) for m, p in zip(members, parts, strict=True)]
     for period in periods:

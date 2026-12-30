@@ -65,16 +65,30 @@ def test_an_account_that_appears_is_new_money_and_no_profit() -> None:
     assert got.value == Decimal("0.09")
 
 
-def test_a_closing_or_first_day_that_cannot_be_used_leaves_no_figure() -> None:
-    # The second account's holdings are older than its money on the day the first one closed
-    # or started, so that day is dropped: the first one's gain or loss must not vanish with it.
-    stale = points({NOV: 100, END: 100}, snapshot=NOV)
-    stale[END] = Point(Decimal(100), Decimal(100), False, END)
-    other = Member(points=stale, newest=END, flows=[Flow(DEC - timedelta(days=1), Decimal(0))])
-    gone = account({NOV: 100, DEC: 50}, closed=DEC)
-    assert one([gone, other], cuts={DEC}).value is None
+def test_money_newer_than_the_holdings_is_added_on_the_day_another_account_starts() -> None:
+    paid = DEC - timedelta(days=1)
+    held = {**points({NOV: 100, DEC: 100}), **points({END: 150}, snapshot=END)}
+    other = Member(points=held, newest=END, flows=[Flow(paid, Decimal(50))])
     new = account({DEC: 100, END: 150})
-    assert one([account({NOV: 100, END: 100}), other, new], cuts={DEC}).value is None
+    got = one([other, new], cuts={DEC})
+    # Nothing to 15 December, then 50 gained on 150 and 100.
+    assert (got.value, got.quality) == (Decimal("0.2"), "estimated")
+    # A payment without an amount in rupees cannot be added: no figure.
+    unknown = Member(points=held, newest=END, flows=[Flow(paid, Decimal(0))], unknown_flows=[paid])
+    assert one([unknown, new], cuts={DEC}).value is None
+    # Nor can more be taken out than the holdings were worth.
+    emptied = Member(points=held, newest=END, flows=[Flow(paid, Decimal(-150))])
+    assert one([emptied, new], cuts={DEC}).value is None
+
+
+def test_money_newer_than_the_holdings_is_added_on_the_day_another_account_closes() -> None:
+    paid = DEC - timedelta(days=1)
+    held = {**points({NOV: 100, DEC: 100}), **points({END: 150}, snapshot=END)}
+    other = Member(points=held, newest=END, flows=[Flow(paid, Decimal(50))])
+    got = one([other, account({NOV: 100, DEC: 50}, closed=DEC)], cuts={DEC})
+    # 50 lost on 100, and on 100 with 50 there for one day of 15; nothing after.
+    assert got.value is not None and got.quality == "estimated"
+    assert abs(got.value - Decimal(-50) / (200 + Decimal(50) / 15)) < Decimal("1e-20")
 
 
 def test_one_account_without_a_value_to_end_on_leaves_no_figure() -> None:
